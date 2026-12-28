@@ -139,4 +139,14 @@ Deleting uses the Recycle Bin. Ctrl+Z does not bring deleted files back, so rest
 blood test
 ```
 
+### Releasing
+
+Add the version's entry to `CHANGELOG.md`, set `version` in `package.blood`, commit, tag that commit with the version and push both. Then run this with [PowerShell 7](https://github.com/PowerShell/PowerShell/releases) and the [GitHub CLI](https://cli.github.com) signed in:
+
+```powershell
+./tools/deploy.ps1
+```
+
+GitHub Actions builds `VeinExplorer.exe` from the tag and attaches it to that tag's [release](https://github.com/davidsmorais/vein/releases), with its checksum and the changelog. Use `-Tag` to pick another tag and `-DryRun` to check without publishing. Running it again replaces the files.
+
 Settings live in `%APPDATA%\VeinExplorer\session.json`.

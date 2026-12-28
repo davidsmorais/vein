@@ -1,0 +1,90 @@
+#Requires -Version 7.0
+<#
+.SYNOPSIS
+Publishes VeinExplorer to a tagged GitHub release.
+
+.DESCRIPTION
+Starts the Release workflow on GitHub Actions and waits for it. The workflow builds
+VeinExplorer.exe from the tag and attaches it to that tag's release with
+SHA256SUMS.txt and CHANGELOG.md. The tag's changelog entry becomes the release notes.
+The changelog is read from main. Running this again replaces the files.
+
+Nothing is built on your machine. Needs the GitHub CLI (gh), signed in.
+
+.PARAMETER Tag
+The tag to release. It must already be on GitHub. Defaults to the version in package.blood.
+
+.PARAMETER DryRun
+Run the checks and stop before starting the workflow.
+
+.EXAMPLE
+./tools/deploy.ps1
+
+.EXAMPLE
+./tools/deploy.ps1 -Tag 0.1.0 -DryRun
+#>
+param(
+    [string]$Tag,
+    [switch]$DryRun
+)
+
+$ErrorActionPreference = 'Stop'
+$repo = 'davidsmorais/vein'
+$workflow = 'release.yml'
+
+function Invoke-Gh {
+    $output = gh @args
+    if ($LASTEXITCODE) { throw "gh $args failed." }
+    $output
+}
+
+function Get-DispatchedRun {
+    Invoke-Gh run list --repo $repo --workflow $workflow --event workflow_dispatch --json 'databaseId,displayTitle' |
+        ConvertFrom-Json
+}
+
+if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
+    throw 'The GitHub CLI (gh) is not installed: https://cli.github.com'
+}
+
+if (-not $Tag) {
+    $manifest = Get-Content (Join-Path $PSScriptRoot '..' 'package.blood') -Raw
+    if ($manifest -notmatch 'version:\s*"([^"]+)"') { throw 'package.blood has no version. Pass -Tag.' }
+    $Tag = $Matches[1]
+}
+
+# The runner only sees what is on GitHub, so check there rather than in this checkout.
+gh api "repos/$repo/git/ref/tags/$Tag" --silent
+if ($LASTEXITCODE) { throw "Tag $Tag was not found on GitHub. Push it first: git push origin $Tag" }
+
+$version = $Tag -replace '^v'
+$changelog = Invoke-Gh api "repos/$repo/contents/CHANGELOG.md?ref=main" -H 'Accept: application/vnd.github.raw+json'
+if (-not ($changelog -match "^## \[$([regex]::Escape($version))\]")) {
+    throw "CHANGELOG.md on main has no [$version] entry. Add it, commit and push, then run this again."
+}
+
+if ($DryRun) {
+    "Checks passed. Without -DryRun this starts $workflow on $repo for tag $Tag."
+    return
+}
+
+# Run ids only increase, so ours is the matching run newer than the latest one before we started.
+$previous = [long](Get-DispatchedRun | Measure-Object databaseId -Maximum).Maximum
+Invoke-Gh workflow run $workflow --repo $repo --ref main -f "tag=$Tag"
+
+$run = $null
+foreach ($attempt in 1..30) {
+    Start-Sleep -Seconds 2
+    $run = Get-DispatchedRun |
+        Where-Object { $_.databaseId -gt $previous -and $_.displayTitle -eq "Release $Tag" } |
+        Select-Object -First 1
+    if ($run) { break }
+}
+if (-not $run) { throw "The run did not show up. Check https://github.com/$repo/actions" }
+
+gh run watch $run.databaseId --repo $repo --exit-status --interval 15
+if ($LASTEXITCODE) {
+    throw "The release failed. See the log: gh run view $($run.databaseId) --repo $repo --log-failed"
+}
+
+Invoke-Gh release view $Tag --repo $repo --json url --jq '.url'
