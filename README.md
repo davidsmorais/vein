@@ -12,7 +12,11 @@ A blood-themed file explorer for Windows, written in [Blood](https://github.com/
 
 ## 📦 Install
 
-There is no ready-made download yet, so you build it yourself. It takes a couple of minutes.
+Download `VeinExplorer.exe` from the [latest release](https://github.com/davidsmorais/vein/releases/latest) and run it, on Windows 10 or 11 (64-bit). It runs on its own, so you can move it anywhere and pin it to the taskbar. It is not code-signed, so Windows may warn you the first time.
+
+### Build it yourself
+
+It takes a couple of minutes.
 
 1. Install the tools Blood needs to build on Windows 10 or 11 (64-bit):
    - [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022) with **Desktop development with C++**. That includes the Windows SDK.
@@ -38,8 +42,6 @@ There is no ready-made download yet, so you build it yourself. It takes a couple
    ```powershell
    .\build\VeinExplorer.exe C:\Users
    ```
-
-`VeinExplorer.exe` runs on its own, so you can move it anywhere and pin it to the taskbar.
 
 ## ✨ Features
 
