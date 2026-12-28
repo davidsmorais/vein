@@ -66,6 +66,7 @@ jobs:
         run: |
           # Find libwgpu_native beside the binary (AppImage usr/lib, tarball lib/),
           # with /usr/local/lib as the system fallback.
+          mkdir -p build
           cat > build/rpath-cc <<'EOF'
           #!/bin/sh
           exec clang -Wl,-rpath,'$ORIGIN/../lib' -Wl,-rpath,'$ORIGIN/lib' -Wl,-rpath,/usr/local/lib "$@"
