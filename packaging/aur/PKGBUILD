@@ -8,7 +8,7 @@ url="https://github.com/davidsmorais/vein"
 license=('unknown')
 provides=('omavein')
 conflicts=('omavein')
-depends=('glibc' 'wayland' 'libxcb' 'xkbcommon' 'harfbuzz' 'freetype2' 'fontconfig' 'dbus')
+depends=('glibc' 'wayland' 'libxcb' 'libxkbcommon' 'harfbuzz' 'freetype2' 'fontconfig' 'dbus')
 optdepends=('wl-clipboard: file clipboard'
             'zenity: background picture picker'
             'xdg-utils: opening files')

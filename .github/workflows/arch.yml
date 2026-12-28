@@ -38,7 +38,7 @@ jobs:
       - name: Install build dependencies
         run: |
           pacman -Syu --noconfirm git clang curl python base-devel \
-            wayland libxcb xkbcommon harfbuzz freetype2 fontconfig dbus \
+            wayland libxcb libxkbcommon harfbuzz freetype2 fontconfig dbus \
             glibc
 
       - uses: actions/checkout@v4

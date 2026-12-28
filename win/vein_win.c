@@ -81,6 +81,8 @@ static wchar_t *widen(const uint8_t *s, size_t n) {
     if (n && wn <= 0) return NULL;
     wchar_t *w = calloc((size_t)wn + 1, sizeof(wchar_t));
     if (w && wn) MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, (const char *)s, (int)n, w, wn);
+    // The Blood side joins paths with '/', which some shell APIs reject.
+    if (w) for (int i = 0; i < wn; i++) if (w[i] == L'/') w[i] = L'\\';
     return w;
 }
 
@@ -101,6 +103,21 @@ static wchar_t *widen_path(const uint8_t *s, size_t n) {
     }
     free(w);
     return out;
+}
+
+// Win32 codes the Blood side words with error_text, mapped to the errno-ish
+// constants in native.blood (ERROR_NOT_SAME_DEVICE 17 is EXDEV 18 there, and
+// ops.blood branches on that value to fall back to copy+delete).
+static uint32_t blood_err(uint32_t e) {
+    switch (e) {
+        case ERROR_FILE_NOT_FOUND: case ERROR_PATH_NOT_FOUND: return 2;
+        case ERROR_ACCESS_DENIED: return 13;
+        case ERROR_ALREADY_EXISTS: case ERROR_FILE_EXISTS: return 17;
+        case ERROR_NOT_SAME_DEVICE: return 18;
+        case ERROR_FILENAME_EXCED_RANGE: return 36;
+        case ERROR_DIR_NOT_EMPTY: return 39;
+        default: return e;
+    }
 }
 
 // ---------------------------------------------------------------- waking the UI
@@ -131,7 +148,7 @@ uint64_t vein_list(const uint8_t *path, size_t n, uint32_t *err) {
     free(pat);
     free(dir);
     if (h == INVALID_HANDLE_VALUE) {
-        *err = GetLastError();
+        *err = blood_err(GetLastError());
         if (*err == ERROR_FILE_NOT_FOUND) { *err = 0; return (uint64_t)(uintptr_t)b; } // empty drive root
         blob_drop(b);
         return 0;
@@ -263,7 +280,7 @@ uint32_t vein_copy_file(const uint8_t *from, size_t fn, const uint8_t *to, size_
     if (f && t) {
         CopyState st = {0, GetTickCount64()};
         BOOL ok = CopyFileExW(f, t, copy_progress, &st, NULL, COPY_FILE_FAIL_IF_EXISTS | COPY_FILE_COPY_SYMLINK);
-        err = ok ? 0 : GetLastError();
+        err = ok ? 0 : blood_err(GetLastError());
     }
     free(f);
     free(t);
@@ -274,7 +291,7 @@ uint32_t vein_copy_file(const uint8_t *from, size_t fn, const uint8_t *to, size_
 uint32_t vein_move(const uint8_t *from, size_t fn, const uint8_t *to, size_t tn) {
     wchar_t *f = widen_path(from, fn), *t = widen_path(to, tn);
     uint32_t err = ERROR_INVALID_NAME;
-    if (f && t) err = MoveFileExW(f, t, 0) ? 0 : GetLastError();
+    if (f && t) err = MoveFileExW(f, t, 0) ? 0 : blood_err(GetLastError());
     free(f);
     free(t);
     return err;
@@ -282,7 +299,7 @@ uint32_t vein_move(const uint8_t *from, size_t fn, const uint8_t *to, size_t tn)
 
 uint32_t vein_mkdir(const uint8_t *path, size_t n) {
     wchar_t *w = widen_path(path, n);
-    uint32_t err = !w ? ERROR_INVALID_NAME : CreateDirectoryW(w, NULL) ? 0 : GetLastError();
+    uint32_t err = !w ? ERROR_INVALID_NAME : CreateDirectoryW(w, NULL) ? 0 : blood_err(GetLastError());
     free(w);
     return err;
 }
@@ -294,7 +311,7 @@ uint32_t vein_remove(const uint8_t *path, size_t n) {
     DWORD a = GetFileAttributesW(w);
     if (a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_READONLY)) SetFileAttributesW(w, a & ~FILE_ATTRIBUTE_READONLY);
     BOOL ok = (a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY)) ? RemoveDirectoryW(w) : DeleteFileW(w);
-    uint32_t err = ok ? 0 : GetLastError();
+    uint32_t err = ok ? 0 : blood_err(GetLastError());
     free(w);
     return err;
 }
@@ -327,7 +344,7 @@ uint32_t vein_delete(const uint8_t *list, size_t n, uint32_t permanent) {
     }
     if (SUCCEEDED(init)) CoUninitialize();
     if (SUCCEEDED(hr)) return 0;
-    return HRESULT_FACILITY(hr) == FACILITY_WIN32 ? (uint32_t)HRESULT_CODE(hr) : (uint32_t)hr;
+    return HRESULT_FACILITY(hr) == FACILITY_WIN32 ? blood_err((uint32_t)HRESULT_CODE(hr)) : (uint32_t)hr;
 }
 
 // Asks for one picture. Returns a blob with its path, or 0 when the user cancels.
