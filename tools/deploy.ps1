@@ -31,6 +31,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = 'davidsmorais/vein'
 $workflow = 'release.yml'
+$archWorkflow = 'arch.yml'
 
 function Invoke-Gh {
     $output = gh @args
