@@ -30,7 +30,10 @@ omavein --help                # --version / -V works too (`vein` is kept as an a
 ```
 
 Releases also attach an AppImage and a binary tarball for easy installs
-without building (the AUR package `vein-bin` installs the tarball).
+without building (the AUR package `vein-bin` installs the tarball). There
+is also an Omarchy plugin — a bar droplet that opens your places in
+Omavein — at [omarchy-plugin-omavein](https://github.com/davidsmorais/omarchy-plugin-omavein)
+(`omarchy plugin add https://github.com/davidsmorais/omarchy-plugin-omavein`).
 
 `install.sh` also installs a launcher entry (`Omavein` in your app
 launcher, and "Open with" for folders). Add `--set-default` to make it the
