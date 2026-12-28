@@ -112,8 +112,10 @@ jobs:
           fi
 
       - name: Publish vein-bin to the AUR
-        if: ${{ secrets.AUR_SSH_PRIVATE_KEY != '' }}
+        # `secrets` is not allowed in a step `if:`; go through env instead.
+        if: env.AUR_KEY_PRESENT == 'true'
         env:
+          AUR_KEY_PRESENT: ${{ secrets.AUR_SSH_PRIVATE_KEY != '' }}
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
         run: |
           version="${TAG#v}"
