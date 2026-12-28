@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
+### Added
+
+- Accent colour: six presets, or the Windows accent on Windows.
+- Background and icon colours, which follow the accent unless set.
+- Window opacity and background opacity, on Windows.
+- Resizable sidebar.
+- Settings are split into Appearance, Background and Files tabs.
+- The dithered blood drop can be animated.
+- Toolbar tooltips with keyboard shortcuts.
+- Default for folders, on Windows: folders, drives, Win+E and "Show in folder" in browsers can open in VeinExplorer.
+- Use for Open dialogs, on Windows: other programs can get a small VeinExplorer window when they ask for a file or folder. It takes typed paths, image links, copied images and screenshots.
+
+### Changed
+
+- The Modified column reads `Today`, `Yesterday` or a short date.
+
+### Fixed
+
+- On Windows, 0.1.1 did not load or save settings, tabs and bookmarks, and started in the wrong folder.
+- On Windows, paths are shown with backslashes again, names Windows refuses are caught before renaming, and drives show their letter.
+
 ## [0.1.1] - 2026-12-28
 
 ### Added
@@ -30,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Drag files to and from other programs.
 - Ready-made `VeinExplorer.exe` download, with its SHA-256 checksum.
 
-[Unreleased]: https://github.com/davidsmorais/vein/compare/0.1.1...HEAD
+[Unreleased]: https://github.com/davidsmorais/vein/compare/0.2.0...HEAD
+[0.2.0]: https://github.com/davidsmorais/vein/compare/0.1.1...0.2.0
 [0.1.1]: https://github.com/davidsmorais/vein/compare/0.1.0...0.1.1
 [0.1.0]: https://github.com/davidsmorais/vein/tree/0.1.0

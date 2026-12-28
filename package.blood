@@ -1,7 +1,7 @@
 /// VeinExplorer: a blood-themed file explorer for Windows and Linux (Omarchy).
 Package {
     name: "vein"
-    version: "0.1.1"
+    version: "0.2.0"
     entry: "vein.main"
     windows: Windows { icon: "win/vein.ico", product: "VeinExplorer", description: "VeinExplorer" }
     deps: [
@@ -19,9 +19,9 @@ Package {
             ld_flags: ["-pthread"]
         }
         windows: Link {
-            c_sources: ["win/vein_win.c"]
+            c_sources: ["win/vein_win.c", "win/vein_pick.c", "win/vein_default.c"]
             c_flags: ["-std=c23", "-DUNICODE", "-D_UNICODE", "-DCOBJMACROS", "-DWIN32_LEAN_AND_MEAN", "-DNOMINMAX"]
-            libs: ["dwmapi", "ole32", "shell32", "shlwapi", "user32", "uuid"]
+            libs: ["advapi32", "dwmapi", "gdi32", "msimg32", "ole32", "shell32", "shlwapi", "user32", "uuid", "windowscodecs", "winhttp"]
             ld_flags: ["-Wl,/SUBSYSTEM:WINDOWS"]
         }
     } }

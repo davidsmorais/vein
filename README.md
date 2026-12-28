@@ -53,10 +53,11 @@ equivalent yet: dragging files out to / dropping files in from other
 programs (Blood's Linux UI host exposes no drag-and-drop), and the
 taskbar jump list.
 
+### Windows
 
 Download `VeinExplorer.exe` from the [latest release](https://github.com/davidsmorais/vein/releases/latest) and run it, on Windows 10 or 11 (64-bit). For Linux, see above. It runs on its own, so you can move it anywhere and pin it to the taskbar. It is not code-signed, so Windows may warn you the first time.
 
-### Build it yourself
+### Build it yourself on Windows
 
 It takes a couple of minutes.
 
@@ -69,14 +70,13 @@ It takes a couple of minutes.
    blood --version
    ```
 
-3. Get the code and build it:
+3. Get the code and build it, with [PowerShell 7](https://github.com/PowerShell/PowerShell/releases):
 
    ```powershell
    git clone https://github.com/davidsmorais/vein.git
    cd vein
    blood pkg fetch
-   mkdir build
-   blood build -o build/VeinExplorer.exe
+   ./tools/build.ps1
    ```
 
 4. Run it, with a folder to open if you like:
@@ -117,9 +117,14 @@ Click the droplet next to the path bar to bookmark the folder you are in. Every 
 
 ### 🎨 Themes and background
 
-The gear opens settings. Pick Dark, Darker or Light — or **Omarchy**, which
-syncs its colours live from your current Omarchy theme (`omarchy theme set`
-repaints Omavein without restarting) — and keep the dithered drop, choose your own picture or turn the background off.
+The gear opens settings. Pick Dark, Darker or Light, or on Linux **Omarchy**, which follows your current Omarchy theme live. Keep the dithered drop, choose your own picture or turn the background off. The settings are split into Appearance, Background and Files tabs.
+
+- **Animated drop:** switch it on to set the dithered drop flowing. It rests while the window is not focused.
+- **Accent colour:** Blood, five other presets, or whatever Windows is using (Windows only).
+- **Background and icon colour:** both follow the accent (**Auto**) until you pick another.
+- **Window opacity** (Windows only)**:** fades the whole window, text included.
+- **Background opacity** (Windows only)**:** blurs what is behind the window through the backgrounds and leaves the text solid. Windows shows a solid colour while the window is not focused, or when transparency effects are off.
+- **Sidebar width:** drag its right edge, and double-click the edge to reset it.
 
 ![The settings panel](docs/settings.png)
 
@@ -138,6 +143,25 @@ If VeinExplorer fills the screen, start dragging and press Alt+Tab to reach the 
 Right-click VeinExplorer on the taskbar to jump to a bookmark or a folder you opened lately, or to open a new window. Folders open as a tab in the window you already have.
 
 If the folders are missing, turn on recent items in Windows under **Settings > Personalization > Start**. Windows uses that switch for every app's taskbar menu.
+
+### 🏠 Your default file app
+
+On Linux, `./tools/install.sh --set-default` does this for folders. On Windows, two switches under **Settings > Files** put VeinExplorer in place of Windows Explorer:
+
+- **Default for folders:** folders, drives, Win+E and "Show in folder" in browsers open here. Control Panel and other places without a path still open in Explorer.
+- **Use for Open dialogs:** programs that ask for a file or folder, such as a browser during an upload, get a small VeinExplorer window.
+
+In that small window you can also:
+
+- Type or paste a path, or several names in quotes.
+- Paste a link to an image. It is downloaded and used as the file.
+- Press Ctrl+V to use a copied image, or **Screenshot** to drag a box around part of the screen.
+
+Downloaded images and screenshots go to `%TEMP%\VeinExplorer\uploads` and are removed after two days. The **Windows dialog** button switches to the usual dialog.
+
+Save dialogs, programs run as administrator, programs that add their own controls to the dialog and some very old ones keep the Windows dialog. "Show in folder" opens the folder but does not select the file.
+
+Both switches change the registry for your user only (`HKCU\Software\Classes`). Turning one off brings back whatever was set before, so do that before you delete VeinExplorer.
 
 ### And the rest
 
@@ -180,11 +204,16 @@ Deleting uses the Recycle Bin. Ctrl+Z does not bring deleted files back, so rest
 | `state.blood` | Window state and geometry |
 | `update.blood` | What every click, key and drag does |
 | `view.blood` | Drawing |
-| `native.blood`, `win/vein_win.c`, `linux/vein_linux.c` | Native calls, through a small C helper (POSIX on Linux) |
+| `pick.blood` | The small window for Open dialogs |
+| `native.blood`, `win/*.c`, `linux/vein_linux.c` | Native calls, through small C helpers (POSIX on Linux) |
+| `win/dialog/` | The DLL other programs load in place of the Open dialog |
 
 ```powershell
 blood test
+./tools/build.ps1
 ```
+
+`blood build` works too, but leaves out the Open dialog.
 
 ### Releasing
 
