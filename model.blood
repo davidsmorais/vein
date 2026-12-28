@@ -1,0 +1,353 @@
+/// What a folder holds: entries, their kinds, sorting, filtering and the text shown for them.
+namespace vein
+
+@derive(Copy, Eq)
+pub enum Kind {
+    Folder
+    Drive
+    File
+    Image
+    Video
+    Audio
+    Text
+    Pdf
+    Sheet
+    Slides
+    Code
+    Archive
+    App
+    Font
+    Data
+    Config
+}
+
+pub const KINDS: u64 = 16
+
+pub fn Kind.index(k: Kind) -> u64 {
+    match k {
+        .Folder => 0
+        .Drive => 1
+        .File => 2
+        .Image => 3
+        .Video => 4
+        .Audio => 5
+        .Text => 6
+        .Pdf => 7
+        .Sheet => 8
+        .Slides => 9
+        .Code => 10
+        .Archive => 11
+        .App => 12
+        .Font => 13
+        .Data => 14
+        .Config => 15
+    }
+}
+
+pub struct Entry {
+    pub name: str
+    pub path: str
+    pub kind: Kind
+    pub size: u64 = 0
+    pub modified: i64 = 0
+    pub hidden: bool = false
+    pub link: bool = false
+}
+
+pub fn Entry.is_dir(e: Entry) -> bool { e.kind is .Folder }
+
+/// The part after the last dot, lowercased; empty for `name`, `.gitignore` and `name.`.
+pub fn extension(name: str) -> str {
+    let i = name.len()
+    while i > 0 {
+        i -= 1
+        if name.byte(i) == '.' {
+            if i == 0 || i + 1 == name.len() { return "" }
+            return std.text.ascii_lower_str(name[i + 1..name.len()].clone())
+        }
+    }
+    ""
+}
+
+/// Splits `photo.tar.png` into `photo.tar` and `.png`. Folders keep dots in their stem.
+pub fn split_name(name: str, dir: bool) -> (str, str) {
+    let ext = extension(name)
+    if dir || ext.is_empty() { return (name.clone(), "") }
+    let at = name.len() - ext.len() - 1
+    (name[0..at].clone(), name[at..name.len()].clone())
+}
+
+pub fn kind_of(name: str) -> Kind {
+    match extension(name) {
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg" | "ico" | "tif" | "tiff" | "heic" | "avif" | "qoi" | "ppm" | "psd" | "raw" => .Image
+        "mp4" | "mkv" | "mov" | "avi" | "webm" | "wmv" | "m4v" | "mpg" | "mpeg" => .Video
+        "mp3" | "wav" | "flac" | "ogg" | "m4a" | "aac" | "opus" | "wma" | "mid" => .Audio
+        "txt" | "md" | "doc" | "docx" | "rtf" | "odt" | "log" | "epub" | "tex" => .Text
+        "pdf" => .Pdf
+        "xls" | "xlsx" | "csv" | "tsv" | "ods" => .Sheet
+        "ppt" | "pptx" | "odp" | "key" => .Slides
+        "blood" | "rs" | "ts" | "tsx" | "js" | "jsx" | "mjs" | "py" | "rb" | "go" | "c" | "h" | "cpp" | "hpp" | "cs" | "java" | "kt" | "swift" | "php" | "html" | "css" | "scss" | "vue" | "lua" | "sh" | "ps1" | "gd" | "sql" | "wasm" => .Code
+        "zip" | "7z" | "rar" | "tar" | "gz" | "xz" | "bz2" | "zst" | "iso" | "cab" | "br" => .Archive
+        "exe" | "msi" | "bat" | "cmd" | "com" | "appx" | "msix" | "lnk" | "url" => .App
+        "ttf" | "otf" | "woff" | "woff2" | "fon" => .Font
+        "db" | "sqlite" | "sqlite3" | "parquet" | "mdb" | "accdb" | "dat" | "bin" => .Data
+        "json" | "yaml" | "yml" | "toml" | "ini" | "xml" | "cfg" | "conf" | "env" | "lock" | "reg" | "dll" | "sys" => .Config
+        _ => .File
+    }
+}
+
+/// The formats the hover preview can decode.
+pub fn can_preview(name: str) -> bool {
+    match extension(name) {
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg" | "qoi" | "ppm" => true
+        _ => false
+    }
+}
+
+pub fn type_label(e: Entry) -> str {
+    if e.link { return "Link" }
+    if e.kind is .Folder { return "Folder" }
+    let ext = extension(e.name)
+    if ext.is_empty() { return "File" }
+    let upper = ""
+    for i in 0..ext.len() {
+        let b = ext.byte(i)
+        if b >= 'a' && b <= 'z' { std.text.push_char(mut upper, std.text.Char((b - 32).to_u32())) } else if b < 128 { std.text.push_char(mut upper, std.text.Char(b.to_u32())) }
+    }
+    let noun = match e.kind {
+        .Image => "image"
+        .Video => "video"
+        .Audio => "audio"
+        .Text => "document"
+        .Sheet => "sheet"
+        .Slides => "slides"
+        .Code => "code"
+        .Archive => "archive"
+        .Font => "font"
+        _ => "file"
+    }
+    "$upper $noun"
+}
+
+/// `1.4 MB`, in the 1024 steps Windows uses.
+pub fn size_text(n: u64) -> str {
+    if n < 1024 { return "$n B" }
+    let units = ["KB", "MB", "GB", "TB", "PB"]
+    let scale: u64 = 1024
+    let u: u64 = 0
+    while u < 4 && n / scale >= 1024 {
+        scale *= 1024
+        u += 1
+    }
+    let whole = n / scale
+    let tenth = (n % scale) / (scale / 10)
+    let unit = units[u]
+    if whole >= 100 || tenth == 0 { return "$whole $unit" }
+    "$whole.${if tenth > 9 { 9u64 } else { tenth }} $unit"
+}
+
+pub fn plural(n: u64, one: str, many: str) -> str { if n == 1 { "1 $one" } else { "$n $many" } }
+
+/// Reads the records written by `vein_list`.
+pub fn parse_listing(raw: [u8], dir: str) -> Vec<Entry> {
+    let out: Vec<Entry> = []
+    let at: u64 = 0
+    while at + 21 <= raw.len() {
+        let flags = raw[at]
+        let size = read_le(raw, at + 1, 8)
+        let ns = read_le(raw, at + 9, 8)
+        let n = read_le(raw, at + 17, 4)
+        at += 21
+        if at + n > raw.len() { break }
+        let name = utf8(raw[at..at + n])
+        at += n
+        let is_dir = (flags & 1) != 0
+        out.push(Entry {
+            path: join(dir, name)
+            kind: if is_dir { .Folder } else { kind_of(name) }
+            name: move name
+            size: if is_dir { 0 } else { size }
+            modified: ns.to_i64()
+            hidden: (flags & 2) != 0
+            link: (flags & 4) != 0
+        })
+    }
+    out
+}
+
+// ---------------------------------------------------------------- paths
+
+/// `C:\a` + `b`; a drive root keeps its single backslash.
+pub fn join(dir: str, name: str) -> str { if dir.ends_with("\\") { "$dir$name" } else { "$dir\\$name" } }
+
+pub fn is_root(p: str) -> bool { p.len() <= 3 && p.len() >= 2 && p.byte(1) == ':' }
+
+/// The folder holding `p`; `.None` at a drive root and at `\\server\share`.
+pub fn parent(p: str) -> Option<str> {
+    if is_root(p) { return .None }
+    let i = p.len()
+    while i > 0 {
+        i -= 1
+        if p.byte(i) == '\\' {
+            if i == 2 && p.byte(1) == ':' { return .Some(p[0..3].clone()) }
+            let up = p[0..i].clone()
+            if up.starts_with("\\\\") && !up[2..up.len()].contains("\\") { return .None }
+            return if up.is_empty() { .None } else { .Some(move up) }
+        }
+    }
+    .None
+}
+
+pub fn base_name(p: str) -> str {
+    if is_root(p) { return p.clone() }
+    let i = p.len()
+    while i > 0 {
+        i -= 1
+        if p.byte(i) == '\\' { return p[i + 1..p.len()].clone() }
+    }
+    p.clone()
+}
+
+/// Turns typed text into a path: trims quotes, `/` and trailing slashes, and completes `C:`.
+pub fn tidy_path(typed: str) -> str {
+    let s = typed.trim().replace("\"", "").replace("/", "\\")
+    while s.len() > 3 && s.ends_with("\\") { s = s[0..s.len() - 1].clone() }
+    if s.len() == 2 && s.byte(1) == ':' { s.push("\\") }
+    s
+}
+
+/// Each step of a path as (label, full path), outermost first.
+pub fn crumbs(p: str) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    let cur = p.clone()
+    loop {
+        let label = if is_root(cur) { cur[0..2].clone() } else { base_name(cur) }
+        out.push((move label, cur.clone()))
+        let .Some(up) = parent(cur) else { break }
+        cur = move up
+    }
+    out.reverse()
+    out
+}
+
+pub fn same_path(a: str, b: str) -> bool { std.text.eq_fold(a, b) }
+
+/// Whether `p` is `dir` or sits somewhere below it.
+pub fn is_within(p: str, dir: str) -> bool {
+    if same_path(p, dir) { return true }
+    let a = std.text.lower(p)
+    let b = std.text.lower(dir)
+    if !b.ends_with("\\") { b.push("\\") }
+    a.starts_with(b)
+}
+
+/// Why `name` cannot be used for a file, or `.None` when it can.
+pub fn name_problem(name: str) -> Option<str> {
+    if name.trim().is_empty() { return .Some("Type a name first.") }
+    if name == "." || name == ".." { return .Some("That name is reserved by Windows.") }
+    for i in 0..name.len() {
+        let b = name.byte(i)
+        if b < 32 || b == '<' || b == '>' || b == ':' || b == '"' || b == '/' || b == '\\' || b == '|' || b == '?' || b == '*' {
+            return .Some("A name can't contain \\ / : * ? \" < > |")
+        }
+    }
+    if name.ends_with(".") || name.ends_with(" ") { return .Some("A name can't end with a dot or a space.") }
+    let (stem, _) = split_name(std.text.ascii_lower_str(name), false)
+    match stem {
+        "con" | "prn" | "aux" | "nul" => return .Some("That name is reserved by Windows.")
+        _ => {}
+    }
+    if stem.len() == 4 && (stem.starts_with("com") || stem.starts_with("lpt")) && stem.byte(3) >= '1' && stem.byte(3) <= '9' {
+        return .Some("That name is reserved by Windows.")
+    }
+    .None
+}
+
+/// `report (2).txt`, then `(3)` and so on, until `taken` says the name is free.
+pub fn free_name(name: str, dir: bool, taken: str -> bool) -> str {
+    if !taken(name) { return name.clone() }
+    let (stem, ext) = split_name(name, dir)
+    let n: u64 = 2
+    loop {
+        let candidate = "$stem ($n)$ext"
+        if !taken(candidate) { break candidate }
+        n += 1
+        continue
+    }
+}
+
+// ---------------------------------------------------------------- sorting and filtering
+
+@derive(Copy, Eq)
+pub enum SortBy { Name, Modified, Type, Size }
+
+@derive(Copy, Eq)
+pub struct Sort {
+    pub by: SortBy = .Name
+    pub desc: bool = false
+}
+
+priv fn is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
+
+/// Case-insensitive, and digits compare as numbers, so `file2` comes before `file10`.
+pub fn natural(a: str, b: str) -> Ordering {
+    let i: u64 = 0
+    let j: u64 = 0
+    while i < a.len() && j < b.len() {
+        let x = std.text.ascii_lower(a.byte(i))
+        let y = std.text.ascii_lower(b.byte(j))
+        if is_digit(x) && is_digit(y) {
+            while i < a.len() && a.byte(i) == '0' { i += 1 }
+            while j < b.len() && b.byte(j) == '0' { j += 1 }
+            let i0 = i
+            let j0 = j
+            while i < a.len() && is_digit(a.byte(i)) { i += 1 }
+            while j < b.len() && is_digit(b.byte(j)) { j += 1 }
+            let la = i - i0
+            let lb = j - j0
+            if la != lb { return if la < lb { .Less } else { .Greater } }
+            for k in 0..la {
+                let p = a.byte(i0 + k)
+                let q = b.byte(j0 + k)
+                if p != q { return if p < q { .Less } else { .Greater } }
+            }
+        } else {
+            if x != y { return if x < y { .Less } else { .Greater } }
+            i += 1
+            j += 1
+        }
+    }
+    let ra = a.len() - i
+    let rb = b.len() - j
+    if ra == rb { .Equal } else if ra < rb { .Less } else { .Greater }
+}
+
+priv fn order_u64(a: u64, b: u64) -> Ordering { if a < b { .Less } else if a > b { .Greater } else { .Equal } }
+
+/// Folders always come first; ties fall back to the name.
+pub fn compare(a: Entry, b: Entry, s: Sort) -> Ordering {
+    if a.is_dir() != b.is_dir() { return if a.is_dir() { .Less } else { .Greater } }
+    let first: Ordering = match s.by {
+        .Name => natural(a.name, b.name)
+        .Modified => if a.modified < b.modified { .Less } else if a.modified > b.modified { .Greater } else { .Equal }
+        .Type => natural(extension(a.name), extension(b.name))
+        .Size => order_u64(a.size, b.size)
+    }
+    let turned: Ordering = if !s.desc { first } else {
+        match first { .Less => .Greater, .Greater => .Less, .Equal => .Equal }
+    }
+    if turned is .Equal { natural(a.name, b.name) } else { turned }
+}
+
+/// Indices into `entries` in display order, keeping only names that contain `needle`.
+pub fn arrange(entries: [Entry], needle: str, show_hidden: bool, s: Sort) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let want = std.text.lower(needle.trim().clone())
+    for i in 0..entries.len() {
+        if entries[i].hidden && !show_hidden { continue }
+        if !want.is_empty() && !std.text.lower(entries[i].name).contains(want) { continue }
+        out.push(i)
+    }
+    out.sort_by { a, b => compare(entries[a], entries[b], s) }
+    out
+}

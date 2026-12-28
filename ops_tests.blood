@@ -1,0 +1,135 @@
+/// These run against the real filesystem, inside a fresh temporary folder each time.
+namespace vein.ops_tests
+
+priv struct Box2 { root: str, a: str, b: str }
+
+priv fn setup(root: str) -> Box2 needs { vein.Win } {
+    let base = root.replace("/", "\\")
+    let a = vein.join(base, "a")
+    let b = vein.join(base, "b")
+    assert vein.Win.mkdir(a) == 0
+    assert vein.Win.mkdir(b) == 0
+    Box2 { root: move base, a: move a, b: move b }
+}
+
+priv fn write(p: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } { std.sys.write_text(p, text)? }
+priv fn read(p: str) -> str needs { std.sys.Fs } { std.sys.Fs.read_text(p) ?? "<missing>" }
+
+test "copy keeps both, and undo removes only the copy" {
+    provide { std.sys.Host, vein.Win } {
+        let t = std.r#test.TempDir.with_prefix("vein")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let d = setup(t.path())
+        write(vein.join(d.a, "x.txt"), "one")?
+        write(vein.join(d.b, "x.txt"), "two")?
+        let r = vein.run_job(.Copy { sources: [vein.join(d.a, "x.txt")], dest: d.b.clone(), clash: .KeepBoth })
+        assert r.failures.len() == 0
+        assert read(vein.join(d.b, "x.txt")) == "two"
+        assert read(vein.join(d.b, "x (2).txt")) == "one"
+        let u = vein.run_job(.Undo { label: "copy", steps: move r.steps })
+        assert u.failures.len() == 0
+        assert !vein.exists(vein.join(d.b, "x (2).txt"))
+        assert read(vein.join(d.b, "x.txt")) == "two"
+    }
+}
+
+test "copying into the same folder makes a numbered copy" {
+    provide { std.sys.Host, vein.Win } {
+        let t = std.r#test.TempDir.with_prefix("vein")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let d = setup(t.path())
+        write(vein.join(d.a, "x.txt"), "one")?
+        let _ = vein.run_job(.Copy { sources: [vein.join(d.a, "x.txt")], dest: d.a.clone(), clash: .Replace })
+        assert read(vein.join(d.a, "x.txt")) == "one"
+        assert read(vein.join(d.a, "x (2).txt")) == "one"
+    }
+}
+
+test "replace swaps the content and leaves no temporary file" {
+    provide { std.sys.Host, vein.Win } {
+        let t = std.r#test.TempDir.with_prefix("vein")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let d = setup(t.path())
+        write(vein.join(d.a, "x.txt"), "new")?
+        write(vein.join(d.b, "x.txt"), "old")?
+        let r = vein.run_job(.Move { sources: [vein.join(d.a, "x.txt")], dest: d.b.clone(), clash: .Replace })
+        assert r.failures.len() == 0
+        assert read(vein.join(d.b, "x.txt")) == "new"
+        assert !vein.exists(vein.join(d.a, "x.txt"))
+        assert (vein.read_dir(d.b) is .Ok(es) && es.len() == 1)
+    }
+}
+
+test "folders merge on replace and moves undo" {
+    provide { std.sys.Host, vein.Win } {
+        let t = std.r#test.TempDir.with_prefix("vein")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let d = setup(t.path())
+        let src = vein.join(d.a, "dir")
+        let dst = vein.join(d.b, "dir")
+        assert vein.Win.mkdir(src) == 0
+        assert vein.Win.mkdir(dst) == 0
+        write(vein.join(src, "s.txt"), "s")?
+        write(vein.join(dst, "d.txt"), "d")?
+        assert vein.clashes([src.clone()], d.b) == 1
+        let r = vein.run_job(.Move { sources: [src.clone()], dest: d.b.clone(), clash: .Replace })
+        assert r.failures.len() == 0
+        assert read(vein.join(dst, "s.txt")) == "s"
+        assert read(vein.join(dst, "d.txt")) == "d"
+        assert !vein.exists(src)
+        let u = vein.run_job(.Undo { label: "move", steps: move r.steps })
+        assert u.failures.len() == 0
+        assert read(vein.join(src, "s.txt")) == "s"
+        assert !vein.exists(vein.join(dst, "s.txt"))
+    }
+}
+
+test "a folder never goes inside itself, and skip leaves things alone" {
+    provide { std.sys.Host, vein.Win } {
+        let t = std.r#test.TempDir.with_prefix("vein")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let d = setup(t.path())
+        let r = vein.run_job(.Move { sources: [d.a.clone()], dest: d.a.clone(), clash: .KeepBoth })
+        assert r.failures.len() == 1
+        assert vein.exists(d.a)
+        write(vein.join(d.a, "x.txt"), "one")?
+        write(vein.join(d.b, "x.txt"), "two")?
+        let s = vein.run_job(.Move { sources: [vein.join(d.a, "x.txt")], dest: d.b.clone(), clash: .Skip })
+        assert s.done == 0
+        assert read(vein.join(d.a, "x.txt")) == "one"
+        assert read(vein.join(d.b, "x.txt")) == "two"
+    }
+}
+
+test "rename refuses to land on another file" {
+    provide { std.sys.Host, vein.Win } {
+        let t = std.r#test.TempDir.with_prefix("vein")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let d = setup(t.path())
+        let x = vein.join(d.a, "x.txt")
+        write(x, "x")?
+        write(vein.join(d.a, "y.txt"), "y")?
+        assert vein.rename(x, "y.txt") is .Err(_)
+        assert vein.rename(x, "a/b") is .Err(_)
+        assert vein.rename(x, "X.TXT") is .Ok(_)
+        assert read(vein.join(d.a, "y.txt")) == "y"
+        let made = vein.new_folder(d.a)
+        assert (made is .Ok(p) && vein.base_name(p) == "New folder")
+        let again = vein.new_folder(d.a)
+        assert (again is .Ok(q) && vein.base_name(q) == "New folder (2)")
+    }
+}
+
+test "listing and measuring see unicode names and nested sizes" {
+    provide { std.sys.Host, vein.Win } {
+        let t = std.r#test.TempDir.with_prefix("vein")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let d = setup(t.path())
+        write(vein.join(d.a, "coração 🩸.txt"), "12345")?
+        write(vein.join(d.b, "z"), "123")?
+        assert vein.measure([d.root.clone()]) == 8
+        assert vein.measure([vein.join(d.b, "z")]) == 3
+        assert (vein.read_dir(d.a) is .Ok(es) && es[0].name == "coração 🩸.txt")
+        assert vein.read_dir(vein.join(d.root, "nope")) is .Err(_)
+    }
+}

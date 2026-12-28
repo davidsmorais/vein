@@ -1,0 +1,459 @@
+/// Window state, and the geometry that both drawing and hit testing rely on.
+namespace vein
+
+pub const BAR_H: f32 = 52.0
+pub const TABS_H: f32 = 36.0
+pub const HEAD_H: f32 = 28.0
+pub const FOOT_H: f32 = 28.0
+pub const SIDE_W: f32 = 212.0
+pub const SIDE_ROW: f32 = 30.0
+pub const ROW_H: f32 = 30.0
+pub const TILE_W: f32 = 118.0
+pub const TILE_H: f32 = 116.0
+pub const TAB_W: f32 = 176.0
+pub const LOOK: f32 = 500.0
+pub const MENU_W: f32 = 236.0
+pub const MENU_ROW: f32 = 28.0
+
+pub struct Tab {
+    pub id: u64
+    pub path: str
+    pub back: Vec<str> = []
+    pub fwd: Vec<str> = []
+    /// The folder's own entries, then search hits from below it.
+    pub entries: Vec<Entry> = []
+    pub own: u64 = 0
+    /// Indices into `entries`, in display order.
+    pub shown: Vec<u64> = []
+    /// Selected paths. Paths and not indices, so a refresh keeps the selection.
+    pub picked: Set<str> = Set.new()
+    pub cursor: str = ""
+    pub anchor: str = ""
+    pub scroll: f32 = 0.0
+    pub sort: Sort = Sort {}
+    pub grid: bool = false
+    pub needle: str = ""
+    pub seq: u64 = 0
+    pub find_seq: u64 = 0
+    pub loading: bool = true
+    pub finding: bool = false
+    pub capped: bool = false
+    pub error: u32 = 0
+    /// Paths to select once the next listing arrives.
+    pub expect: Vec<str> = []
+}
+
+pub struct Pane {
+    pub tabs: Vec<Tab> = []
+    pub active: u64 = 0
+}
+
+@derive(Copy, Eq)
+pub enum Cmd {
+    Open
+    OpenTab
+    OpenWith
+    Props
+    Cut
+    Copy
+    Paste
+    CopyPath
+    Rename
+    Trash
+    Erase
+    NewFolder
+    SelectAll
+    Refresh
+    Undo
+    Pin
+    Unpin
+    Bookmark
+    Settings
+    Previews
+    Backdrop
+    PickBackdrop
+    DropBackdrop
+    Back
+    Forward
+    Up
+    NewTab
+    CloseTab
+    NextTab
+    PrevTab
+    Dual
+    OtherPane
+    Hidden
+    Grid
+    Find
+    EditPath
+    Escape
+    StopJob
+}
+
+pub enum MenuItem {
+    Line
+    Do { label: str, keys: str, cmd: Cmd, on: bool }
+}
+
+pub struct Menu {
+    pub x: f32
+    pub y: f32
+    pub items: Vec<MenuItem>
+    /// The favourite a sidebar menu is about.
+    pub about: str = ""
+}
+
+/// What the pointer is doing between a press and its release.
+pub enum Drag {
+    Idle
+    Press { x: f32, y: f32, path: str, keep: bool }
+    Marquee { x0: f32, y0: f32, x: f32, y: f32, base: Vec<str> }
+    Files { paths: Vec<str>, x: f32, y: f32 }
+    Thumb { grab: f32 }
+}
+
+pub enum Ask {
+    Nothing
+    Clash { sources: Vec<str>, dest: str, moving: bool, count: u64 }
+    Erase { paths: Vec<str> }
+    Settings
+}
+
+pub enum LookState { Off, Waiting, Ready }
+
+pub struct Look {
+    pub path: str = ""
+    pub seq: u64 = 0
+    pub state: LookState = .Off
+    pub x: f32 = 0.0
+    pub y: f32 = 0.0
+    pub full_w: u64 = 0
+    pub full_h: u64 = 0
+    pub w: f32 = 0.0
+    pub h: f32 = 0.0
+    pub image: ui.ImageId = ui.ImageId.none()
+    /// Pixels waiting for the main loop to turn them into a texture.
+    pub fresh: Option<Pixels> = .None
+}
+
+pub struct Renaming {
+    pub path: str
+    pub field: ui.TextField
+}
+
+pub struct UndoItem {
+    pub label: str
+    pub steps: Vec<Step>
+}
+
+/// Where dragged files would go if they were let go now.
+pub struct Target {
+    pub dest: str = ""
+    pub spot: Spot = .Nowhere
+}
+
+@derive(Copy, Eq)
+pub enum Spot {
+    Nowhere
+    Row { pane: u64, ix: u64 }
+    Blank { pane: u64 }
+    Tab { pane: u64, ix: u64 }
+    Side { ix: u64 }
+}
+
+pub struct App {
+    pub w: f32 = 1180.0
+    pub h: f32 = 740.0
+    pub scale: f32 = 1.0
+    pub panes: Vec<Pane> = []
+    pub focus: u64 = 0
+    pub places: Vec<Place> = []
+    pub drives: Vec<Place> = []
+    pub favourites: Vec<str> = []
+    pub hidden: bool = false
+    pub theme: Theme = .Dark
+    pub previews: bool = true
+    pub backdrop: Backdrop = Backdrop {}
+    pub icons: Vec<ui.ImageId> = []
+    pub tiles: Vec<ui.ImageId> = []
+    pub glyphs: Vec<ui.ImageId> = []
+    /// The colour and scale `glyphs` were drawn for.
+    pub glyphs_for: str = ""
+    pub drag: Drag = .Idle
+    pub drag_pane: u64 = 0
+    pub target: Target = Target {}
+    pub target_seq: u64 = 0
+    pub hover: Spot = .Nowhere
+    pub look: Look = Look {}
+    pub menu: Option<Menu> = .None
+    pub ask: Ask = .Nothing
+    pub renaming: Option<Renaming> = .None
+    pub typing: Option<str> = .None
+    /// Letters typed in the list, for jumping to a name.
+    pub typed: str = ""
+    pub typed_at: u64 = 0
+    pub cut: Vec<str> = []
+    pub jobs: u64 = 0
+    pub job_label: str = ""
+    pub job_total: u64 = 0
+    pub job_done: u64 = 0
+    /// A new folder whose name should be edited as soon as it is listed.
+    pub rename_after: str = ""
+    /// Text for the clipboard, written by the main loop, which owns the window.
+    pub clip_text: Option<str> = .None
+    /// The session changed and should be saved.
+    pub dirty: bool = false
+    pub undo: Vec<UndoItem> = []
+    pub toast: str = ""
+    pub toast_bad: bool = false
+    pub toast_seq: u64 = 0
+    pub next_id: u64 = 1
+    /// Work for the background lanes, collected here and sent by the main loop.
+    pub reqs: Vec<Req> = []
+}
+
+pub fn App.id(mut a: App) -> u64 {
+    a.next_id += 1
+    a.next_id
+}
+
+pub fn App.pane(a: App, p: u64) -> view Pane from { a } { a.panes[p] }
+
+pub fn Pane.current(p: Pane) -> view Tab from { p } { p.tabs[p.active] }
+
+pub fn App.tab(a: App, p: u64) -> view Tab from { a } { a.panes[p].current() }
+
+/// The entry on display row `ix`.
+pub fn Tab.at(t: Tab, ix: u64) -> view Entry from { t } { t.entries[t.shown[ix]] }
+
+pub fn Tab.index_of(t: Tab, path: str) -> Option<u64> {
+    if path.is_empty() { return .None }
+    for i in 0..t.shown.len() { if t.entries[t.shown[i]].path == path { return .Some(i) } }
+    .None
+}
+
+pub fn Tab.searching(t: Tab) -> bool { !t.needle.trim().is_empty() }
+
+/// Recomputes the display order after entries, sorting or the search text change.
+pub fn Tab.rebuild(mut t: Tab, hidden: bool) {
+    let own = arrange(t.entries.view_of()[0..t.own], t.needle, hidden, t.sort)
+    if t.searching() {
+        for i in arrange(t.entries.view_of()[t.own..t.entries.len()], "", true, t.sort) { own.push(i + t.own) }
+    }
+    t.shown = move own
+}
+
+/// Drops search hits, keeping the folder's own entries.
+pub fn Tab.clear_hits(mut t: Tab) {
+    t.entries.truncate(t.own)
+    t.finding = false
+    t.capped = false
+}
+
+pub fn Tab.pick_only(mut t: Tab, path: str) {
+    t.picked = Set.new()
+    let _ = t.picked.insert(path.clone())
+    t.cursor = path.clone()
+    t.anchor = path.clone()
+}
+
+pub fn Tab.pick_none(mut t: Tab) { t.picked = Set.new() }
+
+/// Selects every row between the anchor and `ix`.
+pub fn Tab.pick_to(mut t: Tab, ix: u64, add: bool) {
+    let from = t.index_of(t.anchor) ?? ix
+    if !add { t.picked = Set.new() }
+    for i in std.num.min(from, ix)..=std.num.max(from, ix) { let _ = t.picked.insert(t.at(i).path.clone()) }
+    t.cursor = t.at(ix).path.clone()
+}
+
+pub fn Tab.toggle(mut t: Tab, path: str) {
+    if t.picked.contains(path) { let _ = t.picked.remove(path) } else { let _ = t.picked.insert(path.clone()) }
+    t.cursor = path.clone()
+    t.anchor = path.clone()
+}
+
+/// The selection in display order.
+pub fn Tab.chosen(t: Tab) -> Vec<str> { [t.entries[i].path.clone() for i in t.shown if t.picked.contains(t.entries[i].path)] }
+
+// ---------------------------------------------------------------- geometry
+
+pub fn App.pane_rect(a: App, p: u64) -> ui.Rect {
+    let each = (a.w - SIDE_W) / a.panes.len().to_f32()
+    ui.Rect.new(SIDE_W + each * p.to_f32(), BAR_H, each, std.num.max(a.h - BAR_H, 0.0))
+}
+
+pub fn App.list_rect(a: App, p: u64) -> ui.Rect {
+    let r = a.pane_rect(p)
+    let head = if a.tab(p).grid { 0.0 } else { HEAD_H }
+    ui.Rect.new(r.x, r.y + TABS_H + head, r.w, std.num.max(r.h - TABS_H - head - FOOT_H, 0.0))
+}
+
+/// Tabs shrink to fit, but never below a readable width.
+pub fn App.tab_width(a: App, p: u64) -> f32 {
+    let room = a.pane_rect(p).w - 44.0
+    std.num.max(std.num.min(TAB_W, room / a.panes[p].tabs.len().to_f32()), 52.0)
+}
+
+pub fn Tab.columns(t: Tab, width: f32) -> u64 { if t.grid { std.num.max(((width - 20.0) / TILE_W).to_u64(), 1u64) } else { 1 } }
+
+pub fn Tab.row_height(t: Tab) -> f32 { if t.grid { TILE_H } else { ROW_H } }
+
+pub fn Tab.content_height(t: Tab, width: f32) -> f32 {
+    let cols = t.columns(width)
+    ((t.shown.len() + cols - 1) / cols).to_f32() * t.row_height() + 12.0
+}
+
+pub fn Tab.scroll_max(t: Tab, r: ui.Rect) -> f32 { std.num.max(t.content_height(r.w) - r.h, 0.0) }
+
+pub fn Tab.clamp_scroll(mut t: Tab, r: ui.Rect) { t.scroll = std.num.clamp(t.scroll, 0.0, t.scroll_max(r)) }
+
+/// Scrolls just enough to show row `ix`.
+pub fn Tab.reveal(mut t: Tab, ix: u64, r: ui.Rect) {
+    let h = t.row_height()
+    let top = (ix / t.columns(r.w)).to_f32() * h
+    if top < t.scroll { t.scroll = top }
+    if top + h > t.scroll + r.h { t.scroll = top + h - r.h }
+    t.clamp_scroll(r)
+}
+
+/// Widths of the Modified, Type (or Folder) and Size columns; 0 hides one.
+pub fn column_widths(width: f32) -> (f32, f32, f32) {
+    (if width > 430.0 { 136.0 } else { 0.0 }, if width > 560.0 { 128.0 } else { 0.0 }, 84.0)
+}
+
+/// The row under a point in list coordinates, and whether the point is on the item itself. The
+/// empty part of a details row still belongs to the row, but dragging from it draws a box.
+pub fn Tab.row_at(t: Tab, x: f32, y: f32, r: ui.Rect) -> Option<(u64, bool)> {
+    if x < 0.0 || y < 0.0 || y >= r.h || x >= r.w { return .None }
+    let row = ((y + t.scroll) / t.row_height()).to_u64()
+    if t.grid {
+        let col = ((x - 6.0) / TILE_W)
+        if col < 0.0 || col.to_u64() >= t.columns(r.w) { return .None }
+        let ix = row * t.columns(r.w) + col.to_u64()
+        return if ix < t.shown.len() { .Some((ix, true)) } else { .None }
+    }
+    if row >= t.shown.len() || x > r.w - 12.0 { return .None }
+    let (m, k, s) = column_widths(r.w)
+    .Some((row, x < r.w - m - k - s - 16.0))
+}
+
+/// Whether `x`, in list coordinates, is on the bookmark droplet at the end of a folder's name.
+pub fn Tab.on_droplet(t: Tab, x: f32, r: ui.Rect) -> bool {
+    let (m, k, s) = column_widths(r.w)
+    let end = r.w - m - k - s - 20.0
+    !t.grid && x >= end - 26.0 && x < end
+}
+
+/// Rows whose cells touch a box given in content coordinates.
+pub fn Tab.rows_in(t: Tab, x0: f32, y0: f32, x1: f32, y1: f32, width: f32) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let (l, rgt) = (std.num.min(x0, x1), std.num.max(x0, x1))
+    let (top, bot) = (std.num.max(std.num.min(y0, y1), 0.0), std.num.max(std.num.max(y0, y1), 0.0))
+    let h = t.row_height()
+    let cols = t.columns(width)
+    for row in (top / h).to_u64()..=(bot / h).to_u64() {
+        for c in 0..cols {
+            let ix = row * cols + c
+            if ix >= t.shown.len() { return out }
+            let cx = 6.0 + c.to_f32() * TILE_W
+            if !t.grid || (rgt >= cx && l <= cx + TILE_W) { out.push(ix) }
+        }
+    }
+    out
+}
+
+/// Scrollbar thumb as (top, height) in list coordinates, or `.None` when everything fits.
+pub fn Tab.thumb(t: Tab, r: ui.Rect) -> Option<(f32, f32)> {
+    let max = t.scroll_max(r)
+    if max <= 0.0 || r.h < 40.0 { return .None }
+    let h = std.num.max(r.h * r.h / t.content_height(r.w), 32.0)
+    .Some(((r.h - h) * t.scroll / max, h))
+}
+
+/// Sidebar rows in order. Headings carry an empty path.
+pub struct SideRow {
+    pub label: str
+    pub path: str = ""
+    pub kind: Kind = .Folder
+    pub pinned: bool = false
+    pub used: f32 = -1.0
+}
+
+pub fn App.side_rows(a: App) -> Vec<SideRow> {
+    let out: Vec<SideRow> = []
+    if !a.favourites.is_empty() {
+        out.push(SideRow { label: "Favourites" })
+        for f in a.favourites { out.push(SideRow { label: base_name(f), path: f.clone(), pinned: true }) }
+    }
+    out.push(SideRow { label: "Places" })
+    for p in a.places { out.push(SideRow { label: p.name.clone(), path: p.path.clone() }) }
+    out.push(SideRow { label: "Drives" })
+    for d in a.drives {
+        let used = if d.total == 0 { 0.0 } else { 1.0 - d.free.to_f32() / d.total.to_f32() }
+        out.push(SideRow { label: d.name.clone(), path: d.path.clone(), kind: .Drive, used })
+    }
+    out
+}
+
+/// The spot under a point in window coordinates.
+pub fn App.spot_at(a: App, x: f32, y: f32) -> Spot {
+    if y < BAR_H || y >= a.h || x < 0.0 || x >= a.w { return .Nowhere }
+    if x < SIDE_W {
+        let ix = ((y - BAR_H - 6.0) / SIDE_ROW)
+        return if ix >= 0.0 && ix.to_u64() < a.side_rows().len() { .Side { ix: ix.to_u64() } } else { .Nowhere }
+    }
+    for p in 0..a.panes.len() {
+        let r = a.pane_rect(p)
+        if !r.contains(x, y) { continue }
+        if y < r.y + TABS_H {
+            let ix = ((x - r.x) / a.tab_width(p)).to_u64()
+            return if ix < a.panes[p].tabs.len() { .Tab { pane: p, ix } } else { .Nowhere }
+        }
+        let l = a.list_rect(p)
+        if !l.contains(x, y) { return .Nowhere }
+        return match a.tab(p).row_at(x - l.x, y - l.y, l) {
+            .Some(hit) => .Row { pane: p, ix: hit.0 }
+            .None => .Blank { pane: p }
+        }
+    }
+    .Nowhere
+}
+
+/// The folder that would receive `paths` at a point. A folder never receives itself.
+pub fn App.target_at(a: App, x: f32, y: f32, paths: [str]) -> Target {
+    let spot = a.spot_at(x, y)
+    let dest = match spot {
+        .Nowhere => ""
+        .Side { ix } => a.side_rows()[ix].path.clone()
+        .Tab { pane, ix } => a.panes[pane].tabs[ix].path.clone()
+        .Blank { pane } => a.tab(pane).path.clone()
+        .Row { pane, ix } => {
+            let e = a.tab(pane).at(ix)
+            if e.is_dir() { e.path.clone() } else { a.tab(pane).path.clone() }
+        }
+    }
+    if dest.is_empty() { return Target {} }
+    for p in paths { if is_within(dest, p) { return Target {} } }
+    let snug: Spot = if spot is .Row { pane, ix } && !a.tab(pane).at(ix).is_dir() { .Blank { pane } } else { spot }
+    Target { dest: move dest, spot: snug }
+}
+
+/// Windows' own default: moving within a drive, copying across drives.
+pub fn moves_by_default(sources: [str], dest: str) -> bool {
+    if sources.is_empty() || dest.len() < 2 { return false }
+    for s in sources { if s.len() < 2 || !std.text.eq_ignore_ascii_case(s[0..2], dest[0..2]) { return false } }
+    true
+}
+
+/// Top left of the preview: beside the pointer, flipped or pushed back so it stays in the window.
+pub fn App.look_corner(a: App) -> (f32, f32) {
+    let x = if a.look.x + 20.0 + LOOK <= a.w { a.look.x + 20.0 } else { a.look.x - 20.0 - LOOK }
+    (std.num.clamp(x, 0.0, std.num.max(a.w - LOOK, 0.0)), std.num.clamp(a.look.y - LOOK / 2.0, 0.0, std.num.max(a.h - LOOK, 0.0)))
+}
+
+pub fn Menu.height(m: Menu) -> f32 {
+    let h: f32 = 12.0
+    for i in m.items { h += if i is .Line { 9.0 } else { MENU_ROW } }
+    h
+}

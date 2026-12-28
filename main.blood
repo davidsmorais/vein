@@ -1,0 +1,222 @@
+/// The program: opens the window, starts the worker threads and runs the loop between them.
+namespace vein
+
+/// Puts back the tabs of the last session, or opens the user's own folder.
+priv fn restore(mut a: App, s: Saved) needs { Win, std.sys.Env } {
+    a.favourites = [f.clone() for f in s.favourites]
+    a.hidden = s.hidden
+    a.theme = theme_named(s.theme)
+    a.previews = s.previews
+    a.backdrop.on = s.backdrop
+    a.backdrop.path = s.backdrop_path.clone()
+    a.load_backdrop()
+    let home = std.sys.Env.var("USERPROFILE") ?? "C:\\"
+    for sp in s.panes {
+        if a.panes.len() == 2 { break }
+        let made = Pane {}
+        for st in sp.tabs {
+            let t = a.new_tab(st.path)
+            t.grid = st.grid
+            made.tabs.push(move t)
+        }
+        if made.tabs.is_empty() { continue }
+        made.active = std.num.min(sp.active, made.tabs.len() - 1)
+        a.panes.push(move made)
+    }
+    // A path given on the command line opens in a tab of its own.
+    if std.sys.Env.arg(0) is .Some(given) {
+        let path = tidy_path(given)
+        if (Win.kind(path) & 2) != 0 {
+            let t = a.new_tab(path)
+            if a.panes.is_empty() { a.panes.push(Pane { tabs: [move t] }) } else {
+                a.panes[0].tabs.push(move t)
+                a.panes[0].active = a.panes[0].tabs.len() - 1
+            }
+        }
+    }
+    if a.panes.is_empty() {
+        let t = a.new_tab(home)
+        a.panes.push(Pane { tabs: [move t] })
+    }
+    a.focus = std.num.min(s.focus, a.panes.len() - 1)
+    for p in 0..a.panes.len() { a.reload(p) }
+    a.reqs.push(.Drives)
+}
+
+priv fn snapshot(a: App) -> Saved {
+    let s = Saved { focus: a.focus, favourites: a.favourites.clone(), hidden: a.hidden, theme: a.theme.name(), previews: a.previews, backdrop: a.backdrop.on, backdrop_path: a.backdrop.path.clone() }
+    for p in a.panes { s.panes.push(SavedPane { tabs: [SavedTab { path: t.path.clone(), grid: t.grid } for t in p.tabs], active: p.active }) }
+    s
+}
+
+/// Hands queued work to the lane that does it.
+priv fn post(mut a: App, list0: std.sync.Channel<Req>, list1: std.sync.Channel<Req>, find0: std.sync.Channel<Req>, find1: std.sync.Channel<Req>, look: std.sync.Channel<Req>, jobs: std.sync.Channel<Req>) {
+    for r in std.mem.take(mut a.reqs) {
+        // A send only fails once the window is closing, when nobody needs the answer.
+        let _ = match r {
+            .List { pane, .. } => if pane == 0 { list0.send(r.clone()) } else { list1.send(r.clone()) }
+            .Find { pane, .. } => if pane == 0 { find0.send(r.clone()) } else { find1.send(r.clone()) }
+            .Look { .. } | .Pick | .Backdrop { .. } => look.send(r.clone())
+            .Run(_) => jobs.send(r.clone())
+            .Drives => list0.send(r.clone())
+        }
+    }
+}
+
+/// Uploads one icon set at the size it is shown, so nothing is blurred by scaling.
+priv fn icon_set(mut sh: ui.Window, size: f32, scale: f32) -> Vec<ui.ImageId> needs { ui.WindowHost } {
+    let n = (size * scale).to_u64()
+    [sh.upload_image(icon_pixels(kind_at(i), n), n, n) for i in 0..KINDS]
+}
+
+/// Makes the picture behind the lists again when the theme, the window or the choice changed.
+priv fn hang_backdrop(mut a: App, mut sh: ui.Window) -> bool needs { ui.WindowHost } {
+    let (w, h) = (a.w - SIDE_W, a.h - BAR_H)
+    if !a.backdrop.on || w < 1.0 || h < 1.0 { return false }
+    // The drop takes most of the height, in whole pixels per dot.
+    let cell = std.num.max((h * a.scale * 0.8 / DROP_ROWS.to_f32()).to_u64(), 1u64)
+    let own = !a.backdrop.path.is_empty() && !a.backdrop.failed
+    if own && a.backdrop.pixels.is_none() { return false }
+    let want = if own { "${a.backdrop.path} $w $h" } else { "${a.theme.name()} $cell ${a.scale}" }
+    if want == a.backdrop.made { return false }
+    let p = if a.backdrop.pixels is .Some(full) { cropped(full, w, h) } else { dithered_drop(cell, a.theme.palette().drop) }
+    if !a.backdrop.image.is_none() { sh.release_image(a.backdrop.image) }
+    a.backdrop.w = if own { w } else { p.w.to_f32() / a.scale }
+    a.backdrop.h = if own { h } else { p.h.to_f32() / a.scale }
+    a.backdrop.image = sh.upload_image(p.rgba, p.w, p.h)
+    a.backdrop.made = move want
+    true
+}
+
+/// Work that needs the window itself: textures, its size, and the clipboard. Answers whether
+/// something changed that the next frame has to show.
+priv fn housekeep(mut a: App, mut sh: ui.Window, info: ui.WindowInfo) -> bool needs { ui.WindowHost } {
+    let changed = false
+    let scale = std.num.max(info.scale, 0.5)
+    if scale != a.scale || a.icons.is_empty() {
+        for id in a.icons { sh.release_image(id) }
+        for id in a.tiles { sh.release_image(id) }
+        a.scale = scale
+        a.icons = icon_set(mut sh, 20.0, scale)
+        a.tiles = icon_set(mut sh, 56.0, scale)
+        changed = true
+    }
+    let strokes = "${a.theme.stroke()} $scale"
+    if strokes != a.glyphs_for {
+        for id in a.glyphs { sh.release_image(id) }
+        let n = (18.0 * scale).to_u64()
+        a.glyphs = [sh.upload_image(glyph_pixels(glyph_at(i), n, a.theme.stroke()), n, n) for i in 0..GLYPHS]
+        a.glyphs_for = move strokes
+        changed = true
+    }
+    let (w, h) = (info.w, info.h)
+    if w > 0.0 && h > 0.0 && (w != a.w || h != a.h) {
+        a.w = w
+        a.h = h
+        a.fix_scroll()
+        changed = true
+    }
+    if hang_backdrop(mut a, mut sh) { changed = true }
+    if std.mem.replace(mut a.look.fresh, .None) is .Some(p) {
+        if !a.look.image.is_none() { sh.release_image(a.look.image) }
+        a.look.image = sh.upload_image(p.rgba, p.w, p.h)
+        changed = true
+    }
+    if std.mem.replace(mut a.clip_text, .None) is .Some(text) { let _ = ui.engine.host_clipboard_write(sh.host_handle(), text) }
+    changed
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.tasks.PoolTasks, ui.WindowHost, Win } {
+        let a = App {}
+        restore(mut a, load_session())
+        let list0 = std.sync.Channel.unbounded<Req>()
+        let list1 = std.sync.Channel.unbounded<Req>()
+        let find0 = std.sync.Channel.unbounded<Req>()
+        let find1 = std.sync.Channel.unbounded<Req>()
+        let look = std.sync.Channel.unbounded<Req>()
+        let jobs = std.sync.Channel.unbounded<Req>()
+        let notes = std.sync.Channel.unbounded<Note>()
+        let live0 = std.sync.Atomic.new(0u64)
+        let live1 = std.sync.Atomic.new(0u64)
+        scope {
+            let t0 = fork { list_lane(list0, notes) }
+            let t1 = fork { list_lane(list1, notes) }
+            let t2 = fork { find_lane(find0, notes, live0) }
+            let t3 = fork { find_lane(find1, notes, live1) }
+            let t4 = fork { look_lane(look, notes) }
+            let t5 = fork { job_lane(jobs, notes) }
+            let r = ui.app.Runner.open<ui.app.Main, Msg>()
+            let ready = false
+            let painted: Option<Theme> = .None
+            let watched: Vec<str> = ["", ""]
+            // The first turn only opens the window; the pictures it needs come right after.
+            r.wake_now()
+            loop {
+                let going = r.next(mut a,
+                    { _a, mut s => s.window_with(ui.app.MAIN, "VeinExplorer", ui.app.WindowSpec { kind: .Standard { initial_size: ui.app.Size.new(1180.0, 740.0), min: .Some(ui.app.Size.new(760.0, 460.0)) }, capacity: 2048 }) },
+                    { _id, a, mut v => draw(a, mut v) },
+                    { mut a, move m, mut c =>
+                        let woke = m is .Wake
+                        update(mut a, move m, mut c)
+                        if woke { while notes.try_recv() is .Ok(n) { got(mut a, move n, mut c) } }
+                    })
+                if !going { break }
+                if !ready {
+                    ready = true
+                    let _ = Win.start(r.window_handle(ui.app.MAIN))
+                }
+                if painted != .Some(a.theme) {
+                    painted = .Some(a.theme)
+                    let c = a.theme.palette()
+                    Win.caption(if a.theme is .Light { 1 } else { 0 }, c.surface, c.text)
+                }
+                let changed = false
+                let info = r.window(ui.app.MAIN) ?? ui.WindowInfo {}
+                let _ = r.with_window(ui.app.MAIN) { mut sh => changed = housekeep(mut a, mut sh, info) }
+                if changed { r.invalidate(ui.app.MAIN) }
+                for p in 0..2 {
+                    let path = if p < a.panes.len() { a.tab(p).path.clone() } else { "" }
+                    let seq = if p < a.panes.len() { a.tab(p).find_seq } else { 0 }
+                    if p == 0 { live0.store(seq, .Release) } else { live1.store(seq, .Release) }
+                    if path != watched[p] {
+                        Win.watch(p.to_u32(), path)
+                        watched[p] = move path
+                    }
+                }
+                post(mut a, list0, list1, find0, find1, look, jobs)
+                if a.dirty {
+                    a.dirty = false
+                    // Losing the saved tabs is not worth interrupting anyone for.
+                    store_session(snapshot(a)) catch { _ => {} }
+                }
+            }
+            Win.stop()
+            r.close()
+            live0.store(std.u64.MAX, .Release)
+            live1.store(std.u64.MAX, .Release)
+            // A copy that is still running finishes its files before the program ends.
+            list0.close()
+            list1.close()
+            find0.close()
+            find1.close()
+            look.close()
+            jobs.close()
+            notes.close()
+            std.tasks.Task.join_ok(move t0)
+            std.tasks.Task.join_ok(move t1)
+            std.tasks.Task.join_ok(move t2)
+            std.tasks.Task.join_ok(move t3)
+            std.tasks.Task.join_ok(move t4)
+            std.tasks.Task.join_ok(move t5)
+        }
+        std.sync.Channel.release(move list0)
+        std.sync.Channel.release(move list1)
+        std.sync.Channel.release(move find0)
+        std.sync.Channel.release(move find1)
+        std.sync.Channel.release(move look)
+        std.sync.Channel.release(move jobs)
+        std.sync.Channel.release(move notes)
+        0
+    }
+}

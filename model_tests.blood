@@ -1,0 +1,87 @@
+namespace vein.model_tests
+
+test "extensions and kinds" {
+    assert vein.extension("Photo.JPG") == "jpg"
+    assert vein.extension(".gitignore") == ""
+    assert vein.extension("noext") == ""
+    assert vein.kind_of("a.blood") is .Code
+    assert vein.kind_of("a.weird") is .File
+    assert vein.can_preview("cat.PNG")
+    assert !vein.can_preview("cat.heic")
+}
+
+test "names split and find a free variant" {
+    assert vein.split_name("a.tar.gz", false).0 == "a.tar"
+    assert vein.split_name("v1.2", true).0 == "v1.2"
+    let got = vein.free_name("cat.png", false) { n => n == "cat.png" || n == "cat (2).png" }
+    assert got == "cat (3).png"
+}
+
+test "names Windows refuses" {
+    assert vein.name_problem("ok name.txt") is .None
+    assert vein.name_problem("a:b") is .Some(_)
+    assert vein.name_problem("nul.txt") is .Some(_)
+    assert vein.name_problem("COM1") is .Some(_)
+    assert vein.name_problem("dot.") is .Some(_)
+    assert vein.name_problem("  ") is .Some(_)
+}
+
+test "parents and crumbs" {
+    assert (vein.parent("C:\\a\\b") ?? "") == "C:\\a"
+    assert (vein.parent("C:\\a") ?? "") == "C:\\"
+    assert vein.parent("C:\\") is .None
+    assert vein.parent("\\\\srv\\share") is .None
+    let c = vein.crumbs("C:\\a\\b")
+    assert c.len() == 3
+    assert c[0].0 == "C:"
+    assert c[0].1 == "C:\\"
+    assert c[2].1 == "C:\\a\\b"
+    assert vein.tidy_path(" \"C:/x/\" ") == "C:\\x"
+    assert vein.tidy_path("d:") == "d:\\"
+}
+
+test "containment respects whole folder names" {
+    assert vein.is_within("C:\\a\\b", "c:\\A")
+    assert vein.is_within("C:\\a", "C:\\")
+    assert !vein.is_within("C:\\ab", "C:\\a")
+}
+
+test "natural order" {
+    assert vein.natural("file2", "File10") is .Less
+    assert vein.natural("a", "B") is .Less
+    assert vein.natural("x01", "x1") is .Equal
+}
+
+test "sizes" {
+    assert vein.size_text(12) == "12 B"
+    assert vein.size_text(1536) == "1.5 KB"
+    assert vein.size_text(5 * 1024 * 1024) == "5 MB"
+}
+
+test "arrange filters, hides and keeps folders first" {
+    let es: Vec<vein.Entry> = [
+        vein.Entry { name: "b.txt", path: "", kind: .Text, size: 5 },
+        vein.Entry { name: "a.txt", path: "", kind: .Text, size: 9 },
+        vein.Entry { name: "zdir", path: "", kind: .Folder },
+        vein.Entry { name: "secret.txt", path: "", kind: .Text, hidden: true },
+    ]
+    let by_name = vein.arrange(es, "", false, vein.Sort {})
+    assert by_name.len() == 3
+    assert by_name[0] == 2
+    assert by_name[1] == 1
+    let by_size = vein.arrange(es, "TXT", true, vein.Sort { by: .Size, desc: true })
+    assert by_size.len() == 3
+    assert by_size[0] == 1
+}
+
+test "every icon renders visible pixels" {
+    for i in 0..vein.KINDS {
+        let k = vein.kind_at(i)
+        assert k.index() == i
+        let px = vein.icon_pixels(k, 32)
+        assert px.len() == 32 * 32 * 4
+        let solid: u64 = 0
+        for p in 0..32u64 * 32 { if px[p * 4 + 3] > 200 { solid += 1 } }
+        assert solid > 250
+    }
+}

@@ -1,0 +1,104 @@
+/// The Windows side: a thin service over `win/vein_win.c` and typed wrappers around it.
+namespace vein
+
+pub shareable extern service Win {
+    fn blob_len(h: u64) -> u64 = "vein_blob_len"
+    fn blob_take(h: u64, mut out: [u8]) = "vein_blob_take"
+    fn start(host: u64) -> u32 = "vein_start"
+    fn stop() = "vein_stop"
+    fn wake() = "vein_wake"
+    fn wake_ack() = "vein_wake_ack"
+    fn list(path: [u8], mut err: u32) -> u64 = "vein_list"
+    fn kind(path: [u8]) -> u32 = "vein_kind"
+    fn places() -> u64 = "vein_places"
+    fn drives() -> u64 = "vein_drives"
+    fn progress_reset() = "vein_progress_reset"
+    fn progress_done() -> u64 = "vein_progress_done"
+    fn cancel() = "vein_cancel"
+    fn cancelled() -> u32 = "vein_cancelled"
+    fn copy_file(from: [u8], to: [u8]) -> u32 = "vein_copy_file"
+    fn move_path(from: [u8], to: [u8]) -> u32 = "vein_move"
+    fn mkdir(path: [u8]) -> u32 = "vein_mkdir"
+    fn remove(path: [u8]) -> u32 = "vein_remove"
+    fn delete(paths: [u8], permanent: u32) -> u32 = "vein_delete"
+    fn open(path: [u8], verb: u32) -> u32 = "vein_open"
+    fn clip_set(paths: [u8], cut: u32) -> u32 = "vein_clip_set"
+    fn clip_get() -> u64 = "vein_clip_get"
+    fn clip_clear() = "vein_clip_clear"
+    fn pick_image() -> u64 = "vein_pick_image"
+    fn caption(light: u32, back: u32, text: u32) = "vein_caption"
+    fn drag_out(paths: [u8]) -> u32 = "vein_drag_out"
+    fn drag_leaving() -> u32 = "vein_drag_leaving"
+    fn drop_poll(mut out: [i32]) = "vein_drop_poll"
+    fn drop_take() -> u64 = "vein_drop_take"
+    fn drop_allow(ok: u32) = "vein_drop_allow"
+    fn watch(slot: u32, path: [u8]) = "vein_watch"
+    fn watch_take() -> u32 = "vein_watch_take"
+}
+
+/// The id of the hotkey event `vein_wake` posts, in step with `WAKE_ID` in the C file.
+pub const WAKE_HOTKEY: u32 = 77
+
+pub const ERR_NOT_FOUND: u32 = 2
+pub const ERR_DENIED: u32 = 5
+pub const ERR_NOT_SAME_DEVICE: u32 = 17
+pub const ERR_EXISTS: u32 = 183
+pub const ERR_CANCELLED: u32 = 1223
+pub const ERR_ABORTED: u32 = 1235
+
+/// Takes ownership of a blob the C side allocated.
+pub fn take_blob(h: u64) -> Vec<u8> needs { Win } {
+    let n = Win.blob_len(h)
+    let out = Vec.filled<u8>(n, 0)
+    Win.blob_take(h, mut out.items.slice_mut(0, n))
+    out
+}
+
+/// Joins paths the way the C side reads them: each followed by a NUL.
+pub fn pack_paths(paths: [str]) -> Vec<u8> {
+    let b = std.bytes.Bytes.new()
+    for p in paths {
+        b.push_str(p)
+        b.push_byte(0)
+    }
+    std.bytes.Bytes.into_vec(move b)
+}
+
+/// Splits a NUL terminated list, starting at `at`.
+pub fn unpack_paths(raw: [u8], at: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    let start = at
+    for i in at..raw.len() {
+        if raw[i] == 0 {
+            if i > start { out.push(utf8(raw[start..i])) }
+            start = i + 1
+        }
+    }
+    out
+}
+
+/// The C side only sends valid UTF-8, so a bad slice is a bug worth seeing in the window.
+pub fn utf8(raw: [u8]) -> str { std.text.from_utf8_slice(raw) ?? "\u{FFFD}" }
+
+pub fn read_le(raw: [u8], at: u64, bytes: u64) -> u64 {
+    let out: u64 = 0
+    for i in 0..bytes { out |= raw[at + i].to_u64() << (8 * i) }
+    out
+}
+
+/// A sentence for the errors people meet, and the number for the rest.
+pub fn error_text(code: u32) -> str {
+    match code {
+        2 | 3 => "It no longer exists."
+        5 => "Windows denied access."
+        32 | 33 => "Another program is using it."
+        39 | 112 => "The disk is full."
+        80 | 183 => "Something with that name is already there."
+        123 | 161 => "That name is not allowed."
+        145 => "The folder is not empty."
+        206 => "The path is too long."
+        1155 => "No app is set up to open this type of file."
+        1223 | 1235 => "Cancelled."
+        _ => "Windows error ${code}."
+    }
+}

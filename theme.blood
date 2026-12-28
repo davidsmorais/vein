@@ -1,0 +1,121 @@
+/// Colour themes and the picture behind the file list.
+namespace vein
+
+@derive(Copy, Eq)
+pub enum Theme { Dark, Darker, Light }
+
+pub const THEMES: u64 = 3
+
+pub fn theme_at(i: u64) -> Theme {
+    let all: [Theme; 3] = [.Dark, .Darker, .Light]
+    all[i]
+}
+
+/// The name shown in settings, and the one saved.
+pub fn Theme.name(t: Theme) -> str {
+    match t {
+        .Dark => "Dark"
+        .Darker => "Darker"
+        .Light => "Light"
+    }
+}
+
+/// An unknown name, such as one from a newer version, means the usual theme.
+pub fn theme_named(name: str) -> Theme {
+    for i in 0..THEMES { if theme_at(i).name() == name { return theme_at(i) } }
+    .Dark
+}
+
+@derive(Copy)
+pub struct Palette {
+    pub bg: u32
+    pub surface: u32
+    pub raised: u32
+    pub line: u32
+    pub text: u32
+    pub muted: u32
+    pub accent: u32
+    pub accent_hover: u32
+    pub picked: u32
+    pub edge: u32
+    pub hover: u32
+    /// The dithered drop behind the list. Close to `bg`, so names stay easy to read over it.
+    pub drop: u32
+}
+
+pub fn Theme.palette(t: Theme) -> Palette {
+    match t {
+        .Dark => Palette { bg: 0x140a0c, surface: 0x1d0f12, raised: 0x2a1418, line: 0x3b1a20, text: 0xf3e3e1, muted: 0xa98a88, accent: 0xd4213d, accent_hover: 0xec3a55, picked: 0x5a1420, edge: 0x8c2434, hover: 0x2c1519, drop: 0x38101a }
+        .Darker => Palette { bg: 0x040102, surface: 0x090304, raised: 0x140709, line: 0x2a1015, text: 0xeadad8, muted: 0x967b7b, accent: 0xc01a35, accent_hover: 0xdc3049, picked: 0x450d18, edge: 0x7a1c2b, hover: 0x1a090c, drop: 0x26070e }
+        .Light => Palette { bg: 0xfffaf9, surface: 0xf8e9e7, raised: 0xffffff, line: 0xe6cbc9, text: 0x2a0d12, muted: 0x7a5658, accent: 0xc2152f, accent_hover: 0xa50f26, picked: 0xf5c3c8, edge: 0xd8707d, hover: 0xfbe4e3, drop: 0xf6d5d5 }
+    }
+}
+
+/// The stroke colour of toolbar symbols.
+pub fn Theme.stroke(t: Theme) -> str { if t is .Light { "#54262d" } else { "#e9cfcb" } }
+
+pub struct Backdrop {
+    pub on: bool = true
+    /// The chosen picture; empty for the dithered drop.
+    pub path: str = ""
+    /// The chosen picture, decoded.
+    pub pixels: Option<Pixels> = .None
+    pub failed: bool = false
+    pub image: ui.ImageId = ui.ImageId.none()
+    /// Size on screen, in points.
+    pub w: f32 = 0.0
+    pub h: f32 = 0.0
+    /// What `image` was made for, so that it is only made again when that changes.
+    pub made: str = ""
+}
+
+pub const DROP_COLS: u64 = 104
+pub const DROP_ROWS: u64 = 136
+
+/// The 8 by 8 Bayer threshold at a cell, from 0 to 63.
+pub fn bayer(x: u64, y: u64) -> u64 {
+    let v: u64 = 0
+    for b in 0..3u64 {
+        let (i, j) = ((x >> b) & 1, (y >> b) & 1)
+        v = v * 4 + (i ^ j) * 2 + j
+    }
+    v
+}
+
+/// A blood drop in one colour, shaded only by the density of its dots. Each dot is `cell` pixels
+/// wide, so the pattern lands exactly on the screen's pixels.
+pub fn dithered_drop(cell: u64, color: u32) -> Pixels {
+    let (w, h) = (DROP_COLS * cell, DROP_ROWS * cell)
+    let out = Vec.filled<u8>(w * h * 4, 0)
+    let art = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 104 136\"><defs><linearGradient id=\"b\" x1=\"0\" y1=\"0.2\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#a8a8a8\"/><stop offset=\"0.5\" stop-color=\"#6c6c6c\"/><stop offset=\"1\" stop-color=\"#1c1c1c\"/></linearGradient></defs><path d=\"M52 4 C52 4 97 62 97 88 A45 45 0 0 1 7 88 C7 62 52 4 52 4 Z\" fill=\"url(#b)\"/><path d=\"M24 74 C17 88 19 104 32 114 C26 100 25 88 30 76 Z\" fill=\"#ffffff\"/></svg>"
+    let s = svg.render(art, DROP_COLS, DROP_ROWS) catch { _ => return Pixels { w, h, rgba: move out } }
+    let (r, g, b) = (((color >> 16) & 255).to_u8(), ((color >> 8) & 255).to_u8(), (color & 255).to_u8())
+    for y in 0..DROP_ROWS {
+        for x in 0..DROP_COLS {
+            let i = (y * DROP_COLS + x) * 4
+            let tone = s.pixels[i].to_u64() * s.pixels[i + 3].to_u64() / 255
+            if tone * 64 <= bayer(x, y) * 255 + 127 { continue }
+            for dy in 0..cell { for dx in 0..cell {
+                let d = ((y * cell + dy) * w + x * cell + dx) * 4
+                out[d] = r
+                out[d + 1] = g
+                out[d + 2] = b
+                out[d + 3] = 255
+            } }
+        }
+    }
+    Pixels { w, h, rgba: move out }
+}
+
+/// The middle of `p` cut to the proportions of `w` by `h`, so it fills that space unstretched.
+pub fn cropped(p: Pixels, w: f32, h: f32) -> Pixels {
+    let (pw, ph) = (p.w.to_f32(), p.h.to_f32())
+    let (cw, ch): (u64, u64) = if pw * h > ph * w { (std.num.clamp((ph * w / h).to_u64(), 1u64, p.w), p.h) } else { (p.w, std.num.clamp((pw * h / w).to_u64(), 1u64, p.h)) }
+    let (x, y) = ((p.w - cw) / 2, (p.h - ch) / 2)
+    let out = std.bytes.Bytes.with_capacity(cw * ch * 4)
+    for row in y..y + ch {
+        let at = (row * p.w + x) * 4
+        out.push_bytes(p.rgba[at..at + cw * 4])
+    }
+    Pixels { w: cw, h: ch, rgba: std.bytes.Bytes.into_vec(move out) }
+}
