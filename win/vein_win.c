@@ -146,13 +146,20 @@ uint64_t vein_list(const uint8_t *path, size_t n, uint32_t *err) {
     WIN32_FIND_DATAW fd;
     HANDLE h = FindFirstFileExW(pat, FindExInfoBasic, &fd, FindExSearchNameMatch, NULL, FIND_FIRST_EX_LARGE_FETCH);
     free(pat);
-    free(dir);
     if (h == INVALID_HANDLE_VALUE) {
         *err = blood_err(GetLastError());
-        if (*err == ERROR_FILE_NOT_FOUND) { *err = 0; return (uint64_t)(uintptr_t)b; } // empty drive root
+        // A missing final component and an empty drive root look the same to
+        // FindFirstFile; only an existing directory may answer as empty.
+        if (*err == ERROR_FILE_NOT_FOUND && GetFileAttributesW(dir) != INVALID_FILE_ATTRIBUTES) {
+            *err = 0;
+            free(dir);
+            return (uint64_t)(uintptr_t)b;
+        }
+        free(dir);
         blob_drop(b);
         return 0;
     }
+    free(dir);
     do {
         if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
         char name[MAX_PATH * 4];
