@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  BLOOD_VERSION: "0.0.25"
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the tag is on main
+        run: |
+          git merge-base --is-ancestor $env:GITHUB_SHA origin/main
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "Tag $env:GITHUB_REF_NAME points to a commit that is not on main."
+            exit 1
+          }
+
+      - name: Install Blood
+        run: |
+          $installer = "$env:RUNNER_TEMP\install.ps1"
+          Invoke-WebRequest "https://raw.githubusercontent.com/anomalyco/blood/v$env:BLOOD_VERSION/tools/install/install.ps1" -OutFile $installer
+          $root = "$env:RUNNER_TEMP\blood"
+          & $installer -Version $env:BLOOD_VERSION -InstallRoot $root -NoPathUpdate -SkipDoctor
+          "$root\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - name: Test
+        run: blood test
+
+      - name: Build
+        run: |
+          New-Item -ItemType Directory -Force build | Out-Null
+          blood build --release -o build/VeinExplorer.exe
+          $hash = (Get-FileHash build/VeinExplorer.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  VeinExplorer.exe" | Out-File build/SHA256SUMS.txt -Encoding ascii
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME build/VeinExplorer.exe build/SHA256SUMS.txt --title "VeinExplorer $env:GITHUB_REF_NAME" --generate-notes --verify-tag
