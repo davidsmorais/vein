@@ -1,7 +1,7 @@
 /// VeinExplorer: a blood-themed file explorer for Windows and Linux (Omarchy).
 Package {
     name: "vein"
-    version: "0.2.0"
+    version: "0.2.1"
     entry: "vein.main"
     windows: Windows { icon: "win/vein.ico", product: "VeinExplorer", description: "VeinExplorer" }
     deps: [

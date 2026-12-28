@@ -2,7 +2,7 @@
 namespace vein
 
 /// Goes with `version` in package.blood.
-const VERSION: str = "0.2.0"
+const VERSION: str = "0.2.1"
 
 /// Puts back the tabs of the last session, or opens the user's own folder.
 priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {

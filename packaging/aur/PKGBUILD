@@ -1,6 +1,6 @@
 # Maintainer: David Morais <davidsmorais@users.noreply.github.com>
 pkgname=vein-bin
-pkgver=0.2.0
+pkgver=0.2.1
 pkgrel=1
 pkgdesc="Omavein — a blood-themed file explorer for Omarchy (binary release)"
 arch=('x86_64')
