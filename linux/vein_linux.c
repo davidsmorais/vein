@@ -702,7 +702,26 @@ void vein_drop_allow(uint32_t ok) { (void)ok; }
 
 // The Windows jump list has no Linux equivalent; favourites/recent live in Bookmarks in the sidebar.
 uint64_t vein_jump(const uint8_t *favs, size_t fn, const uint8_t *recent, size_t rn) { (void)favs; (void)fn; (void)recent; (void)rn; return 0; }
-void vein_caption(uint32_t light, uint32_t back, uint32_t text) { (void)light; (void)back; (void)text; }
+void vein_caption(uint32_t light, uint32_t back, uint32_t text, uint32_t see) { (void)light; (void)back; (void)text; (void)see; }
+void vein_opacity(uint32_t percent) { (void)percent; }
+uint32_t vein_accent(void) { return 0xd4213d; }
+
+// Standing in for the Open dialog and being the default for folders are done through the registry
+// on Windows. Here tools/install.sh sets the default, and there is no dialog to replace.
+#define NOT_SUPPORTED 50u // ERR_NOT_SUPPORTED in native.blood
+uint64_t vein_pick_request(void) { return 0; }
+void vein_pick_place(uint64_t owner) { (void)owner; }
+void vein_pick_end(uint32_t code, const uint8_t *answer, size_t n) { (void)code; (void)answer; (void)n; }
+void vein_uploads_tidy(void) {}
+uint32_t vein_clip_has_image(void) { return 0; }
+uint64_t vein_clip_text(void) { return 0; }
+uint64_t vein_clip_image(void) { return 0; }
+uint64_t vein_snip(void) { return 0; }
+uint64_t vein_fetch(const uint8_t *url, size_t n) { (void)url; (void)n; return 0; }
+uint32_t vein_default_state(void) { return 0; }
+uint32_t vein_default_set(uint32_t which, uint32_t on) { (void)which; (void)on; return NOT_SUPPORTED; }
+void vein_default_refresh(void) {}
+uint32_t vein_elsewhere(const uint8_t *place, size_t n) { (void)place; (void)n; return 0; }
 
 // ---------------------------------------------------------------- folder watching (inotify)
 

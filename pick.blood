@@ -1,0 +1,368 @@
+/// The small window other programs get in place of the Windows Open dialog: what it was asked for,
+/// and what choosing, typing and pasting do in it.
+namespace vein
+
+/// How the picker ends, in step with `win/dialog/vein_dialog.c`.
+pub const PICK_DONE: u32 = 0
+pub const PICK_CANCELLED: u32 = 1
+/// The user would rather have the Windows dialog.
+pub const PICK_WINDOWS: u32 = 2
+/// The picker was started without a request it can read.
+pub const PICK_FAILED: u32 = 3
+
+/// Height of the strip along the bottom with the name, the file types and the buttons.
+pub const PICK_H: f32 = 98.0
+
+/// A tab's `only` when nothing but folders is shown.
+pub const JUST_FOLDERS: str = "/"
+
+const OPT_FOLDERS: u64 = 0x20
+const OPT_MANY: u64 = 0x200
+const OPT_HIDDEN: u64 = 0x10000000
+
+/// One of the file types a program offers, such as `Images` with `*.png;*.jpg`.
+pub struct Filter {
+    pub name: str
+    pub spec: str
+}
+
+/// How the picker ended: the code and the chosen paths.
+pub struct Picked {
+    pub code: u32
+    pub paths: Vec<str> = []
+}
+
+pub struct Pick {
+    /// The window of the program that asked.
+    pub owner: u64 = 0
+    pub folders: bool = false
+    pub many: bool = false
+    pub hidden: bool = false
+    pub title: str = ""
+    pub ok: str = ""
+    pub start: str = ""
+    pub filters: Vec<Filter> = []
+    pub filter: u64 = 0
+    /// The name box. It follows the selection until the user types in it.
+    pub field: ui.TextField = ui.TextField {}
+    pub typed: bool = false
+    /// The selection `field` was last filled from.
+    pub seen: str = ""
+    /// What is being waited for, or empty.
+    pub busy: str = ""
+    /// The name box has had the keyboard once.
+    pub begun: bool = false
+    /// The window has been put over its owner and can be shown.
+    pub placed: bool = false
+    pub end: Option<Picked> = .None
+}
+
+/// Splits NUL terminated text and keeps the empty parts, which `unpack_paths` drops.
+priv fn parts_of(raw: [u8]) -> Vec<str> {
+    let out: Vec<str> = []
+    let start: u64 = 0
+    for i in 0..raw.len() {
+        if raw[i] != 0 { continue }
+        out.push(utf8(raw[start..i]))
+        start = i + 1
+    }
+    out
+}
+
+/// Reads the request written by `vein_dialog.c`. `.None` when it is not one this version knows.
+pub fn parse_pick(raw: [u8]) -> Option<Pick> {
+    let p = parts_of(raw)
+    if p.len() < 8 || p[0] != "1" { return .None }
+    let opts = std.num.parse_u64(p[2]) catch { _ => return .None }
+    let k = Pick {
+        owner: std.num.parse_u64(p[1]) catch { _ => 0 }
+        folders: (opts & OPT_FOLDERS) != 0
+        many: (opts & OPT_MANY) != 0
+        hidden: (opts & OPT_HIDDEN) != 0
+        title: p[3].clone()
+        ok: p[4].replace("&", "")
+        start: p[5].clone()
+    }
+    if !k.folders { for i in 0..(p.len() - 8) / 2 { k.filters.push(Filter { name: p[8 + i * 2].clone(), spec: p[9 + i * 2].clone() }) } }
+    let want = std.num.parse_u64(p[7]) catch { _ => 0 }
+    k.filter = if want < k.filters.len() { want } else { 0 }
+    if !p[6].is_empty() {
+        k.field.set(p[6])
+        k.typed = true
+    }
+    if k.title.is_empty() { k.title = if k.folders { "Choose a folder" } else { "Open" } }
+    if k.ok.is_empty() { k.ok = if k.folders { "Choose folder" } else { "Open" } }
+    .Some(move k)
+}
+
+/// The kinds of file on show, as a tab's `only`.
+pub fn Pick.only(k: Pick) -> str { if k.folders { JUST_FOLDERS } else if k.filters.is_empty() { "" } else { k.filters[k.filter].spec.clone() } }
+
+/// Whether `name` fits a pattern with `*` and `?`, ignoring case.
+pub fn fits(name: str, pattern: str) -> bool {
+    let n = std.text.lower(name)
+    let p = std.text.lower(pattern)
+    let (i, j): (u64, u64) = (0, 0)
+    // Where the last star was, and how much of the name it has swallowed.
+    let star: Option<u64> = .None
+    let mark: u64 = 0
+    while i < n.len() {
+        if j < p.len() && p.byte(j) == '*' {
+            star = .Some(j)
+            mark = i
+            j += 1
+        } else if j < p.len() && (p.byte(j) == '?' || p.byte(j) == n.byte(i)) {
+            i += 1
+            j += 1
+        } else if star is .Some(s) {
+            mark += 1
+            i = mark
+            j = s + 1
+        } else { return false }
+    }
+    while j < p.len() && p.byte(j) == '*' { j += 1 }
+    j == p.len()
+}
+
+/// Whether a tab limited to `only` shows this entry. Folders always stay, to walk through.
+pub fn shows(e: Entry, only: str) -> bool {
+    if only.is_empty() || e.is_dir() { return true }
+    if only == JUST_FOLDERS { return false }
+    for part in only.split(";") {
+        let p = part.trim()
+        // Windows takes `*.*` to mean every file, with a dot or without.
+        if p == "*.*" || (!p.is_empty() && fits(e.name, p)) { return true }
+    }
+    false
+}
+
+pub fn is_link(text: str) -> bool {
+    let t = std.text.lower(text.trim())
+    t.starts_with("https://") || t.starts_with("http://")
+}
+
+/// The paths meant by what is in the name box: one, or several in quotes. Names without a folder
+/// belong to `dir`.
+pub fn named_paths(text: str, dir: str) -> Vec<str> {
+    let names: Vec<str> = []
+    if text.contains("\"") {
+        for part in text.split("\"") { if !part.trim().is_empty() { names.push(part.trim().clone()) } }
+    } else if !text.trim().is_empty() { names.push(text.trim().clone()) }
+    let out: Vec<str> = []
+    for n in names {
+        let p = tidy_path(n)
+        if p.is_empty() { continue }
+        let full = is_drive_path(p) || p.starts_with("/")
+        out.push(if full { p } else if p.starts_with("\\") { "${dir[0..std.num.min(dir.len(), 2)]}$p" } else { join(dir, p) })
+    }
+    out
+}
+
+/// Names as the box shows them: plain for one, in quotes for several.
+pub fn names_text(names: [str]) -> str { if names.len() == 1 { names[0].clone() } else { std.text.join(["\"$n\"" for n in names], " ") } }
+
+// ---------------------------------------------------------------- choosing
+
+/// The space the picker's strip takes from the lists.
+pub fn App.floor(a: App) -> f32 { if a.pick.is_some() { PICK_H } else { 0.0 } }
+
+/// Changes the picker, if this window is one.
+priv fn App.picking(mut a: App, change: |mut Pick| -> ()) {
+    let .Some(k) = std.mem.replace(mut a.pick, .None) else { return }
+    change(mut k)
+    a.pick = .Some(move k)
+}
+
+pub fn App.pick_end(mut a: App, code: u32, paths: [str]) {
+    let list = [q.clone() for q in paths]
+    a.picking() { mut k => k.end = .Some(Picked { code, paths: list.clone() }) }
+}
+
+/// Shows the selection's names in the box, unless nothing about it changed.
+pub fn App.pick_sync(mut a: App) {
+    let (seen, typed) = if a.pick is .Some(k) { (k.seen.clone(), k.typed) } else { return }
+    let chosen = a.tab(a.focus).chosen()
+    let key = std.text.join(chosen, "|")
+    if key == seen { return }
+    let names = names_text([base_name(q) for q in chosen])
+    a.picking() { mut k =>
+        k.seen = key.clone()
+        // Leaving a folder must not wipe out what someone typed.
+        if !key.is_empty() || !typed {
+            k.field.set(names)
+            k.typed = false
+        }
+    }
+}
+
+/// Gives the name box the keyboard when the first folder has opened.
+pub fn App.pick_begin(mut a: App, mut c: ui.Cmds<Msg>) {
+    let begun = if a.pick is .Some(k) { k.begun } else { true }
+    if begun { return }
+    a.picking() { mut k => k.begun = true }
+    c.focus(focus_pick())
+}
+
+/// Puts text in the box as if it had been typed.
+pub fn App.pick_type(mut a: App, text: str) { a.picking() { mut k =>
+    k.field.set(text)
+    k.typed = true
+    k.busy = ""
+} }
+
+/// Pastes text into the box over its selection.
+priv fn App.pick_insert(mut a: App, text: str) { a.picking() { mut k =>
+    let old = k.field.value.clone()
+    let from = std.num.min(std.num.min(k.field.selection.anchor, k.field.selection.caret), old.len())
+    let to = std.num.min(std.num.max(k.field.selection.anchor, k.field.selection.caret), old.len())
+    // Names filled in from the selection are not worth keeping.
+    let whole = !k.typed
+    k.field.set(if whole { text.clone() } else { "${old[0..from]}$text${old[to..old.len()]}" })
+    let end = if whole { text.len() } else { from + text.len() }
+    k.field.select(end, end)
+    k.typed = true
+} }
+
+/// Takes the choice: what is in the box if someone typed there, else the selection.
+pub fn App.pick_accept(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
+    let (folders, many, typed, text, busy) = if a.pick is .Some(k) { (k.folders, k.many, k.typed, k.field.value.clone(), !k.busy.is_empty()) } else { return }
+    if busy { return }
+    let here = a.tab(a.focus).path.clone()
+    let paths: Vec<str> = []
+    if typed && !text.trim().is_empty() {
+        if is_link(text) {
+            if folders {
+                a.say("A link can't stand in for a folder", true, mut c)
+                return
+            }
+            let url = text.trim().clone()
+            a.picking() { mut k => k.busy = "Downloading the picture..." }
+            a.reqs.push(.Fetch { url: move url })
+            return
+        }
+        paths = named_paths(text, here)
+    } else { paths = a.tab(a.focus).chosen() }
+    if paths.is_empty() {
+        // With nothing selected, choosing a folder means the one that is open.
+        if folders { a.pick_end(PICK_DONE, [here.clone()]) }
+        return
+    }
+    if paths.len() > 1 && !many {
+        a.say(if folders { "Choose just one folder" } else { "Choose just one file" }, true, mut c)
+        return
+    }
+    let dirs: u64 = 0
+    for q in paths {
+        let kind = Nat.kind(q)
+        if kind == 0 {
+            a.say("Can't find ${base_name(q)}", true, mut c)
+            return
+        }
+        if (kind & 2) != 0 { dirs += 1 }
+    }
+    if folders {
+        if dirs == paths.len() { a.pick_end(PICK_DONE, paths) } else { a.say("Choose a folder, not a file", true, mut c) }
+        return
+    }
+    if dirs == 0 {
+        a.pick_end(PICK_DONE, paths)
+    } else if paths.len() == 1 {
+        a.picking() { mut k =>
+            k.field.set("")
+            k.typed = false
+        }
+        a.go(a.focus, paths[0])
+    } else { a.say("Choose files only, without folders", true, mut c) }
+}
+
+/// Files, a picture or text from the clipboard, whichever it holds.
+priv fn App.pick_paste(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
+    let folders = if a.pick is .Some(k) { k.folders } else { false }
+    let files = Nat.clip_get()
+    if files != 0 {
+        let raw = take_blob(files)
+        if raw.len() > 1 {
+            a.pick_type(names_text(unpack_paths(raw, 1)))
+            return
+        }
+    }
+    let h = Nat.clip_text()
+    let text = if h != 0 { std.text.join(unpack_paths(take_blob(h), 0), "").trim().clone() } else { "" }
+    if !folders && Nat.clip_has_image() != 0 {
+        a.bring(false)
+    } else if !text.is_empty() {
+        // Only the first line can be a path or a link.
+        a.pick_insert(text.lines()[0].trim())
+        c.focus(focus_pick())
+    } else { a.say("There is nothing on the clipboard to use here", false, mut c) }
+}
+
+/// Asks for a picture of the screen, or the one on the clipboard.
+priv fn App.bring(mut a: App, snip: bool) {
+    let idle = if a.pick is .Some(k) { k.busy.is_empty() } else { false }
+    if !idle { return }
+    a.look.state = .Off
+    a.picking() { mut k => k.busy = if snip { "Taking a screenshot..." } else { "Saving the picture..." } }
+    a.reqs.push(.Shot { snip })
+}
+
+/// A picture arrived from a link, the clipboard or the screen, or `error` says why not.
+pub fn App.brought(mut a: App, path: str, error: str, use_it: bool, mut c: ui.Cmds<Msg>) {
+    a.picking() { mut k => k.busy = "" }
+    if !error.is_empty() {
+        a.say(error, true, mut c)
+        return
+    }
+    if path.is_empty() { return }
+    if use_it {
+        a.pick_end(PICK_DONE, [path.clone()])
+        return
+    }
+    // Shown first, so there is a chance to look at it.
+    if parent(path) is .Some(dir) {
+        a.go(a.focus, dir)
+        a.panes[a.focus].tabs[a.panes[a.focus].active].expect = [path.clone()]
+    }
+    a.pick_type(path)
+    c.focus(focus_pick())
+}
+
+priv fn App.show_filters(mut a: App) {
+    let items: Vec<MenuItem> = []
+    if a.pick is .Some(k) { for i in 0..k.filters.len() { items.push(.Do { label: k.filters[i].name.clone(), keys: "", cmd: .PickFilter { ix: i }, on: true }) } }
+    if items.is_empty() { return }
+    let m = Menu { x: std.num.max(a.w - MENU_W - 14.0, 0.0), y: 0.0, items: move items }
+    m.y = std.num.max(a.h - PICK_H - m.height() + 6.0, 0.0)
+    a.menu = .Some(move m)
+}
+
+priv fn App.set_filter(mut a: App, ix: u64) {
+    a.picking() { mut k => if ix < k.filters.len() { k.filter = ix } }
+    let only = if a.pick is .Some(k) { k.only() } else { "" }
+    let hidden = a.hidden
+    for p in 0..a.panes.len() { for i in 0..a.panes[p].tabs.len() {
+        a.panes[p].tabs[i].only = only.clone()
+        a.panes[p].tabs[i].rebuild(hidden)
+    } }
+    a.fix_scroll()
+}
+
+/// Commands that mean something else in a picker. Answers whether this was one.
+pub fn App.pick_act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) -> bool needs { Nat } {
+    match cmd {
+        .Open => {
+            if !about.is_empty() { return false }
+            a.pick_accept(mut c)
+        }
+        .Paste => a.pick_paste(mut c)
+        .PickSnip => if a.pick is .Some(k) && !k.folders { a.bring(true) }
+        .PickCancel => a.pick_end(PICK_CANCELLED, [])
+        .PickWindows => a.pick_end(PICK_WINDOWS, [])
+        .PickFilters => a.show_filters()
+        .PickFilter { ix } => a.set_filter(ix)
+        // A picker is one pane, and its look is set in the main window.
+        .Dual | .OtherPane | .Settings => {}
+        _ => return false
+    }
+    true
+}

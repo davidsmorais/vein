@@ -1,6 +1,9 @@
 /// The program: opens the window, starts the worker threads and runs the loop between them.
 namespace vein
 
+/// Goes with `version` in package.blood.
+const VERSION: str = "0.2.0"
+
 /// Puts back the tabs of the last session, or opens the user's own folder.
 priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
     a.synced = s.clone()
@@ -11,12 +14,35 @@ priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
     a.dirty = true
     a.hidden = s.hidden
     a.theme = theme_named(s.theme)
+    a.accent = accent_named(s.accent)
+    a.ground = accent_choice(s.background)
+    a.icon_color = accent_choice(s.icon_color)
+    a.system_accent = Nat.accent()
+    a.window_opacity = std.num.clamp(s.window_opacity, WINDOW_OPACITY_MIN, 100u64)
+    a.bg_opacity = std.num.clamp(s.bg_opacity, BG_OPACITY_MIN, 100u64)
+    // Only Windows can show these, see `appearance_settings`.
+    if !std.os.windows() {
+        a.window_opacity = 100
+        a.bg_opacity = 100
+    }
+    a.side_w = std.num.clamp(s.side_w.to_f32(), SIDE_MIN, SIDE_MAX)
     a.omarchy = omarchy_palette()
     a.previews = s.previews
     a.backdrop.on = s.backdrop
+    a.backdrop.animate = s.animate
     a.backdrop.path = s.backdrop_path.clone()
     a.load_backdrop()
-    let home = expand_tilde(std.sys.Env.var("HOME") ?? "/")
+    let home = home_dir()
+    // A picker starts in the folder the other program asked for, with a single tab.
+    if a.pick is .Some(k) {
+        let start = tidy_path(k.start)
+        if k.hidden { a.hidden = true }
+        let t = a.new_tab(if (Nat.kind(start) & 2) != 0 { start } else { home })
+        a.panes = [Pane { tabs: [move t] }]
+        a.reload(0)
+        a.reqs.push(.Drives)
+        return
+    }
     for sp in s.panes {
         if a.panes.len() == 2 || a.second { break }
         let made = Pane {}
@@ -55,7 +81,7 @@ priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
 }
 
 priv fn snapshot(a: App) -> Saved {
-    let s = Saved { focus: a.focus, favourites: a.favourites.clone(), hidden: a.hidden, theme: a.theme.name(), previews: a.previews, backdrop: a.backdrop.on, backdrop_path: a.backdrop.path.clone(), recent: a.recent.clone(), unlisted: a.unlisted.clone() }
+    let s = Saved { focus: a.focus, favourites: a.favourites.clone(), hidden: a.hidden, theme: a.theme.name(), accent: a.accent.name(), background: choice_name(a.ground), icon_color: choice_name(a.icon_color), window_opacity: a.window_opacity, bg_opacity: a.bg_opacity, side_w: a.side_w.to_u64(), previews: a.previews, backdrop: a.backdrop.on, backdrop_path: a.backdrop.path.clone(), animate: a.backdrop.animate, recent: a.recent.clone(), unlisted: a.unlisted.clone() }
     for p in a.panes { s.panes.push(SavedPane { tabs: [SavedTab { path: t.path.clone(), grid: t.grid } for t in p.tabs], active: p.active }) }
     s
 }
@@ -79,7 +105,7 @@ priv fn post(mut a: App, list0: std.sync.Channel<Req>, list1: std.sync.Channel<R
         let _ = match r {
             .List { pane, .. } => if pane == 0 { list0.send(r.clone()) } else { list1.send(r.clone()) }
             .Find { pane, .. } => if pane == 0 { find0.send(r.clone()) } else { find1.send(r.clone()) }
-            .Look { .. } | .Pick | .Backdrop { .. } | .Jump { .. } => look.send(r.clone())
+            .Look { .. } | .Fetch { .. } | .Shot { .. } | .Pick | .Backdrop { .. } | .Jump { .. } => look.send(r.clone())
             .Run(_) => jobs.send(r.clone())
             .Drives => list0.send(r.clone())
         }
@@ -87,26 +113,29 @@ priv fn post(mut a: App, list0: std.sync.Channel<Req>, list1: std.sync.Channel<R
 }
 
 /// Uploads one icon set at the size it is shown, so nothing is blurred by scaling.
-priv fn icon_set(mut sh: ui.Window, size: f32, scale: f32) -> Vec<ui.ImageId> needs { ui.WindowHost } {
+priv fn icon_set(mut sh: ui.Window, size: f32, scale: f32, tint: u32) -> Vec<ui.ImageId> needs { ui.WindowHost } {
     let n = (size * scale).to_u64()
-    [sh.upload_image(icon_pixels(kind_at(i), n), n, n) for i in 0..KINDS]
+    [sh.upload_image(tinted(icon_pixels(kind_at(i), n), tint), n, n) for i in 0..KINDS]
 }
+
+priv fn tinted(move rgba: Vec<u8>, tint: u32) -> Vec<u8> { if tint == NO_TINT { rgba } else { retint_pixels(move rgba, tint) } }
 
 /// Makes the picture behind the lists again when the theme, the window or the choice changed.
 priv fn hang_backdrop(mut a: App, mut sh: ui.Window) -> bool needs { ui.WindowHost } {
-    let (w, h) = (a.w - SIDE_W, a.h - BAR_H)
+    let (w, h) = (a.w - a.side(), a.h - BAR_H - a.floor())
     if !a.backdrop.on || w < 1.0 || h < 1.0 { return false }
     // The drop takes most of the height, in whole pixels per dot.
     let cell = std.num.max((h * a.scale * 0.8 / DROP_ROWS.to_f32()).to_u64(), 1u64)
     let own = !a.backdrop.path.is_empty() && !a.backdrop.failed
     if own && a.backdrop.pixels.is_none() { return false }
-    let want = if own { "${a.backdrop.path} $w $h" } else { "${a.theme.name()} $cell ${a.scale}" }
+    let phase: Option<u64> = if a.dripping() { .Some(a.backdrop.phase) } else { .None }
+    let frame = if phase is .Some(n) { "$n" } else { "" }
+    let want = if own { "${a.backdrop.path} $w $h" } else { "${a.palette().drop} $cell ${a.scale} $frame" }
     if want == a.backdrop.made { return false }
-    let p = if a.backdrop.pixels is .Some(full) { cropped(full, w, h) } else { dithered_drop(cell, a.palette().drop) }
-    if !a.backdrop.image.is_none() { sh.release_image(a.backdrop.image) }
+    let p = if a.backdrop.pixels is .Some(full) { cropped(full, w, h) } else { drop_frame(cell, a.palette().drop, phase) }
     a.backdrop.w = if own { w } else { p.w.to_f32() / a.scale }
     a.backdrop.h = if own { h } else { p.h.to_f32() / a.scale }
-    a.backdrop.image = sh.upload_image(p.rgba, p.w, p.h)
+    a.backdrop.image = if a.backdrop.image.is_none() { sh.upload_image(p.rgba, p.w, p.h) } else { sh.replace_image(a.backdrop.image, p.rgba, p.w, p.h) }
     a.backdrop.made = move want
     true
 }
@@ -116,19 +145,21 @@ priv fn hang_backdrop(mut a: App, mut sh: ui.Window) -> bool needs { ui.WindowHo
 priv fn housekeep(mut a: App, mut sh: ui.Window, info: ui.WindowInfo) -> bool needs { ui.WindowHost } {
     let changed = false
     let scale = std.num.max(info.scale, 0.5)
-    if scale != a.scale || a.icons.is_empty() {
+    let tint = a.icon_tint()
+    if scale != a.scale || a.icons.is_empty() || tint != a.icons_tint {
         for id in a.icons { sh.release_image(id) }
         for id in a.tiles { sh.release_image(id) }
         a.scale = scale
-        a.icons = icon_set(mut sh, 20.0, scale)
-        a.tiles = icon_set(mut sh, 56.0, scale)
+        a.icons = icon_set(mut sh, 20.0, scale, tint)
+        a.tiles = icon_set(mut sh, 56.0, scale, tint)
+        a.icons_tint = tint
         changed = true
     }
-    let strokes = "${a.palette().stroke()} $scale"
+    let strokes = "${a.palette().stroke()} $scale $tint"
     if strokes != a.glyphs_for {
         for id in a.glyphs { sh.release_image(id) }
         let n = (18.0 * scale).to_u64()
-        a.glyphs = [sh.upload_image(glyph_pixels(glyph_at(i), n, a.palette().stroke()), n, n) for i in 0..GLYPHS]
+        a.glyphs = [sh.upload_image(tinted(glyph_pixels(glyph_at(i), n, a.palette().stroke()), tint), n, n) for i in 0..GLYPHS]
         a.glyphs_for = move strokes
         changed = true
     }
@@ -149,6 +180,13 @@ priv fn housekeep(mut a: App, mut sh: ui.Window, info: ui.WindowInfo) -> bool ne
     changed
 }
 
+/// The filter in use and then the paths, as `vein_dialog.c` reads them.
+priv fn picked_answer(k: Pick, e: Picked) -> Vec<u8> {
+    let list: Vec<str> = ["${k.filter}"]
+    for q in e.paths { list.push(q.clone()) }
+    pack_paths(list)
+}
+
 pub fn main() -> u8 {
     provide { std.sys.Host, std.tasks.PoolTasks, ui.WindowHost, Nat } {
         if std.sys.Env.arg(0) is .Some(first) {
@@ -157,22 +195,29 @@ pub fn main() -> u8 {
                 return 0
             }
             if first == "--version" || first == "-V" {
-                try { std.sys.Stdio.write_out(std.bytes.of_str("Omavein 0.1.0\n"))? } catch { std.sys.IoError { .. } => {} }
+                try { std.sys.Stdio.write_out(std.bytes.of_str("${app_name()} $VERSION\n"))? } catch { std.sys.IoError { .. } => {} }
                 return 0
             }
         }
         // A folder goes to the window that is already open. Without one, this becomes that window.
-        let handed = false
-        let i: u64 = 0
-        loop {
-            let .Some(given) = std.sys.Env.arg(i) else { break }
-            i += 1
-            if given.starts_with("-") { continue }
-            if Nat.hand_over(expand_tilde(tidy_path(given))) == 1 { handed = true }
-            continue
+        let picking = if std.sys.Env.arg(0) is .Some(given) { given == "--pick" } else { false }
+        let pick: Option<Pick> = if picking { parse_pick(take_blob(Nat.pick_request())) } else { .None }
+        if picking {
+            if pick.is_none() { return PICK_FAILED.to_u8() }
+            Nat.uploads_tidy()
+        } else {
+            Nat.default_refresh()
+            let handed = false
+            let i: u64 = 0
+            while std.sys.Env.arg(i) is .Some(given) {
+                i += 1
+                if given.starts_with("-") { continue }
+                // Control Panel and the like have no path, so they go back to Explorer.
+                if Nat.elsewhere(given) == 1 || Nat.hand_over(expand_tilde(tidy_path(given))) == 1 { handed = true }
+            }
+            if handed { return 0 }
         }
-        if handed { return 0 }
-        let a = App { second: Nat.running() == 1 }
+        let a = App { second: picking || Nat.running() == 1, pick: move pick, defaults: Nat.default_state() }
         restore(mut a, load_session() ?? Saved {})
         let list0 = std.sync.Channel.unbounded<Req>()
         let list1 = std.sync.Channel.unbounded<Req>()
@@ -192,28 +237,64 @@ pub fn main() -> u8 {
             let t5 = fork { job_lane(jobs, notes) }
             let r = ui.app.Runner.open<ui.app.Main, Msg>()
             let ready = false
+            let painted = ""
+            let faded: u64 = 100
+            let cursor: ui.PointerCursor = .Default
             let watched: Vec<str> = ["", ""]
             // The first turn only opens the window; the pictures it needs come right after.
             r.wake_now()
             loop {
                 let going = r.next(mut a,
-                    { _a, mut s => s.window_with(ui.app.MAIN, "Omavein", ui.app.WindowSpec { kind: .Standard { initial_size: ui.app.Size.new(1180.0, 740.0), min: .Some(ui.app.Size.new(760.0, 460.0)) }, capacity: 2048 }) },
+                    { a, mut s => match a.pick {
+                        .Some(k) => s.window_with(ui.app.MAIN, k.title, ui.app.WindowSpec { kind: .Standard { initial_size: ui.app.Size.new(820.0, 560.0), min: .Some(ui.app.Size.new(680.0, 420.0)), visible: k.placed }, capacity: 2048 })
+                        .None => s.window_with(ui.app.MAIN, app_name(), ui.app.WindowSpec { kind: .Standard { initial_size: ui.app.Size.new(1180.0, 740.0), min: .Some(ui.app.Size.new(760.0, 540.0)) }, capacity: 2048 })
+                    } },
                     { _id, a, mut v => draw(a, mut v) },
                     { mut a, move m, mut c =>
                         let woke = m is .Wake
                         update(mut a, move m, mut c)
                         if woke { while notes.try_recv() is .Ok(n) { got(mut a, move n, mut c) } }
                     })
+                // This ends the program: nothing here outlives the answer.
+                if a.pick is .Some(k) {
+                    if k.end is .Some(e) { Nat.pick_end(e.code, picked_answer(k, e)) }
+                    if !going { Nat.pick_end(PICK_CANCELLED, []) }
+                }
                 if !going { break }
                 if !ready {
                     ready = true
                     let _ = Nat.start(r.window_handle(ui.app.MAIN))
+                    if std.mem.replace(mut a.pick, .None) is .Some(k) {
+                        Nat.pick_place(k.owner)
+                        k.placed = true
+                        a.pick = .Some(move k)
+                        r.invalidate(ui.app.MAIN)
+                    }
                 }
-                let changed = false
+                // Windows does not tell this window when its accent changes, so look again.
+                let system = Nat.accent()
+                let changed = system != a.system_accent
+                a.system_accent = system
+                let c = a.palette()
+                let see = a.bg_opacity < 100
+                let title = "${a.theme.name()} ${c.surface} $see"
+                if painted != title {
+                    painted = move title
+                    Nat.caption(if c.is_light() { 1 } else { 0 }, c.surface, c.text, if see { 1 } else { 0 })
+                }
+                if faded != a.window_opacity {
+                    faded = a.window_opacity
+                    Nat.opacity(faded.to_u32())
+                }
+                let want: ui.PointerCursor = if a.drag is .Side || (a.drag is .Idle && a.hover == .Edge) { .ResizeEW } else { .Default }
                 let info = r.window(ui.app.MAIN) ?? ui.WindowInfo {}
-                let _ = r.with_window(ui.app.MAIN) { mut sh => changed = housekeep(mut a, mut sh, info) }
+                a.focused = info.focused
+                let _ = r.with_window(ui.app.MAIN) { mut sh =>
+                    if housekeep(mut a, mut sh, info) { changed = true }
+                    if want != cursor && sh.set_cursor(want) { cursor = want }
+                }
                 if changed { r.invalidate(ui.app.MAIN) }
-                Nat.watch(2, omarchy_theme_dir() ?? "")
+                if !std.os.windows() { Nat.watch(2, omarchy_theme_dir() ?? "") }
                 for p in 0..2 {
                     let path = if p < a.panes.len() { a.tab(p).path.clone() } else { "" }
                     let seq = if p < a.panes.len() { a.tab(p).find_seq } else { 0 }
@@ -226,7 +307,7 @@ pub fn main() -> u8 {
                 if a.dirty {
                     a.dirty = false
                     save(mut a)
-                    a.refresh_jump()
+                    if !picking { a.refresh_jump() }
                 }
                 post(mut a, list0, list1, find0, find1, look, jobs)
             }

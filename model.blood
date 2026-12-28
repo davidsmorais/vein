@@ -146,6 +146,25 @@ pub fn size_text(n: u64) -> str {
     "$whole.${if tenth > 9 { 9u64 } else { tenth }} $unit"
 }
 
+/// A `YYYY-MM-DD HH:MM` stamp the way people say it: `Today 14:03`, `Yesterday 09:12`,
+/// `5 Dec 13:04` earlier this year, and `22 Aug 2024` before that. `today` and `yesterday` are
+/// `YYYY-MM-DD`.
+pub fn friendly_date(stamp: str, today: str, yesterday: str) -> str {
+    if stamp.len() < 16 || today.len() < 10 { return stamp.clone() }
+    let day = stamp[0..10].clone()
+    let time = stamp[11..16].clone()
+    if day == today { return "Today $time" }
+    if day == yesterday { return "Yesterday $time" }
+    let numbers: [str; 12] = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"]
+    let names: [str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    for i in 0..12u64 {
+        if stamp[5..7] != numbers[i] { continue }
+        let d = if stamp[8..9] == "0" { stamp[9..10] } else { stamp[8..10] }
+        return if stamp[0..4] == today[0..4] { "$d ${names[i]} $time" } else { "$d ${names[i]} ${stamp[0..4]}" }
+    }
+    stamp.clone()
+}
+
 pub fn plural(n: u64, one: str, many: str) -> str { if n == 1 { "1 $one" } else { "$n $many" } }
 
 /// Reads the records written by `vein_list`.
@@ -177,38 +196,59 @@ pub fn parse_listing(raw: [u8], dir: str) -> Vec<Entry> {
 
 // ---------------------------------------------------------------- paths
 
-/// `/a` + `b`; the root keeps its single slash.
-pub fn join(dir: str, name: str) -> str { if dir.ends_with("/") { "$dir$name" } else { "$dir/$name" } }
+/// Whether `p` is written the Windows way: `C:\a` or `\\server\share`. The functions below go by the
+/// path itself, so both kinds work, and can be tested, on either system.
+pub fn is_drive_path(p: str) -> bool { p.starts_with("\\\\") || (p.len() >= 2 && p.byte(1) == ':' && (p.len() == 2 || p.byte(2) == '\\' || p.byte(2) == '/')) }
 
-pub fn is_root(p: str) -> bool { p == "/" }
+priv fn slash_of(p: str) -> str { if is_drive_path(p) { "\\" } else { "/" } }
 
-/// The folder holding `p`; `.None` at the root.
+/// `C:\a` + `b`, or `/a` + `b`; a root keeps its single slash.
+pub fn join(dir: str, name: str) -> str {
+    let slash = slash_of(dir)
+    if dir.ends_with(slash) { "$dir$name" } else { "$dir$slash$name" }
+}
+
+pub fn is_root(p: str) -> bool { p == "/" || (p.len() <= 3 && is_drive_path(p) && !p.starts_with("\\\\")) }
+
+/// The folder holding `p`; `.None` at `/`, at a drive root and at `\\server\share`.
 pub fn parent(p: str) -> Option<str> {
     if is_root(p) { return .None }
+    let slash = slash_of(p).byte(0)
     let i = p.len()
     while i > 0 {
         i -= 1
-        if p.byte(i) == '/' {
-            if i == 0 { return .Some("/") }
-            return .Some(p[0..i].clone())
-        }
+        if p.byte(i) != slash { continue }
+        if slash == '/' { return .Some(if i == 0 { "/" } else { p[0..i].clone() }) }
+        if i == 2 && p.byte(1) == ':' { return .Some(p[0..3].clone()) }
+        let up = p[0..i].clone()
+        if up.starts_with("\\\\") && !up[2..up.len()].contains("\\") { return .None }
+        return if up.is_empty() { .None } else { .Some(move up) }
     }
     .None
 }
 
 pub fn base_name(p: str) -> str {
     if is_root(p) { return p.clone() }
+    let slash = slash_of(p).byte(0)
     let i = p.len()
     while i > 0 {
         i -= 1
-        if p.byte(i) == '/' { return p[i + 1..p.len()].clone() }
+        if p.byte(i) == slash { return p[i + 1..p.len()].clone() }
     }
     p.clone()
 }
 
-/// Turns typed text into a path: trims quotes and trailing slashes, accepts `\` from pasted Windows-style text.
+/// Turns typed text into a path: trims quotes and trailing slashes, takes either kind of slash, and
+/// completes `C:`.
 pub fn tidy_path(typed: str) -> str {
-    let s = typed.trim().replace("\"", "").replace("\\", "/")
+    let s = typed.trim().replace("\"", "")
+    if std.os.windows() || is_drive_path(s) {
+        s = s.replace("/", "\\")
+        while s.len() > 3 && s.ends_with("\\") { s = s[0..s.len() - 1].clone() }
+        if s.len() == 2 && s.byte(1) == ':' { s.push("\\") }
+        return s
+    }
+    s = s.replace("\\", "/")
     while s.len() > 1 && s.ends_with("/") { s = s[0..s.len() - 1].clone() }
     s
 }
@@ -218,7 +258,7 @@ pub fn crumbs(p: str) -> Vec<(str, str)> {
     let out: Vec<(str, str)> = []
     let cur = p.clone()
     loop {
-        let label = if is_root(cur) { "/" } else { base_name(cur) }
+        let label = if cur == "/" { "/" } else if is_root(cur) { cur[0..2].clone() } else { base_name(cur) }
         out.push((move label, cur.clone()))
         let .Some(up) = parent(cur) else { break }
         cur = move up
@@ -227,23 +267,43 @@ pub fn crumbs(p: str) -> Vec<(str, str)> {
     out
 }
 
-/// Paths are case-sensitive, like the filesystem.
-pub fn same_path(a: str, b: str) -> bool { a == b }
+/// Case matters on Linux and not on Windows.
+pub fn same_path(a: str, b: str) -> bool { if is_drive_path(a) { std.text.eq_fold(a, b) } else { a == b } }
 
 /// Whether `p` is `dir` or sits somewhere below it.
 pub fn is_within(p: str, dir: str) -> bool {
     if same_path(p, dir) { return true }
-    let b = if dir.ends_with("/") { dir.clone() } else { "$dir/" }
-    p.starts_with(b)
+    let (a, b) = if is_drive_path(p) { (std.text.lower(p), std.text.lower(dir)) } else { (p.clone(), dir.clone()) }
+    let slash = slash_of(p)
+    if !b.ends_with(slash) { b.push(slash) }
+    a.starts_with(b)
 }
 
 /// Why `name` cannot be used for a file, or `.None` when it can.
-pub fn name_problem(name: str) -> Option<str> {
+pub fn name_problem(name: str) -> Option<str> { name_problem_on(std.os.windows(), name) }
+
+/// Windows refuses far more names than Linux does.
+pub fn name_problem_on(windows: bool, name: str) -> Option<str> {
     if name.trim().is_empty() { return .Some("Type a name first.") }
     if name == "." || name == ".." { return .Some("That name is reserved.") }
+    if !windows {
+        for i in 0..name.len() { if name.byte(i) < 32 || name.byte(i) == '/' { return .Some("A name can't contain /") } }
+        return .None
+    }
     for i in 0..name.len() {
         let b = name.byte(i)
-        if b < 32 || b == '/' { return .Some("A name can't contain /") }
+        if b < 32 || b == '<' || b == '>' || b == ':' || b == '"' || b == '/' || b == '\\' || b == '|' || b == '?' || b == '*' {
+            return .Some("A name can't contain \\ / : * ? \" < > |")
+        }
+    }
+    if name.ends_with(".") || name.ends_with(" ") { return .Some("A name can't end with a dot or a space.") }
+    let (stem, _) = split_name(std.text.ascii_lower_str(name), false)
+    match stem {
+        "con" | "prn" | "aux" | "nul" => return .Some("That name is reserved by Windows.")
+        _ => {}
+    }
+    if stem.len() == 4 && (stem.starts_with("com") || stem.starts_with("lpt")) && stem.byte(3) >= '1' && stem.byte(3) <= '9' {
+        return .Some("That name is reserved by Windows.")
     }
     .None
 }

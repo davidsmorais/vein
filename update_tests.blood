@@ -84,7 +84,9 @@ test "a folder is a drop target but never for itself" {
     assert blank.dest == "/t"
 }
 
-test "files move within a top-level tree and copy across trees" {
+test "files move within a drive or top-level tree and copy across them" {
+    assert vein.moves_by_default(["c:\\a\\b.txt"], "C:\\z")
+    assert !vein.moves_by_default(["D:\\a\\b.txt"], "C:\\z")
     assert vein.moves_by_default(["/home/a/b.txt"], "/home/z")
     assert !vein.moves_by_default(["/mnt/a/b.txt"], "/home/z")
 }
@@ -192,7 +194,7 @@ test "scrolling stops at both ends and the thumb follows" {
 test "new folder is real, gets a rename box, and can be undone" {
     provide { std.sys.Host, vein.Nat } {
         let t = std.r#test.TempDir.with_prefix("vein")?
-        let root = t.path()
+        let root = vein.tidy_path(t.path())
         let a = sample(0)
         a.panes[0].tabs[0].path = root.clone()
         send(mut a, .Do(.NewFolder))
@@ -260,7 +262,7 @@ test "a chosen background loads, a broken one falls back, and the drop comes bac
 }
 
 test "every theme keeps its text readable" {
-    for i in 0..vein.THEMES {
+    for i in 0..vein.themes() {
         let t = vein.theme_at(i)
         let c = t.palette()
         assert vein.theme_named(t.name()) == t
@@ -302,7 +304,7 @@ test "the drop is dithered in one colour and a picture is cropped from its middl
 
 test "a session saved before themes existed still loads" {
     let s = std.json.decode<vein.Saved>("{\"panes\":[],\"focus\":0,\"favourites\":[\"//t\"],\"hidden\":true}")?
-    assert s.hidden && s.previews && s.backdrop && s.theme == "Omarchy" && s.favourites.len() == 1
+    assert s.hidden && s.previews && s.backdrop && s.theme.is_empty() && s.favourites.len() == 1
 }
 
 test "folders that open become the recent ones, newest first" {
@@ -363,4 +365,83 @@ test "two windows keep each other's bookmarks, and only the first one's tabs" {
     assert second.theme == "Light" && second.panes[0].tabs[0].path == "/first"
     let first = vein.blended(mine.clone(), base, disk, false)
     assert first.panes[0].tabs.is_empty()
+}
+
+test "dragging the sidebar's edge resizes it within limits" {
+    provide { std.sys.Host, vein.Nat } {
+        let a = sample(3)
+        press(mut a, vein.SIDE_W, 200.0, false, false)
+        send(mut a, .Move { x: 300.0, y: 200.0, ctrl: false, shift: false })
+        assert a.side() == 300.0 && a.list_rect(0).x == 300.0
+        send(mut a, .Move { x: 2000.0, y: 200.0, ctrl: false, shift: false })
+        assert a.side() == vein.SIDE_MAX
+        send(mut a, .Move { x: 0.0, y: 200.0, ctrl: false, shift: false })
+        send(mut a, .Up { x: 0.0, y: 200.0, ctrl: false, shift: false })
+        assert a.side() == vein.SIDE_MIN && a.dirty
+    }
+}
+
+test "an accent turns the whole theme its colour, and Blood keeps the theme's own" {
+    let plain = vein.Theme.Dark.palette()
+    assert vein.themed(.Dark, .Blood, .Blood, 0).accent == plain.accent
+    let teal = vein.themed(.Dark, .Teal, .Teal, 0)
+    assert teal.accent == 0x0f8f8a && teal.bg != plain.bg && teal.surface != plain.surface
+    // Turning to the usual red changes next to nothing, and greys have no colour to turn.
+    assert vein.retint(0xffffff, 0x2a6fdb) == 0xffffff && vein.retint(0x140a0c, 0x2a6fdb) != 0x140a0c
+    assert vein.themed(.Dark, .Windows, .Windows, 0xffee00).on_accent == 0x140a0c
+    assert vein.accent_named("Violet") == .Violet && vein.accent_named("?") == .Blood
+}
+
+test "an accent too close to the background is made to stand out" {
+    assert vein.themed(.Dark, .Windows, .Windows, 0x0f161f).accent != 0x0f161f
+    assert vein.themed(.Light, .Windows, .Windows, 0xffffff).accent != 0xffffff
+}
+
+test "background and icon colours follow the accent until they are set" {
+    let a = vein.App { accent: .Teal }
+    assert a.palette().bg == vein.themed(.Dark, .Teal, .Teal, a.system_accent).bg
+    assert a.icon_tint() == vein.Accent.color(.Teal, 0)
+    a.ground = .Some(.Blood)
+    a.icon_color = .Some(.Blood)
+    assert a.palette().bg == vein.Theme.Dark.palette().bg && a.palette().accent == 0x0f8f8a
+    assert a.icon_tint() == vein.NO_TINT
+    assert vein.accent_choice("") == .None && vein.choice_name(.Some(.Violet)) == "Violet"
+}
+
+test "settings open on a page and stay on the last one looked at" {
+    provide { std.sys.Host, vein.Nat } {
+        let a = sample(1)
+        send(mut a, .Do(.Settings))
+        assert a.settings_tab == .Appearance
+        send(mut a, .ShowSettings { tab: .Background })
+        send(mut a, .Do(.Escape))
+        send(mut a, .Do(.Settings))
+        assert a.settings_tab == .Background
+    }
+}
+
+test "the drop flows only when asked to, on show and in focus" {
+    provide { std.sys.Host, vein.Nat } {
+        let a = sample(1)
+        send(mut a, .Nothing)
+        assert !a.drip_queued
+        send(mut a, .Do(.Animate))
+        assert a.backdrop.animate && a.dirty && a.drip_queued
+        send(mut a, .Drip)
+        assert a.backdrop.phase == 1 && a.drip_queued
+        a.focused = false
+        send(mut a, .Drip)
+        assert a.backdrop.phase == 1 && a.drip_queued
+        a.focused = true
+        a.backdrop.path = "C:\\t\\a.png"
+        send(mut a, .Drip)
+        assert a.backdrop.phase == 1 && !a.drip_queued
+    }
+}
+
+test "a flowing frame differs from the still drop and from the next one" {
+    let still = vein.dithered_drop(1, 0x38101a)
+    let one = vein.drop_frame(1, 0x38101a, .Some(0))
+    let two = vein.drop_frame(1, 0x38101a, .Some(9))
+    assert one.rgba != still.rgba && one.rgba != two.rgba
 }

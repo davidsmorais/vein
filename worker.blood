@@ -19,7 +19,11 @@ pub enum Req {
     /// Lets the user choose a background picture.
     Pick
     Backdrop { path: str }
-    /// Rebuilds the jump list behind the dock/taskbar button.
+    /// Downloads a picture for the picker.
+    Fetch { url: str }
+    /// Saves a picture of the screen, or the one on the clipboard, for the picker.
+    Shot { snip: bool }
+    /// Rebuilds the menu behind the taskbar button.
     Jump { favourites: Vec<str>, recent: Vec<str> }
 }
 
@@ -36,7 +40,9 @@ pub enum Note {
     Seen { path: str, full_w: u64, full_h: u64, image: Pixels }
     Unseen { path: str }
     Picked { path: str }
-    /// The user took this folder off the jump list.
+    /// A picture for the picker, or why there is none. With `use_it` it is the final choice.
+    Brought { path: str, error: str, use_it: bool }
+    /// The user took this folder off the taskbar menu.
     Unlisted { path: str }
     Backdrop { path: str, image: Option<Pixels> }
     Drives { drives: Vec<Place>, places: Vec<Place> }
@@ -86,6 +92,8 @@ pub fn read_drives() -> Vec<Place> needs { Nat } {
         if lend >= raw.len() { break }
         let label = utf8(raw[at..lend])
         at = lend + 1
+        // Windows names a drive by its label and letter.
+        if is_drive_path(path) { label = if label.is_empty() { "Drive (${path[0..2]})" } else { "$label (${path[0..2]})" } }
         out.push(Place { name: label, path: move path, total, free: freeb })
     }
     out
@@ -156,6 +164,14 @@ priv fn titled(paths: [str]) -> Vec<str> {
     out
 }
 
+/// The path or the problem in an answer from `vein_pick.c`. Both are empty when the user backed out.
+priv fn read_brought(h: u64) -> (str, str) needs { Nat } {
+    if h == 0 { return ("", "") }
+    let raw = take_blob(h)
+    let text = std.text.join(unpack_paths(raw, 1), "")
+    if !raw.is_empty() && raw[0] == 'F' { (move text, "") } else { ("", move text) }
+}
+
 /// Large enough for a background on most screens without filling memory.
 const BACKDROP_PX: u64 = 1920
 
@@ -173,6 +189,14 @@ priv fn look_once(req: Req, out: std.sync.Channel<Note>) needs { Nat, std.sys.Fs
             let h = Nat.jump(pack_paths(titled(favourites)), pack_paths(titled(recent)))
             if h == 0 { return }
             for path in unpack_paths(take_blob(h), 0) { tell(out, .Unlisted { path: tidy_path(path) }) }
+        }
+        .Fetch { url } => {
+            let (path, error) = read_brought(Nat.fetch(std.bytes.of_str(url)))
+            tell(out, .Brought { path, error, use_it: true })
+        }
+        .Shot { snip } => {
+            let (path, error) = read_brought(if snip { Nat.snip() } else { Nat.clip_image() })
+            tell(out, .Brought { path, error, use_it: false })
         }
         .Pick => {
             // Zero means the dialog was cancelled.

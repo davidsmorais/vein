@@ -1,5 +1,5 @@
 /// Copy, move, delete and undo. Three rules keep files safe:
-/// nothing is ever overwritten in place, replaced files go to the Trash, and the source of a
+/// nothing is ever overwritten in place, replaced files go to the Trash or Recycle Bin, and the source of a
 /// move between drives is removed only after every byte of it has been copied.
 namespace vein
 
@@ -265,7 +265,7 @@ pub fn run_job(job: Job) -> Report needs { Nat } {
         }
         .Trash { paths } => {
             delete_all(paths, false, mut r)
-            r.summary = "Sent ${plural(r.done, "item", "items")} to the Trash"
+            r.summary = "Sent ${plural(r.done, "item", "items")} to the ${bin_name()}"
         }
         .Erase { paths } => {
             delete_all(paths, true, mut r)

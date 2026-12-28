@@ -26,7 +26,9 @@ pub shareable extern service Nat {
     fn clip_get() -> u64 = "vein_clip_get"
     fn clip_clear() = "vein_clip_clear"
     fn pick_image() -> u64 = "vein_pick_image"
-    fn caption(light: u32, back: u32, text: u32) = "vein_caption"
+    fn caption(light: u32, back: u32, text: u32, see: u32) = "vein_caption"
+    fn opacity(percent: u32) = "vein_opacity"
+    fn accent() -> u32 = "vein_accent"
     fn drag_out(paths: [u8]) -> u32 = "vein_drag_out"
     fn drag_leaving() -> u32 = "vein_drag_leaving"
     fn drop_poll(mut out: [i32]) = "vein_drop_poll"
@@ -38,12 +40,30 @@ pub shareable extern service Nat {
     fn jump(favourites: [u8], recent: [u8]) -> u64 = "vein_jump"
     fn watch(slot: u32, path: [u8]) = "vein_watch"
     fn watch_take() -> u32 = "vein_watch_take"
+    fn pick_request() -> u64 = "vein_pick_request"
+    fn pick_place(owner: u64) = "vein_pick_place"
+    fn pick_end(code: u32, answer: [u8]) = "vein_pick_end"
+    fn uploads_tidy() = "vein_uploads_tidy"
+    fn clip_has_image() -> u32 = "vein_clip_has_image"
+    fn clip_text() -> u64 = "vein_clip_text"
+    fn clip_image() -> u64 = "vein_clip_image"
+    fn snip() -> u64 = "vein_snip"
+    fn fetch(url: [u8]) -> u64 = "vein_fetch"
+    fn default_state() -> u32 = "vein_default_state"
+    fn default_set(which: u32, on: u32) -> u32 = "vein_default_set"
+    fn default_refresh() = "vein_default_refresh"
+    fn elsewhere(place: [u8]) -> u32 = "vein_elsewhere"
     fn cwd() -> u64 = "vein_cwd"
 }
 
 /// The id of the hotkey event `vein_wake` posts, in step with `WAKE_ID` in the C file.
 pub const WAKE_HOTKEY: u32 = 77
 
+/// The bits of `Nat.default_state`, in step with `vein_default.c`.
+pub const DEFAULT_FOLDERS: u32 = 1
+pub const DEFAULT_DIALOGS: u32 = 2
+
+pub const ERR_NOT_SUPPORTED: u32 = 50
 pub const ERR_NOT_FOUND: u32 = 2
 pub const ERR_DENIED: u32 = 13
 pub const ERR_NOT_SAME_DEVICE: u32 = 18
@@ -99,15 +119,27 @@ pub fn current_dir() -> str needs { Nat } {
     if raw.is_empty() { "" } else { utf8(raw.view_of()[0..raw.len() - 1]) }
 }
 
+/// The user's own folder.
+pub fn home_dir() -> str needs { std.sys.Env } { if std.os.windows() { std.sys.Env.var("USERPROFILE") ?? "C:\\" } else { std.sys.Env.var("HOME") ?? "/" } }
+
+/// What this program is called here.
+pub fn app_name() -> str { if std.os.windows() { "VeinExplorer" } else { "Omavein" } }
+
+/// Where deleted files go.
+pub fn bin_name() -> str { if std.os.windows() { "Recycle Bin" } else { "Trash" } }
+
+/// `path` comes from `tidy_path`, so on Windows its slashes already lean the Windows way.
 pub fn expand_tilde(path: str) -> str needs { std.sys.Env, Nat } {
-    let home = std.sys.Env.var("HOME") ?? "/"
+    let home = home_dir()
     if path == "~" { return home }
-    if path.starts_with("~/") { return join(home, path[2..path.len()].clone()) }
-    if path.starts_with("/") { return path.clone() }
+    if path.starts_with("~/") || path.starts_with("~\\") { return join(home, path[2..path.len()].clone()) }
+    if path.starts_with("/") || is_drive_path(path) { return path.clone() }
     let cwd = current_dir()
     let cwd = if cwd.is_empty() { std.sys.Env.var("PWD") ?? home } else { cwd }
     if path == "." { return cwd }
-    if path.starts_with("./") { return join(cwd, path[2..path.len()].clone()) }
+    // `\\x` is on the drive in use.
+    if std.os.windows() && path.starts_with("\\") && cwd.len() >= 2 { return "${cwd[0..2]}$path" }
+    if path.starts_with("./") || path.starts_with(".\\") { return join(cwd, path[2..path.len()].clone()) }
     join(cwd, path)
 }
 
@@ -116,6 +148,7 @@ pub fn error_text(code: u32) -> str {
     match code {
         2 => "It no longer exists."
         13 => "Permission denied."
+        16 => "Another program is using it."
         17 => "Something with that name is already there."
         18 => "That is on another device."
         20 => "That is not a folder."
@@ -128,6 +161,8 @@ pub fn error_text(code: u32) -> str {
         39 => "The folder is not empty."
         40 => "There is a loop of links."
         1223 | 1235 => "Cancelled."
-        _ => "Error ${code}."
+        1155 => "No app is set up to open this type of file."
+        // `blood_err` in vein_win.c moves the Windows codes it has no match for up here.
+        _ => if code >= 100000 && code < 200000 { "Windows error ${code - 100000}." } else { "Error ${code}." }
     }
 }

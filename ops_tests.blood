@@ -19,7 +19,7 @@ test "copy keeps both, and undo removes only the copy" {
     provide { std.sys.Host, vein.Nat } {
         let t = std.r#test.TempDir.with_prefix("vein")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let d = setup(t.path())
+        let d = setup(vein.tidy_path(t.path()))
         write(vein.join(d.a, "x.txt"), "one")?
         write(vein.join(d.b, "x.txt"), "two")?
         let r = vein.run_job(.Copy { sources: [vein.join(d.a, "x.txt")], dest: d.b.clone(), clash: .KeepBoth })
@@ -37,7 +37,7 @@ test "copying into the same folder makes a numbered copy" {
     provide { std.sys.Host, vein.Nat } {
         let t = std.r#test.TempDir.with_prefix("vein")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let d = setup(t.path())
+        let d = setup(vein.tidy_path(t.path()))
         write(vein.join(d.a, "x.txt"), "one")?
         let _ = vein.run_job(.Copy { sources: [vein.join(d.a, "x.txt")], dest: d.a.clone(), clash: .Replace })
         assert read(vein.join(d.a, "x.txt")) == "one"
@@ -49,7 +49,7 @@ test "replace swaps the content and leaves no temporary file" {
     provide { std.sys.Host, vein.Nat } {
         let t = std.r#test.TempDir.with_prefix("vein")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let d = setup(t.path())
+        let d = setup(vein.tidy_path(t.path()))
         write(vein.join(d.a, "x.txt"), "new")?
         write(vein.join(d.b, "x.txt"), "old")?
         let r = vein.run_job(.Move { sources: [vein.join(d.a, "x.txt")], dest: d.b.clone(), clash: .Replace })
@@ -64,7 +64,7 @@ test "folders merge on replace and moves undo" {
     provide { std.sys.Host, vein.Nat } {
         let t = std.r#test.TempDir.with_prefix("vein")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let d = setup(t.path())
+        let d = setup(vein.tidy_path(t.path()))
         let src = vein.join(d.a, "dir")
         let dst = vein.join(d.b, "dir")
         assert vein.Nat.mkdir(src) == 0
@@ -88,7 +88,7 @@ test "a folder never goes inside itself, and skip leaves things alone" {
     provide { std.sys.Host, vein.Nat } {
         let t = std.r#test.TempDir.with_prefix("vein")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let d = setup(t.path())
+        let d = setup(vein.tidy_path(t.path()))
         let r = vein.run_job(.Move { sources: [d.a.clone()], dest: d.a.clone(), clash: .KeepBoth })
         assert r.failures.len() == 1
         assert vein.exists(d.a)
@@ -105,7 +105,7 @@ test "rename refuses to land on another file" {
     provide { std.sys.Host, vein.Nat } {
         let t = std.r#test.TempDir.with_prefix("vein")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let d = setup(t.path())
+        let d = setup(vein.tidy_path(t.path()))
         let x = vein.join(d.a, "x.txt")
         write(x, "x")?
         write(vein.join(d.a, "y.txt"), "y")?
@@ -124,7 +124,7 @@ test "listing and measuring see unicode names and nested sizes" {
     provide { std.sys.Host, vein.Nat } {
         let t = std.r#test.TempDir.with_prefix("vein")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let d = setup(t.path())
+        let d = setup(vein.tidy_path(t.path()))
         write(vein.join(d.a, "coração 🩸.txt"), "12345")?
         write(vein.join(d.b, "z"), "123")?
         assert vein.measure([d.root.clone()]) == 8

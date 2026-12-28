@@ -1,0 +1,153 @@
+namespace vein.pick_tests
+
+/// A request as `vein_dialog.c` writes it.
+fn request(opts: u64, name: str, filters: [str]) -> Vec<u8> {
+    let parts: Vec<str> = ["1", "42", "$opts", "Choose a picture", "&Upload", "C:\\t", name.clone(), "1"]
+    for f in filters { parts.push(f.clone()) }
+    let out: Vec<u8> = []
+    for p in parts {
+        for b in std.bytes.of_str(p) { out.push(b) }
+        out.push(0)
+    }
+    out
+}
+
+/// A picker on `C:\t` with a folder, a picture and a text file.
+fn picker(opts: u64) -> vein.App {
+    let k = vein.parse_pick(request(opts, "", ["All", "*.*", "Images", "*.png;*.jpg"])) ?? vein.Pick {}
+    let a = vein.App { w: 820.0, h: 560.0 }
+    let only = k.only()
+    a.pick = .Some(move k)
+    let t = a.new_tab("C:\\t")
+    t.only = move only
+    t.entries = [
+        vein.Entry { name: "art", path: "C:\\t\\art", kind: .Folder }
+        vein.Entry { name: "cat.PNG", path: "C:\\t\\cat.PNG", kind: .Image, size: 10 }
+        vein.Entry { name: "notes.txt", path: "C:\\t\\notes.txt", kind: .Text, size: 10 }
+    ]
+    t.own = t.entries.len()
+    t.rebuild(false)
+    t.loading = false
+    a.panes.push(vein.Pane { tabs: [move t] })
+    a
+}
+
+fn send(mut a: vein.App, move m: vein.Msg) needs { vein.Nat, std.sys.Env, std.sys.Fs } {
+    let c = ui.Cmds.new<vein.Msg>()
+    vein.update(mut a, move m, mut c)
+}
+
+fn text_of(a: vein.App) -> str { if a.pick is .Some(k) { k.field.value.clone() } else { "" } }
+
+/// The code and paths the picker ended with, or `none` while it is open.
+fn ended(a: vein.App) -> str {
+    let .Some(k) = a.pick else { return "none" }
+    let .Some(e) = k.end else { return "none" }
+    "${e.code} ${std.text.join(e.paths, "|")}"
+}
+
+test "a request from the dialog is read, and a strange one refused" {
+    let k = vein.parse_pick(request(0x200, "a.png", ["All", "*.*", "Images", "*.png"])) ?? vein.Pick {}
+    assert k.owner == 42
+    assert k.many
+    assert !k.folders
+    assert k.title == "Choose a picture"
+    assert k.ok == "Upload"
+    assert k.start == "C:\\t"
+    assert k.field.value == "a.png"
+    assert k.filters.len() == 2
+    assert k.only() == "*.png"
+    assert vein.parse_pick(std.bytes.of_str("2\0")) is .None
+    assert vein.parse_pick([]) is .None
+}
+
+test "file types match like Windows" {
+    assert vein.fits("Cat.PNG", "*.png")
+    assert vein.fits("a.tar.gz", "*.gz")
+    assert vein.fits("a1.txt", "a?.txt")
+    assert !vein.fits("cat.png", "*.jpg")
+    let bare = vein.Entry { name: "README", path: "C:\\README", kind: .File }
+    assert vein.shows(bare, "*.*")
+    assert !vein.shows(bare, "*.md; *.txt")
+    assert !vein.shows(bare, vein.JUST_FOLDERS)
+}
+
+test "typed names, paths and quoted lists become full paths" {
+    assert vein.named_paths("a.png", "C:\\t") == ["C:\\t\\a.png"]
+    assert vein.named_paths("D:/x/a.png", "C:\\t") == ["D:\\x\\a.png"]
+    assert vein.named_paths("\"a b.png\" \"c.png\"", "C:\\t") == ["C:\\t\\a b.png", "C:\\t\\c.png"]
+    if std.os.windows() { assert vein.named_paths("\\x", "C:\\t") == ["C:\\x"] }
+    assert vein.named_paths("a.png", "/t") == ["/t/a.png"]
+    assert vein.named_paths("  ", "C:\\t").is_empty()
+    assert vein.is_link(" HTTPS://a.b/c.png ")
+    assert !vein.is_link("C:\\https")
+}
+
+test "a file type hides the rest, and choosing another brings them back" {
+    provide { std.sys.Host, vein.Nat } {
+        let a = picker(0)
+        assert a.tab(0).shown.len() == 2
+        send(mut a, .Do(.PickFilter { ix: 0 }))
+        assert a.tab(0).shown.len() == 3
+    }
+}
+
+test "a link is downloaded, and its picture ends the picker" {
+    provide { std.sys.Host, vein.Nat } {
+        let a = picker(0)
+        a.pick_type("https://a.b/cat.png")
+        send(mut a, .Do(.Open))
+        assert ended(a) == "none"
+        let asked = false
+        for r in a.reqs { if r is .Fetch { url } { asked = url == "https://a.b/cat.png" } }
+        assert asked
+        let c = ui.Cmds.new<vein.Msg>()
+        a.brought("C:\\tmp\\cat.png", "", true, mut c)
+        assert ended(a) == "0 C:\\tmp\\cat.png"
+    }
+}
+
+test "a failed download leaves the picker open with what was typed" {
+    provide { std.sys.Host, vein.Nat } {
+        let a = picker(0)
+        a.pick_type("https://a.b/page")
+        send(mut a, .Do(.Open))
+        let c = ui.Cmds.new<vein.Msg>()
+        a.brought("", "That link is not a picture", true, mut c)
+        assert ended(a) == "none"
+        assert text_of(a) == "https://a.b/page"
+    }
+}
+
+test "the screenshot button asks for one, but not when a folder is wanted" {
+    provide { std.sys.Host, vein.Nat } {
+        let a = picker(0)
+        send(mut a, .Do(.PickSnip))
+        let snips: u64 = 0
+        for r in a.reqs { if r is .Shot { snip } { if snip { snips += 1 } } }
+        assert snips == 1
+        let b = picker(0x20)
+        send(mut b, .Do(.PickSnip))
+        for r in b.reqs { assert !(r is .Shot { .. }) }
+    }
+}
+
+test "choosing a folder means the open one until another is selected" {
+    provide { std.sys.Host, vein.Nat } {
+        let a = picker(0x20)
+        assert a.tab(0).shown.len() == 1
+        send(mut a, .Do(.Open))
+        assert ended(a) == "0 C:\\t"
+    }
+}
+
+test "cancel and the Windows dialog button end it with their own codes" {
+    provide { std.sys.Host, vein.Nat } {
+        let a = picker(0)
+        send(mut a, .Do(.PickCancel))
+        assert ended(a) == "1 "
+        let b = picker(0)
+        send(mut b, .Do(.PickWindows))
+        assert ended(b) == "2 "
+    }
+}

@@ -12,27 +12,24 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "vein_win.h"
 
 // Provided by Blood's `ui` package, linked into the same program.
 extern uint64_t blood_ui_post_event(uint64_t host, uint64_t kind, uint64_t mods, int64_t a, int64_t b);
 extern void *ui_win_hwnd_for_host(uint64_t host);
+extern uint32_t blood_win_set_window_opacity(void *hwnd, float alpha);
 
 #define EV_HOTKEY 11u
 #define WAKE_ID 77
 #define WATCH_SLOTS 2
 
 static uint64_t g_host;
-static HWND g_hwnd;
+HWND g_hwnd;
 static volatile LONG g_wake_pending;
 
 // ---------------------------------------------------------------- strings and blobs
 
-typedef struct Blob {
-    size_t len, cap;
-    uint8_t *data;
-} Blob;
-
-static bool blob_put(Blob *b, const void *src, size_t n) {
+bool blob_put(Blob *b, const void *src, size_t n) {
     if (b->len + n > b->cap) {
         size_t cap = b->cap ? b->cap * 2 : 4096;
         while (cap < b->len + n) cap *= 2;
@@ -46,7 +43,7 @@ static bool blob_put(Blob *b, const void *src, size_t n) {
     return true;
 }
 
-static bool blob_put_wide(Blob *b, const wchar_t *w) {
+bool blob_put_wide(Blob *b, const wchar_t *w) {
     int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, NULL, 0, NULL, NULL);
     if (n <= 0) return false;
     char *tmp = malloc((size_t)n);
@@ -57,9 +54,9 @@ static bool blob_put_wide(Blob *b, const wchar_t *w) {
     return ok;
 }
 
-static Blob *blob_new(void) { return calloc(1, sizeof(Blob)); }
+Blob *blob_new(void) { return calloc(1, sizeof(Blob)); }
 
-static void blob_drop(Blob *b) {
+void blob_drop(Blob *b) {
     if (!b) return;
     free(b->data);
     free(b);
@@ -76,13 +73,11 @@ void vein_blob_take(uint64_t h, uint8_t *out, size_t cap) {
     blob_drop(b);
 }
 
-static wchar_t *widen(const uint8_t *s, size_t n) {
+wchar_t *widen(const uint8_t *s, size_t n) {
     int wn = n ? MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, (const char *)s, (int)n, NULL, 0) : 0;
     if (n && wn <= 0) return NULL;
     wchar_t *w = calloc((size_t)wn + 1, sizeof(wchar_t));
     if (w && wn) MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, (const char *)s, (int)n, w, wn);
-    // The Blood side joins paths with '/', which some shell APIs reject.
-    if (w) for (int i = 0; i < wn; i++) if (w[i] == L'/') w[i] = L'\\';
     return w;
 }
 
@@ -108,15 +103,21 @@ static wchar_t *widen_path(const uint8_t *s, size_t n) {
 // Win32 codes the Blood side words with error_text, mapped to the errno-ish
 // constants in native.blood (ERROR_NOT_SAME_DEVICE 17 is EXDEV 18 there, and
 // ops.blood branches on that value to fall back to copy+delete).
-static uint32_t blood_err(uint32_t e) {
+uint32_t blood_err(uint32_t e) {
     switch (e) {
+        case 0: return 0;
         case ERROR_FILE_NOT_FOUND: case ERROR_PATH_NOT_FOUND: return 2;
         case ERROR_ACCESS_DENIED: return 13;
+        case ERROR_SHARING_VIOLATION: case ERROR_LOCK_VIOLATION: return 16;
         case ERROR_ALREADY_EXISTS: case ERROR_FILE_EXISTS: return 17;
         case ERROR_NOT_SAME_DEVICE: return 18;
+        case ERROR_INVALID_NAME: case ERROR_BAD_PATHNAME: return 22;
+        case ERROR_HANDLE_DISK_FULL: case ERROR_DISK_FULL: return 28;
         case ERROR_FILENAME_EXCED_RANGE: return 36;
         case ERROR_DIR_NOT_EMPTY: return 39;
-        default: return e;
+        case ERROR_CANCELLED: case ERROR_REQUEST_ABORTED: case ERROR_NO_ASSOCIATION: return e;
+        // Out of the way of the errno values, which mean something else.
+        default: return e < 100000 ? 100000 + e : e;
     }
 }
 
@@ -136,7 +137,7 @@ uint64_t vein_list(const uint8_t *path, size_t n, uint32_t *err) {
     *err = 0;
     wchar_t *dir = widen_path(path, n);
     Blob *b = blob_new();
-    if (!dir || !b) { free(dir); blob_drop(b); *err = ERROR_INVALID_NAME; return 0; }
+    if (!dir || !b) { free(dir); blob_drop(b); *err = blood_err(ERROR_INVALID_NAME); return 0; }
     size_t len = wcslen(dir), cap = len + 3;
     wchar_t *pat = calloc(cap, sizeof(wchar_t));
     if (!pat) { free(dir); blob_drop(b); *err = ERROR_OUTOFMEMORY; return 0; }
@@ -150,7 +151,7 @@ uint64_t vein_list(const uint8_t *path, size_t n, uint32_t *err) {
         *err = blood_err(GetLastError());
         // A missing final component and an empty drive root look the same to
         // FindFirstFile; only an existing directory may answer as empty.
-        if (*err == ERROR_FILE_NOT_FOUND && GetFileAttributesW(dir) != INVALID_FILE_ATTRIBUTES) {
+        if (*err == 2 && GetFileAttributesW(dir) != INVALID_FILE_ATTRIBUTES) {
             *err = 0;
             free(dir);
             return (uint64_t)(uintptr_t)b;
@@ -241,11 +242,11 @@ uint64_t vein_drives(void) {
         GetVolumeInformationW(root, label, MAX_PATH + 1, NULL, NULL, NULL, NULL, 0);
         uint64_t t = total.QuadPart, f = avail.QuadPart;
         char pathbuf[8];
-        snprintf(pathbuf, sizeof pathbuf, "%c:/", (char)('A' + i));
+        snprintf(pathbuf, sizeof pathbuf, "%c:\\", (char)('A' + i));
         blob_put(b, &t, 8);
         blob_put(b, &f, 8);
         blob_put(b, pathbuf, strlen(pathbuf) + 1);
-        blob_put_wide(b, label[0] ? label : root);
+        blob_put_wide(b, label);
     }
     SetThreadErrorMode(old, NULL);
     return (uint64_t)(uintptr_t)b;
@@ -283,7 +284,7 @@ static DWORD CALLBACK copy_progress(LARGE_INTEGER total, LARGE_INTEGER moved, LA
 // Never overwrites. A cancelled or failed copy leaves no partial file behind.
 uint32_t vein_copy_file(const uint8_t *from, size_t fn, const uint8_t *to, size_t tn) {
     wchar_t *f = widen_path(from, fn), *t = widen_path(to, tn);
-    uint32_t err = ERROR_INVALID_NAME;
+    uint32_t err = blood_err(ERROR_INVALID_NAME);
     if (f && t) {
         CopyState st = {0, GetTickCount64()};
         BOOL ok = CopyFileExW(f, t, copy_progress, &st, NULL, COPY_FILE_FAIL_IF_EXISTS | COPY_FILE_COPY_SYMLINK);
@@ -297,7 +298,7 @@ uint32_t vein_copy_file(const uint8_t *from, size_t fn, const uint8_t *to, size_
 // Same volume only and never overwrites: a different volume answers ERROR_NOT_SAME_DEVICE.
 uint32_t vein_move(const uint8_t *from, size_t fn, const uint8_t *to, size_t tn) {
     wchar_t *f = widen_path(from, fn), *t = widen_path(to, tn);
-    uint32_t err = ERROR_INVALID_NAME;
+    uint32_t err = blood_err(ERROR_INVALID_NAME);
     if (f && t) err = MoveFileExW(f, t, 0) ? 0 : blood_err(GetLastError());
     free(f);
     free(t);
@@ -306,7 +307,7 @@ uint32_t vein_move(const uint8_t *from, size_t fn, const uint8_t *to, size_t tn)
 
 uint32_t vein_mkdir(const uint8_t *path, size_t n) {
     wchar_t *w = widen_path(path, n);
-    uint32_t err = !w ? ERROR_INVALID_NAME : CreateDirectoryW(w, NULL) ? 0 : blood_err(GetLastError());
+    uint32_t err = !w ? blood_err(ERROR_INVALID_NAME) : CreateDirectoryW(w, NULL) ? 0 : blood_err(GetLastError());
     free(w);
     return err;
 }
@@ -314,7 +315,7 @@ uint32_t vein_mkdir(const uint8_t *path, size_t n) {
 // Removes one file or one empty directory. Used for the source side of a move between volumes.
 uint32_t vein_remove(const uint8_t *path, size_t n) {
     wchar_t *w = widen_path(path, n);
-    if (!w) return ERROR_INVALID_NAME;
+    if (!w) return blood_err(ERROR_INVALID_NAME);
     DWORD a = GetFileAttributesW(w);
     if (a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_READONLY)) SetFileAttributesW(w, a & ~FILE_ATTRIBUTE_READONLY);
     BOOL ok = (a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY)) ? RemoveDirectoryW(w) : DeleteFileW(w);
@@ -378,12 +379,30 @@ uint64_t vein_pick_image(void) {
     return (uint64_t)(uintptr_t)b;
 }
 
+void vein_opacity(uint32_t percent) {
+    if (g_hwnd) blood_win_set_window_opacity(g_hwnd, (float)percent / 100.0f);
+}
+
+// The Windows accent colour as 0xRRGGBB.
+uint32_t vein_accent(void) {
+    DWORD v = 0, size = sizeof v;
+    // Stored as 0xAABBGGRR.
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\DWM", L"AccentColor", RRF_RT_REG_DWORD, NULL, &v, &size) == ERROR_SUCCESS)
+        return (v & 0xFF) << 16 | (v & 0xFF00) | (v >> 16 & 0xFF);
+    BOOL opaque = FALSE;
+    return SUCCEEDED(DwmGetColorizationColor(&v, &opaque)) ? v & 0xFFFFFF : 0x0078D4;
+}
+
 // Colours the title bar to match the theme. Colours are 0xRRGGBB. Windows 10 ignores all but the first.
-void vein_caption(uint32_t light, uint32_t back, uint32_t text) {
+// With `see`, the title bar and the see-through parts of the window blur what is behind them.
+void vein_caption(uint32_t light, uint32_t back, uint32_t text, uint32_t see) {
     if (!g_hwnd) return;
     BOOL dark = !light;
     COLORREF b = RGB(back >> 16 & 255, back >> 8 & 255, back & 255), t = RGB(text >> 16 & 255, text >> 8 & 255, text & 255);
     DwmSetWindowAttribute(g_hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof dark);
+    int material = see ? 3 /* acrylic */ : 2 /* Mica, the toolkit's own */;
+    DwmSetWindowAttribute(g_hwnd, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, &material, sizeof material);
+    if (see) b = 0xFFFFFFFE; // DWMWA_COLOR_NONE
     DwmSetWindowAttribute(g_hwnd, 35 /* DWMWA_CAPTION_COLOR */, &b, sizeof b);
     DwmSetWindowAttribute(g_hwnd, 36 /* DWMWA_TEXT_COLOR */, &t, sizeof t);
 }
@@ -391,7 +410,7 @@ void vein_caption(uint32_t light, uint32_t back, uint32_t text) {
 // verb: 0 open, 1 open with, 2 properties.
 uint32_t vein_open(const uint8_t *path, size_t n, uint32_t verb) {
     wchar_t *w = widen(path, n);
-    if (!w) return ERROR_INVALID_NAME;
+    if (!w) return blood_err(ERROR_INVALID_NAME);
     wchar_t *dir = _wcsdup(w);
     if (dir) PathRemoveFileSpecW(dir);
     SHELLEXECUTEINFOW si = {.cbSize = sizeof si};
@@ -401,7 +420,7 @@ uint32_t vein_open(const uint8_t *path, size_t n, uint32_t verb) {
     si.lpFile = w;
     si.lpDirectory = verb == 0 ? dir : NULL;
     si.nShow = SW_SHOWNORMAL;
-    uint32_t err = ShellExecuteExW(&si) ? 0 : GetLastError();
+    uint32_t err = ShellExecuteExW(&si) ? 0 : blood_err(GetLastError());
     free(dir);
     free(w);
     return err;
@@ -868,7 +887,8 @@ uint32_t vein_start(uint64_t host) {
     g_watch_ctl = CreateEventW(NULL, FALSE, FALSE, NULL);
     g_watch_thread = CreateThread(NULL, 0, watch_main, NULL, 0, NULL);
     // Made only now, because a window made earlier would fix the scaling mode before the toolkit sets it.
-    if (!inbox_find()) {
+    // A picker is only open for a moment, so folders are never sent to it.
+    if (!g_picking && !inbox_find()) {
         WNDCLASSW wc = {.lpfnWndProc = inbox_proc, .hInstance = GetModuleHandleW(NULL), .lpszClassName = INBOX_CLASS};
         RegisterClassW(&wc);
         g_inbox_hwnd = CreateWindowExW(0, INBOX_CLASS, NULL, 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, wc.hInstance, NULL);

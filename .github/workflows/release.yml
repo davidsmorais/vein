@@ -60,7 +60,7 @@ jobs:
       - name: Build
         run: |
           New-Item -ItemType Directory -Force build | Out-Null
-          blood build --release -o build/VeinExplorer.exe
+          ./tools/build.ps1 -Release
           $hash = (Get-FileHash build/VeinExplorer.exe -Algorithm SHA256).Hash.ToLower()
           "$hash  VeinExplorer.exe" | Out-File build/SHA256SUMS.txt -Encoding ascii
 

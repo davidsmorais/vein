@@ -5,7 +5,15 @@ pub const BAR_H: f32 = 52.0
 pub const TABS_H: f32 = 36.0
 pub const HEAD_H: f32 = 28.0
 pub const FOOT_H: f32 = 28.0
+/// The sidebar's width until the user drags it, and how far it can be dragged.
 pub const SIDE_W: f32 = 212.0
+pub const SIDE_MIN: f32 = 150.0
+pub const SIDE_MAX: f32 = 420.0
+/// How close to the sidebar's edge the pointer takes hold of it.
+pub const SIDE_GRIP: f32 = 4.0
+/// Lowest opacities offered, in percent, so that nothing can be lost from sight.
+pub const WINDOW_OPACITY_MIN: u64 = 40
+pub const BG_OPACITY_MIN: u64 = 20
 pub const SIDE_ROW: f32 = 30.0
 pub const ROW_H: f32 = 30.0
 pub const TILE_W: f32 = 118.0
@@ -39,6 +47,8 @@ pub struct Tab {
     pub finding: bool = false
     pub capped: bool = false
     pub error: u32 = 0
+    /// The kinds of file a picker shows, such as `*.png;*.jpg`. Empty shows everything.
+    pub only: str = ""
     /// Paths to select once the next listing arrives.
     pub expect: Vec<str> = []
 }
@@ -73,6 +83,7 @@ pub enum Cmd {
     Backdrop
     PickBackdrop
     DropBackdrop
+    Animate
     Back
     Forward
     Up
@@ -88,6 +99,14 @@ pub enum Cmd {
     EditPath
     Escape
     StopJob
+    /// Turn VeinExplorer into the default for folders, and for Open dialogs.
+    DefaultFolders
+    DefaultDialogs
+    PickSnip
+    PickCancel
+    PickWindows
+    PickFilters
+    PickFilter { ix: u64 }
 }
 
 pub enum MenuItem {
@@ -110,6 +129,8 @@ pub enum Drag {
     Marquee { x0: f32, y0: f32, x: f32, y: f32, base: Vec<str> }
     Files { paths: Vec<str>, x: f32, y: f32 }
     Thumb { grab: f32 }
+    /// The sidebar's edge is being dragged.
+    Side
 }
 
 pub enum Ask {
@@ -117,6 +138,25 @@ pub enum Ask {
     Clash { sources: Vec<str>, dest: str, moving: bool, count: u64 }
     Erase { paths: Vec<str> }
     Settings
+}
+
+/// The pages of the settings panel.
+@derive(Copy, Eq)
+pub enum SettingsTab { Appearance, Background, Files }
+
+pub const SETTINGS_TABS: u64 = 3
+
+pub fn settings_tab_at(i: u64) -> SettingsTab {
+    let all: [SettingsTab; 3] = [.Appearance, .Background, .Files]
+    all[i]
+}
+
+pub fn SettingsTab.name(t: SettingsTab) -> str {
+    match t {
+        .Appearance => "Appearance"
+        .Background => "Background"
+        .Files => "Files"
+    }
 }
 
 pub enum LookState { Off, Waiting, Ready }
@@ -159,6 +199,7 @@ pub enum Spot {
     Blank { pane: u64 }
     Tab { pane: u64, ix: u64 }
     Side { ix: u64 }
+    Edge
 }
 
 pub struct App {
@@ -181,11 +222,29 @@ pub struct App {
     pub second: bool = false
     pub hidden: bool = false
     pub theme: Theme = .Dark
+    pub accent: Accent = .Blood
+    /// Background and icon colours; unset means the accent.
+    pub ground: Option<Accent> = .None
+    pub icon_color: Option<Accent> = .None
+    /// The Windows accent colour, as last read.
+    pub system_accent: u32 = 0xd4213d
+    pub window_opacity: u64 = 100
+    pub bg_opacity: u64 = 100
+    /// The sidebar width asked for; `side` gives the one that fits the window.
+    pub side_w: f32 = SIDE_W
     /// The synced Omarchy palette, when one was loaded. Only used by the Omarchy theme.
     pub omarchy: Option<Palette> = .None
     pub previews: bool = true
+    /// The settings page on show. Not saved.
+    pub settings_tab: SettingsTab = .Appearance
+    /// A `Drip` is on its way, so no second chain of them is started.
+    pub drip_queued: bool = false
+    /// Whether the window has the keyboard. The drop rests without it.
+    pub focused: bool = true
     pub backdrop: Backdrop = Backdrop {}
     pub icons: Vec<ui.ImageId> = []
+    /// The tint `icons` and `tiles` were drawn with.
+    pub icons_tint: u32 = NO_TINT
     pub tiles: Vec<ui.ImageId> = []
     pub glyphs: Vec<ui.ImageId> = []
     /// The colour and scale `glyphs` were drawn for.
@@ -219,6 +278,10 @@ pub struct App {
     pub toast_bad: bool = false
     pub toast_seq: u64 = 0
     pub next_id: u64 = 1
+    /// Set when this window stands in for another program's Open dialog.
+    pub pick: Option<Pick> = .None
+    /// What Windows uses VeinExplorer for, as `DEFAULT_` bits.
+    pub defaults: u32 = 0
     /// Work for the background lanes, collected here and sent by the main loop.
     pub reqs: Vec<Req> = []
 }
@@ -251,6 +314,7 @@ pub fn Tab.rebuild(mut t: Tab, hidden: bool) {
     if t.searching() {
         for i in arrange(t.entries.view_of()[t.own..t.entries.len()], "", true, t.sort) { own.push(i + t.own) }
     }
+    if !t.only.is_empty() { own = [i for i in own if shows(t.entries[i], t.only)] }
     t.shown = move own
 }
 
@@ -289,9 +353,14 @@ pub fn Tab.chosen(t: Tab) -> Vec<str> { [t.entries[i].path.clone() for i in t.sh
 
 // ---------------------------------------------------------------- geometry
 
+/// The colour that icons are turned to, or 0 to leave them as drawn.
+pub fn App.icon_tint(a: App) -> u32 { tint_of(a.icon_color ?? a.accent, a.system_accent) }
+
+pub fn App.side(a: App) -> f32 { std.num.max(std.num.min(a.side_w, a.w - 400.0), SIDE_MIN) }
+
 pub fn App.pane_rect(a: App, p: u64) -> ui.Rect {
-    let each = (a.w - SIDE_W) / a.panes.len().to_f32()
-    ui.Rect.new(SIDE_W + each * p.to_f32(), BAR_H, each, std.num.max(a.h - BAR_H, 0.0))
+    let each = (a.w - a.side()) / a.panes.len().to_f32()
+    ui.Rect.new(a.side() + each * p.to_f32(), BAR_H, each, std.num.max(a.h - BAR_H - a.floor(), 0.0))
 }
 
 pub fn App.list_rect(a: App, p: u64) -> ui.Rect {
@@ -409,8 +478,9 @@ pub fn App.side_rows(a: App) -> Vec<SideRow> {
 
 /// The spot under a point in window coordinates.
 pub fn App.spot_at(a: App, x: f32, y: f32) -> Spot {
-    if y < BAR_H || y >= a.h || x < 0.0 || x >= a.w { return .Nowhere }
-    if x < SIDE_W {
+    if y < BAR_H || y >= a.h - a.floor() || x < 0.0 || x >= a.w { return .Nowhere }
+    if std.f32.abs(x - a.side()) <= SIDE_GRIP { return .Edge }
+    if x < a.side() {
         let ix = ((y - BAR_H - 6.0) / SIDE_ROW)
         return if ix >= 0.0 && ix.to_u64() < a.side_rows().len() { .Side { ix: ix.to_u64() } } else { .Nowhere }
     }
@@ -435,7 +505,7 @@ pub fn App.spot_at(a: App, x: f32, y: f32) -> Spot {
 pub fn App.target_at(a: App, x: f32, y: f32, paths: [str]) -> Target {
     let spot = a.spot_at(x, y)
     let dest = match spot {
-        .Nowhere => ""
+        .Nowhere | .Edge => ""
         .Side { ix } => a.side_rows()[ix].path.clone()
         .Tab { pane, ix } => a.panes[pane].tabs[ix].path.clone()
         .Blank { pane } => a.tab(pane).path.clone()
@@ -450,10 +520,14 @@ pub fn App.target_at(a: App, x: f32, y: f32, paths: [str]) -> Target {
     Target { dest: move dest, spot: snug }
 }
 
-/// The usual desktop default: moving within one top-level tree (`/home`, `/mnt`, ...), copying across trees.
+/// The usual desktop default: moving within one drive, or on Linux one top-level tree (`/home`, `/mnt`, ...), copying across trees.
 /// The native layer still falls back to copy+delete across devices, so a wrong guess here only changes the gesture.
 pub fn moves_by_default(sources: [str], dest: str) -> bool {
     if sources.is_empty() { return false }
+    if is_drive_path(dest) {
+        for s in sources { if s.len() < 2 || !std.text.eq_ignore_ascii_case(s[0..2], dest[0..2]) { return false } }
+        return true
+    }
     let top = top_segment(dest)
     if top.is_empty() { return false }
     for s in sources { if top_segment(s) != top { return false } }

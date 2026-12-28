@@ -7,6 +7,9 @@ priv fn rgb(c: u32) -> ui.Color { ui.Color.from_rgb(c, 1.0) }
 
 priv fn px(pt: f32) -> ui.Sizing { .Fixed { pt } }
 
+/// A background colour, let through as far as the background opacity setting says.
+priv fn sheer(a: App, c: u32) -> ui.Color { ui.Color.from_rgb(c, a.bg_opacity.to_f32() / 100.0) }
+
 priv fn face(size: f32, bold: bool) -> ui.Font { ui.Font.sized(size, if bold { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }) }
 
 priv fn ink(mut v: ui.View<Msg>, color: u32, font: ui.Font) -> ui.StyleId { v.style(ui.Style { color: .Some(rgb(color)), font }) }
@@ -64,7 +67,7 @@ priv fn push_button(mut v: ui.View<Msg>, c: Palette, key: str, label: str, stron
     let style = v.style(ui.Style {
         bg: .Some(rgb(if strong { c.accent } else { c.line }))
         hover_bg: .Some(rgb(if strong { c.accent_hover } else { c.picked }))
-        color: .Some(if strong { rgb(0xffffff) } else { rgb(c.text) })
+        color: .Some(if strong { rgb(c.on_accent) } else { rgb(c.text) })
         font: ui.Font.aligned(13.0, ui.FACE_SEMIBOLD, .Center)
         radius: 7.0
         pad: ui.Insets.xy(14.0, 8.0)
@@ -74,24 +77,59 @@ priv fn push_button(mut v: ui.View<Msg>, c: Palette, key: str, label: str, stron
 
 // ---------------------------------------------------------------- top bar
 
+/// Names the toolbar button under the pointer, with its key. The buttons left of the path box are
+/// placed from the window's left edge and the rest from its right, as `bar` lays them out.
+priv fn tooltip(mut v: ui.View<Msg>, a: App) {
+    if a.menu.is_some() || !(a.ask is .Nothing) || !(a.drag is .Idle) { return }
+    let c = a.palette()
+    let t = a.tab(a.focus)
+    let tips: [(str, f32, str); 8] = [
+        ("back", 10.0, "Back  Alt+Left")
+        ("forward", 46.0, "Forward  Alt+Right")
+        ("up", 82.0, "Up one folder  Alt+Up")
+        ("refresh", 118.0, "Refresh  F5")
+        ("pin", a.w - 406.0 + spare(a), if a.is_pinned(t.path) { "Remove bookmark  Ctrl+B" } else { "Bookmark this folder  Ctrl+B" })
+        ("grid", a.w - 362.0 + spare(a), if t.grid { "View as list  Ctrl+G" } else { "View as icons  Ctrl+G" })
+        ("dual", a.w - 326.0, if a.panes.len() == 2 { "One pane  Ctrl+D" } else { "Two panes  Ctrl+D" })
+        ("settings", a.w - 290.0, "Settings  Ctrl+,")
+    ]
+    for (key, x, text) in tips {
+        if !v.is_hovered(ui.key("root").child("base").child("bar").child(key)) { continue }
+        let font = face(12.0, false)
+        let w = v.measure_text(text, font) + 20.0
+        let left = std.num.clamp(x + 17.0 - w / 2.0, 6.0, std.num.max(a.w - w - 6.0, 6.0))
+        let hold = v.style(ui.Style { overlay: true, blocks_input: false })
+        let card = v.style(ui.Style { bg: .Some(rgb(c.raised)), border_w: 1.0, border: .Some(rgb(c.accent)), radius: 6.0 })
+        let words = ink(mut v, c.text, font)
+        v.col("tip", ui.Box { style: hold, w: .Fill, h: .Fill, pad: ui.Insets { left, top: BAR_H - 4.0 } }) { mut v =>
+            v.row("card", ui.Box { style: card, w: px(w), h: px(26.0), align: .Center, pad: ui.Insets.xy(9.0, 0.0) }) { mut v => v.text("t", text, words) }
+        }
+    }
+}
+
+/// Width the bar saves in a picker, which leaves out the two panes and settings buttons.
+priv fn spare(a: App) -> f32 { if a.pick.is_some() { 72.0 } else { 0.0 } }
+
 priv fn bar(mut v: ui.View<Msg>, a: App) {
     let c = a.palette()
     let t = a.tab(a.focus)
-    let style = v.style(ui.Style { bg: .Some(rgb(c.surface)) })
-    v.row("bar", ui.Box { style, h: px(BAR_H), gap: 2.0, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
+    let style = v.style(ui.Style { bg: .Some(sheer(a, c.surface)) })
+    v.row("bar",ui.Box { style, h: px(BAR_H), gap: 2.0, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
         tool(mut v, a, "back", "Back", .Back, !t.back.is_empty(), false, .Back)
         tool(mut v, a, "forward", "Forward", .Forward, !t.fwd.is_empty(), false, .Forward)
         tool(mut v, a, "up", "Up one folder", .Up, !is_root(t.path), false, .Up)
         tool(mut v, a, "refresh", "Refresh", .Refresh, true, false, .Refresh)
         v.spacer("s0", px(6.0), px(1.0))
         // Everything else in the bar has a fixed width.
-        path_bar(mut v, a, std.num.max(a.w - 20.0 - 34.0 * 8.0 - 236.0 - 6.0 - 12.0 - 26.0, 80.0))
+        path_bar(mut v, a, std.num.max(a.w - 20.0 - 34.0 * 8.0 - 236.0 - 6.0 - 12.0 - 26.0 + spare(a), 80.0))
         let pinned = a.is_pinned(t.path)
         tool(mut v, a, "pin", if pinned { "Remove bookmark" } else { "Bookmark this folder" }, if pinned { .DropFull } else { .Drop }, true, false, .Bookmark)
         v.spacer("s1", px(6.0), px(1.0))
         tool(mut v, a, "grid", "Change view", if t.grid { .List } else { .Grid }, true, false, .Grid)
-        tool(mut v, a, "dual", "Two panes", .Dual, true, a.panes.len() == 2, .Dual)
-        tool(mut v, a, "settings", "Settings", .Gear, true, a.ask is .Settings, .Settings)
+        if a.pick.is_none() {
+            tool(mut v, a, "dual", "Two panes", .Dual, true, a.panes.len() == 2, .Dual)
+            tool(mut v, a, "settings", "Settings", .Gear, true, a.ask is .Settings, .Settings)
+        }
         v.spacer("s2", px(6.0), px(1.0))
         search_box(mut v, a)
     }
@@ -155,13 +193,14 @@ priv fn search_box(mut v: ui.View<Msg>, a: App) {
 
 priv fn sidebar(mut v: ui.View<Msg>, a: App) {
     let c = a.palette()
-    let style = v.style(ui.Style { bg: .Some(rgb(c.surface)), clip_children: true })
+    let style = v.style(ui.Style { bg: .Some(sheer(a, c.surface)), clip_children: true })
     let rows = a.side_rows()
-    v.col("side", ui.Box { style, w: px(SIDE_W), h: .Fill, pad: ui.Insets { top: 6.0 } }) { mut v =>
+    let side = a.side()
+    v.col("side", ui.Box { style, w: px(side), h: .Fill, pad: ui.Insets { top: 6.0 } }) { mut v =>
         for i in 0..rows.len() {
             let r = rows[i]
             if r.path.is_empty() {
-                v.row("s$i", ui.Box { h: px(SIDE_ROW), align: .End, pad: ui.Insets { left: 14.0, bottom: 4.0 } }) { mut v => line(mut v, "t", r.label, SIDE_W - 28.0, c.muted, face(11.5, true)) }
+                v.row("s$i", ui.Box { h: px(SIDE_ROW), align: .End, pad: ui.Insets { left: 14.0, bottom: 4.0 } }) { mut v => line(mut v, "t", r.label, side - 28.0,c.muted, face(11.5, true)) }
                 continue
             }
             let spot: Spot = .Side { ix: i }
@@ -176,9 +215,9 @@ priv fn sidebar(mut v: ui.View<Msg>, a: App) {
                     if r.used >= 0.0 {
                         let track = fill(mut v, c.line, 2.0)
                         let full = fill(mut v, c.accent, 2.0)
-                        line(mut v, "t", r.label, 104.0, c.text, face(13.0, false))
+                        line(mut v, "t", r.label, side - 108.0, c.text, face(13.0, false))
                         v.row("use", ui.Box { style: track, w: px(38.0), h: px(4.0) }) { mut v => v.rect("f", ui.Box { style: full, w: px(38.0 * std.num.clamp(r.used, 0.0, 1.0)), h: px(4.0) }) }
-                    } else { line(mut v, "t", r.label, 150.0, c.text, face(13.0, false)) }
+                    } else { line(mut v, "t", r.label, side - 62.0, c.text, face(13.0, false)) }
                 }
             }
         }
@@ -188,15 +227,15 @@ priv fn sidebar(mut v: ui.View<Msg>, a: App) {
 // ---------------------------------------------------------------- panes
 
 /// The list's own background, or nothing where a picture shows through.
-priv fn paper(a: App) -> ui.Color { if a.backdrop.on { ui.Color.clear() } else { rgb(a.palette().bg) } }
+priv fn paper(a: App) -> ui.Color { if a.backdrop.on || a.bg_opacity < 100 { ui.Color.clear() } else { rgb(a.palette().bg) } }
 
 /// The picture behind the lists: the drop in the middle, or a chosen image filling the space.
 priv fn backdrop(mut v: ui.View<Msg>, a: App) {
     if !a.backdrop.on || a.backdrop.image.is_none() { return }
     let c = a.palette()
-    let clip = v.style(ui.Style { clip_children: true })
+    let clip = v.style(ui.Style { clip_children: true, opacity: a.bg_opacity.to_f32() / 100.0 })
     let veil = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(c.bg, if a.theme is .Light { 0.8 } else { 0.72 })) })
-    at(mut v, "back", SIDE_W, BAR_H) { mut v =>
+    at(mut v, "back", a.side(), BAR_H) { mut v =>
         v.stack("in", ui.Box { style: clip, w: .Fill, h: .Fill }) { mut v =>
             v.col("mid", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => v.image("img", ui.Size { w: a.backdrop.w, h: a.backdrop.h }, a.backdrop.image) }
             if a.backdrop.pixels.is_some() { v.rect("veil", ui.Box { style: veil, w: .Fill, h: .Fill }) }
@@ -207,15 +246,15 @@ priv fn backdrop(mut v: ui.View<Msg>, a: App) {
 priv fn tab_strip(mut v: ui.View<Msg>, a: App, p: u64) {
     let c = a.palette()
     let w = a.tab_width(p)
-    let style = v.style(ui.Style { bg: .Some(rgb(c.surface)), clip_children: true })
-    v.row("tabs", ui.Box { style, h: px(TABS_H) }) { mut v =>
+    let style = v.style(ui.Style { bg: .Some(sheer(a, c.surface)), clip_children: true })
+    v.row("tabs",ui.Box { style, h: px(TABS_H) }) { mut v =>
         for i in 0..a.panes[p].tabs.len() {
             let t = a.panes[p].tabs[i]
             let spot: Spot = .Tab { pane: p, ix: i }
             let on = i == a.panes[p].active
             let lit = on && p == a.focus
             let one = v.style(ui.Style {
-                bg: .Some(if a.target.spot == spot { rgb(c.accent) } else if on { rgb(c.bg) } else if a.hover == spot { rgb(c.hover) } else { ui.Color.clear() })
+                bg: .Some(if a.target.spot == spot { rgb(c.accent) } else if on { sheer(a, c.bg) } else if a.hover == spot { rgb(c.hover) } else { ui.Color.clear() })
                 radii: .Some(ui.CornerRadii { tl: 8.0, tr: 8.0, br: 0.0, bl: 0.0 })
             })
             let mark = v.style(ui.Style { bg: .Some(if lit { rgb(c.accent) } else { ui.Color.clear() }) })
@@ -254,11 +293,17 @@ priv fn head_cell(mut v: ui.View<Msg>, c: Palette, sort: Sort, label: str, by: S
     v.button_box(label, text, px(width), .Hug, style, Msg.SortBy { pane: p, by })
 }
 
-priv fn when_text(ns: i64) -> str needs { std.sys.Clock } {
-    if ns <= 0 { return "" }
+/// A time in the local zone, written as `format` says.
+priv fn stamp(ns: i64, format: str) -> str needs { std.sys.Clock } {
     let t = std.time.Timestamp { ns }
     let d = std.time.local(t) catch { _ => std.time.utc(t) }
-    std.time.format_civil(d, "%Y-%m-%d %H:%M")
+    std.time.format_civil(d, format)
+}
+
+priv fn when_text(ns: i64) -> str needs { std.sys.Clock } {
+    if ns <= 0 { return "" }
+    let now = std.sys.Clock.wall().ns
+    friendly_date(stamp(ns, "%Y-%m-%d %H:%M"), stamp(now, "%Y-%m-%d"), stamp(now - 86_400_000_000_000, "%Y-%m-%d"))
 }
 
 priv fn row_style(a: App, t: Tab, e: Entry, spot: Spot) -> ui.Style {
@@ -376,8 +421,8 @@ priv fn footer(mut v: ui.View<Msg>, a: App, p: u64, width: f32) {
         if files { text = "$text (${size_text(bytes)})" }
     }
     if t.finding { text = "$text, searching subfolders..." } else if t.capped { text = "$text. Showing the first $MAX_HITS matches" }
-    let style = v.style(ui.Style { bg: .Some(rgb(c.surface)) })
-    v.row("foot", ui.Box { style, h: px(FOOT_H), align: .Center, pad: ui.Insets.xy(14.0, 0.0) }) { mut v => line(mut v, "t", text, width - 30.0, c.muted, face(12.0, false)) }
+    let style = v.style(ui.Style { bg: .Some(sheer(a, c.surface)) })
+    v.row("foot",ui.Box { style, h: px(FOOT_H), align: .Center, pad: ui.Insets.xy(14.0, 0.0) }) { mut v => line(mut v, "t", text, width - 30.0, c.muted, face(12.0, false)) }
 }
 
 priv fn pane(mut v: ui.View<Msg>, a: App, p: u64) needs { std.sys.Clock } {
@@ -388,6 +433,44 @@ priv fn pane(mut v: ui.View<Msg>, a: App, p: u64) needs { std.sys.Clock } {
         if !a.tab(p).grid { header(mut v, a, p, r.w) }
         listing(mut v, a, p)
         footer(mut v, a, p, r.w)
+    }
+}
+
+// ---------------------------------------------------------------- the picker's strip
+
+/// The name box and the buttons under the lists of a picker.
+priv fn pick_bar(mut v: ui.View<Msg>, a: App) {
+    let .Some(k) = a.pick else { return }
+    let c = a.palette()
+    let style = v.style(ui.Style { bg: .Some(sheer(a, c.surface)) })
+    let busy = !k.busy.is_empty()
+    let field = v.style(ui.Style { bg: .Some(rgb(c.bg)), color: .Some(rgb(c.text)), border_w: 1.0, border: .Some(rgb(if k.typed { c.accent } else { c.line })), radius: 7.0, pad: ui.Insets.xy(10.0, 7.0), font: face(13.5, false) })
+    let kinds: f32 = if k.filters.is_empty() { 0.0 } else { 190.0 }
+    let name_w = a.w - 28.0 - (if kinds > 0.0 { kinds + 8.0 } else { 0.0 })
+    v.col("pick", ui.Box { style, h: px(PICK_H), gap: 8.0, pad: ui.Insets.xy(14.0, 11.0) }) { mut v =>
+        v.row("top", ui.Box { h: px(34.0), align: .Center, gap: 8.0 }) { mut v =>
+            v.text_field("name", if k.folders { "Folder path" } else { "File name, path or image link" }, k.field, ui.FieldSpec { w: px(name_w), h: px(34.0), style: field }) { move ch => Msg.PickText { change: move ch } }
+            v.on_key(.Enter, ui.Mods {}, .Do(.Open))
+            v.on_key(.Escape, ui.Mods {}, .Do(.Escape))
+            v.on_key(.Char { ch: 'v' }, ui.Mods { cmd: true }, .Do(.Paste))
+            v.on_key(.Down, ui.Mods {}, .Step { way: .Down, shift: false, ctrl: false })
+            v.on_key(.Up, ui.Mods {}, .Step { way: .Up, shift: false, ctrl: false })
+            if kinds > 0.0 {
+                let label = elide(mut v, k.filters[k.filter].name, face(13.0, true), kinds - 46.0)
+                let pill = v.style(ui.Style { bg: .Some(rgb(c.line)), hover_bg: .Some(rgb(c.picked)), color: .Some(rgb(c.text)), font: ui.Font.aligned(13.0, ui.FACE_SEMIBOLD, .Center), radius: 7.0, pad: ui.Insets.xy(10.0, 8.0) })
+                v.button_box("kinds", "$label ▾", px(kinds), px(34.0), pill, .Do(.PickFilters))
+            }
+        }
+        v.row("low", ui.Box { h: px(34.0), align: .Center, gap: 8.0 }) { mut v =>
+            if !k.folders { push_button(mut v, c, "snip", "Screenshot", false, .Do(.PickSnip)) }
+            push_button(mut v, c, "windows", "Windows dialog", false, .Do(.PickWindows))
+            v.row("hint", ui.Box { w: .Fill, h: .Fill, align: .Center, pad: ui.Insets.xy(4.0, 0.0) }) { mut v =>
+                let hint = if busy { k.busy.clone() } else if k.folders { "" } else { "Ctrl+V pastes a picture" }
+                line(mut v, "t", hint, 210.0, c.muted, face(12.5, false))
+            }
+            push_button(mut v, c, "no", "Cancel", false, .Do(.PickCancel))
+            push_button(mut v, c, "yes", k.ok, true, .Do(.Open))
+        }
     }
 }
 
@@ -489,11 +572,11 @@ priv fn dialog(mut v: ui.View<Msg>, a: App) {
     let text = ink(mut v, c.muted, face(13.5, false))
     v.col("ask", ui.Box { style: shade, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
         overlay_keys(mut v)
-        v.col("card", ui.Box { style: card, w: px(470.0), h: .Hug, gap: 10.0, pad: ui.Insets.all(22.0) }) { mut v =>
+        v.col("card", ui.Box { style: card, w: px(530.0), h: .Hug, gap: 6.0, pad: ui.Insets.all(22.0) }) { mut v =>
             match a.ask {
                 .Clash { dest, count, .. } => {
                     v.text("t", if count == 1 { "That name is already taken" } else { "$count names are already taken" }, title)
-                    v.text("b", "${base_name(dest)} already has ${if count == 1 { "an item" } else { "items" }} with the same name. Replaced files go to the Trash.", text)
+                    v.text("b", "${base_name(dest)} already has ${if count == 1 { "an item" } else { "items" }} with the same name. Replaced files go to the ${bin_name()}.", text)
                     v.spacer("s", px(1.0), px(6.0))
                     v.row("go", ui.Box { gap: 8.0 }) { mut v =>
                         push_button(mut v, c, "keep", "Keep both", true, .Answer { clash: .KeepBoth })
@@ -505,7 +588,7 @@ priv fn dialog(mut v: ui.View<Msg>, a: App) {
                 .Erase { paths } => {
                     let what = if paths.len() == 1 { base_name(paths[0]) } else { plural(paths.len(), "item", "items") }
                     v.text("t", "Delete permanently?", title)
-                    v.text("b", "$what will not go to the Trash. This can't be undone.", text)
+                    v.text("b", "$what will not go to the ${bin_name()}. This can't be undone.", text)
                     v.spacer("s", px(1.0), px(6.0))
                     v.row("go", ui.Box { gap: 8.0 }) { mut v =>
                         push_button(mut v, c, "yes", "Delete permanently", true, .EraseYes)
@@ -521,7 +604,7 @@ priv fn dialog(mut v: ui.View<Msg>, a: App) {
 
 /// One line of settings: what it is on the left, its controls on the right.
 priv fn setting(mut v: ui.View<Msg>, c: Palette, key: str, label: str, controls: |mut ui.View<Msg>| -> ()) {
-    v.row(key, ui.Box { h: px(40.0), align: .Center, gap: 8.0 }) { mut v =>
+    v.row(key, ui.Box { h: px(34.0), align: .Center, gap: 8.0 }) { mut v =>
         line(mut v, "label", label, 170.0, c.text, face(13.5, false))
         controls(mut v)
     }
@@ -532,29 +615,144 @@ priv fn switch(mut v: ui.View<Msg>, c: Palette, on: bool, cmd: Cmd) {
     v.describe_switch(on)
 }
 
-priv fn settings(mut v: ui.View<Msg>, a: App) {
+const TRACK_W: f32 = 180.0
+
+/// A slider from `low` to 100 percent. Pressing or dragging anywhere on it sets the value.
+priv fn opacity_slider(mut v: ui.View<Msg>, c: Palette, key: str, value: u64, low: u64, window: bool) {
+    let span = (100 - low).to_f32()
+    let at = (value - low).to_f32() / span * (TRACK_W - 14.0)
+    let track = fill(mut v, c.line, 2.0)
+    let full = fill(mut v, c.accent, 2.0)
+    let knob = fill(mut v, c.text, 7.0)
+    v.stack(key, ui.Box { w: px(TRACK_W), h: px(24.0) }) { mut v =>
+        v.col("t", ui.Box { w: .Fill, h: .Fill, justify: .Center }) { mut v =>
+            v.row("r", ui.Box { style: track, w: px(TRACK_W), h: px(4.0) }) { mut v => v.rect("f", ui.Box { style: full, w: px(at + 7.0), h: px(4.0) }) }
+        }
+        v.col("k", ui.Box { w: .Fill, h: .Fill, justify: .Center, pad: ui.Insets { left: at } }) { mut v => v.rect("d", ui.Box { style: knob, w: px(14.0), h: px(14.0) }) }
+    }
+    v.on_drag(|ev: ui.DragEvent| -> Option<Msg> {
+        if ev.kind is .Cancel { return .None }
+        let part = std.num.clamp((ev.x - ev.rect.x - 7.0) / (ev.rect.w - 14.0), 0.0, 1.0)
+        let percent = low + (part * span + 0.5).to_u64()
+        if percent == value { .None } else { .Some(Msg.Fade { window, percent }) }
+    })
+    line(mut v, "n", "$value%", 44.0, c.muted, face(12.5, false))
+}
+
+/// One dot per colour, the Windows one with a light square in it. All but the accent can also be
+/// left to follow the accent.
+priv fn swatches(mut v: ui.View<Msg>, a: App, part: Part) {
     let c = a.palette()
-    let title = ink(mut v, c.text, face(17.0, true))
-    v.text("t", "Settings", title)
+    let chosen: Option<Accent> = match part {
+        .Accent => .Some(a.accent)
+        .Background => a.ground
+        .Icons => a.icon_color
+    }
+    if !(part is .Accent) {
+        push_button(mut v, c, "auto", "Auto", chosen.is_none(), .Tint { part, color: .None })
+        v.describe_radio(chosen.is_none())
+    }
+    for i in 0..accents() {
+        let x = accent_at(i)
+        let on = chosen == .Some(x)
+        let dot = v.style(ui.Style { bg: .Some(rgb(shade(a.theme, x, a.system_accent))), border_w: if on { 2.0 } else { 0.0 }, border: .Some(rgb(c.text)), radius: 12.0 })
+        let mark = fill(mut v, 0xffffff, 1.0)
+        v.row("a$i", ui.Box { style: dot, w: px(24.0), h: px(24.0), align: .Center, justify: .Center }) { mut v =>
+            if x == .Windows { v.rect("w", ui.Box { style: mark, w: px(8.0), h: px(8.0) }) }
+        }
+        v.describe_radio(on)
+        v.on_click(.Tint { part, color: .Some(x) })
+    }
+}
+
+/// One page's name at the top of the settings, underlined while it is on show.
+priv fn settings_tab(mut v: ui.View<Msg>, a: App, i: u64) {
+    let c = a.palette()
+    let t = settings_tab_at(i)
+    let on = t == a.settings_tab
+    let style = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        hover_bg: .Some(rgb(c.line))
+        color: .Some(rgb(if on { c.text } else { c.muted }))
+        font: ui.Font.aligned(13.0, ui.FACE_SEMIBOLD, .Center)
+        radius: 7.0
+        pad: ui.Insets.xy(14.0, 8.0)
+    })
+    let mark = fill(mut v, if on { c.accent } else { c.line }, 0.0)
+    v.col("p$i", ui.Box { w: px(120.0), gap: 3.0 }) { mut v =>
+        v.button_box("name", t.name(), px(120.0), px(32.0), style, .ShowSettings { tab: t })
+        v.describe_radio(on)
+        v.rect("mark", ui.Box { style: mark, w: px(120.0), h: px(2.0) })
+    }
+}
+
+priv fn appearance_settings(mut v: ui.View<Msg>, a: App) {
+    let c = a.palette()
     setting(mut v, c, "theme", "Theme") { mut v =>
-        for i in 0..THEMES {
+        for i in 0..themes() {
             let t = theme_at(i)
             push_button(mut v, c, "t$i", t.name(), t == a.theme, .Paint { theme: t })
             v.describe_radio(t == a.theme)
         }
     }
+    setting(mut v, c, "accent", "Accent color") { mut v => swatches(mut v, a, .Accent) }
+    setting(mut v, c, "ground", "Background color") { mut v => swatches(mut v, a, .Background) }
+    setting(mut v, c, "icons", "Icon color") { mut v => swatches(mut v, a, .Icons) }
+    // Only Windows can fade the window or show what is behind it.
+    if !std.os.windows() { return }
+    setting(mut v, c, "solid", "Window opacity") { mut v => opacity_slider(mut v, c, "window", a.window_opacity, WINDOW_OPACITY_MIN, true) }
+    setting(mut v, c, "sheer", "Background opacity") { mut v => opacity_slider(mut v, c, "bg", a.bg_opacity, BG_OPACITY_MIN, false) }
+}
+
+priv fn background_settings(mut v: ui.View<Msg>, a: App) {
+    let c = a.palette()
     setting(mut v, c, "back", "Background image") { mut v => switch(mut v, c, a.backdrop.on, .Backdrop) }
-    if a.backdrop.on {
-        let own = !a.backdrop.path.is_empty()
-        let name = if !own { "Dithered blood drop" } else if a.backdrop.failed { "${base_name(a.backdrop.path)} can't be opened" } else { base_name(a.backdrop.path) }
-        setting(mut v, c, "pick", name) { mut v =>
-            push_button(mut v, c, "choose", "Choose image...", false, .Do(.PickBackdrop))
-            if own { push_button(mut v, c, "drop", "Use the drop", false, .Do(.DropBackdrop)) }
-        }
+    if !a.backdrop.on { return }
+    let own = !a.backdrop.path.is_empty()
+    let name = if !own { "Dithered blood drop" } else if a.backdrop.failed { "${base_name(a.backdrop.path)} can't be opened" } else { base_name(a.backdrop.path) }
+    setting(mut v, c, "pick", name) { mut v =>
+        push_button(mut v, c, "choose", "Choose image...", false, .Do(.PickBackdrop))
+        if own { push_button(mut v, c, "drop", "Use the drop", false, .Do(.DropBackdrop)) }
     }
+    // Only the drop can flow: it also stands in for a picture that can't be opened.
+    if !own || a.backdrop.failed {
+        setting(mut v, c, "flow", "Animate the drop") { mut v => switch(mut v, c, a.backdrop.animate, .Animate) }
+    }
+}
+
+priv fn file_settings(mut v: ui.View<Msg>, a: App) {
+    let c = a.palette()
     setting(mut v, c, "looks", "Preview images on hover") { mut v => switch(mut v, c, a.previews, .Previews) }
     setting(mut v, c, "hidden", "Show hidden files") { mut v => switch(mut v, c, a.hidden, .Hidden) }
-    v.spacer("s", px(1.0), px(4.0))
+    // On Linux `omavein` is made the default by tools/install.sh.
+    if !std.os.windows() { return }
+    setting(mut v, c, "folders", "Default for folders") { mut v =>
+        switch(mut v, c, (a.defaults & DEFAULT_FOLDERS) != 0, .DefaultFolders)
+        line(mut v, "n", "Folders, drives and Win+E", 240.0, c.muted, face(12.5, false))
+    }
+    setting(mut v, c, "dialogs", "Use for Open dialogs") { mut v =>
+        switch(mut v, c, (a.defaults & DEFAULT_DIALOGS) != 0, .DefaultDialogs)
+        line(mut v, "n", "When a program asks for a file", 240.0, c.muted, face(12.5, false))
+    }
+}
+
+priv fn settings(mut v: ui.View<Msg>, a: App) {
+    let c = a.palette()
+    let title = ink(mut v, c.text, face(17.0, true))
+    v.text("t", "Settings", title)
+    v.row("tabs", ui.Box { gap: 4.0 }) { mut v =>
+        for i in 0..SETTINGS_TABS { settings_tab(mut v, a, i) }
+    }
+    v.spacer("s0", px(1.0), px(4.0))
+    // As tall as the longest page, so the card keeps its size from page to page.
+    v.col("page", ui.Box { h: px(234.0), gap: 6.0 }) { mut v =>
+        match a.settings_tab {
+            .Appearance => appearance_settings(mut v, a)
+            .Background => background_settings(mut v, a)
+            .Files => file_settings(mut v, a)
+        }
+    }
+    v.spacer("s1", px(1.0), px(4.0))
     push_button(mut v, c, "done", "Done", true, .Do(.Escape))
 }
 
@@ -565,7 +763,7 @@ priv fn notice(mut v: ui.View<Msg>, a: App) {
     let hold = v.style(ui.Style { overlay: true, blocks_input: false })
     let card = v.style(ui.Style { bg: .Some(rgb(c.raised)), border_w: 1.0, border: .Some(rgb(if a.toast_bad && a.jobs == 0 { c.accent } else { c.picked })), radius: 9.0, shadow_blur: 18.0, shadow_dy: 6.0, shadow_alpha: 0.5 })
     let font = face(13.0, false)
-    v.col("notice", ui.Box { style: hold, w: .Fill, h: .Fill, align: .End, justify: .End, pad: ui.Insets { right: 18.0, bottom: FOOT_H + 14.0 } }) { mut v =>
+    v.col("notice", ui.Box { style: hold, w: .Fill, h: .Fill, align: .End, justify: .End, pad: ui.Insets { right: 18.0, bottom: FOOT_H + 14.0 + a.floor() } }) { mut v =>
         v.row("card", ui.Box { style: card, w: px(400.0), h: .Hug, align: .Center, gap: 10.0, pad: ui.Insets.xy(14.0, 11.0) }) { mut v =>
             if a.jobs == 0 {
                 let style = ink(mut v, c.text, font)
@@ -647,8 +845,14 @@ pub fn draw(a: App, mut v: ui.View<Msg>) needs { std.sys.Clock } {
     let c = a.palette()
     // The very first frame comes before the icons are uploaded.
     if a.icons.is_empty() { return }
-    let style = v.style(ui.Style { bg: .Some(rgb(c.bg)), color: .Some(rgb(c.text)) })
+    // A see-through background is painted once per area, never twice over itself.
+    let see = a.bg_opacity < 100
+    let style = v.style(ui.Style { bg: .Some(if see { ui.Color.clear() } else { rgb(c.bg) }), color: .Some(rgb(c.text)) })
     v.stack("root", ui.Box { style, w: .Fill, h: .Fill }) { mut v =>
+        if see {
+            let under = v.style(ui.Style { bg: .Some(sheer(a, c.bg)) })
+            at(mut v, "under", a.side(), BAR_H) { mut v => v.rect("r", ui.Box { style: under, w: .Fill, h: .Fill }) }
+        }
         backdrop(mut v, a)
         v.col("base", ui.Box { w: .Fill, h: .Fill }) { mut v =>
             bar(mut v, a)
@@ -657,11 +861,13 @@ pub fn draw(a: App, mut v: ui.View<Msg>) needs { std.sys.Clock } {
                 for p in 0..a.panes.len() { pane(mut v, a, p) }
             }
             v.on_input() { move e => react(a, move e) }
+            pick_bar(mut v, a)
         }
         rename_field(mut v, a)
         notice(mut v, a)
         preview(mut v, a)
         drag_badge(mut v, a)
+        tooltip(mut v, a)
         menu(mut v, a)
         dialog(mut v, a)
         keys(mut v, a)

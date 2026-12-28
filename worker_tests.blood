@@ -37,8 +37,8 @@ test "search walks subfolders and skips what the window already lists" {
     provide { std.sys.Host, vein.Nat, std.tasks.PoolTasks } {
         let t = std.r#test.TempDir.with_prefix("vein")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let root = t.path()
-        let deep = vein.join(root, "one/two")
+        let root = vein.tidy_path(t.path())
+        let deep = vein.join(vein.join(root, "one"), "two")
         std.sys.Fs.make_dir_all(deep)?
         std.sys.write_text(vein.join(root, "blood.txt"), "")?
         std.sys.write_text(vein.join(deep, "My BLOOD.txt"), "")?

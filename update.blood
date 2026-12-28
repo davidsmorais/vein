@@ -4,6 +4,10 @@ namespace vein
 @derive(Copy, Eq)
 pub enum Press { Left, Right, Middle }
 
+/// What a chosen colour is for.
+@derive(Copy, Eq)
+pub enum Part { Accent, Background, Icons }
+
 @derive(Copy, Eq)
 pub enum Way { Left, Right, Up, Down, PageUp, PageDown, Home, End }
 
@@ -31,9 +35,15 @@ pub enum Msg {
     RenameGo
     Answer { clash: Clash }
     Paint { theme: Theme }
+    Tint { part: Part, color: Option<Accent> }
+    Fade { window: bool, percent: u64 }
     EraseYes
     ToastEnd { seq: u64 }
+    ShowSettings { tab: SettingsTab }
+    /// Time for the next frame of the flowing drop.
+    Drip
     FocusList
+    PickText { change: ui.FieldChange }
     Nothing
 }
 
@@ -43,6 +53,7 @@ const EDGE: f32 = 28.0
 pub fn focus_area() -> ui.Id { ui.key("root").child("base").child("area") }
 pub fn focus_find() -> ui.Id { ui.key("root").child("base").child("bar").child("search").child("find") }
 pub fn focus_path() -> ui.Id { ui.key("root").child("base").child("bar").child("path") }
+pub fn focus_pick() -> ui.Id { ui.key("root").child("base").child("pick").child("top").child("name") }
 pub fn focus_rename() -> ui.Id { ui.key("root").child("rename").child("field") }
 
 // ---------------------------------------------------------------- tabs and folders
@@ -82,7 +93,7 @@ priv fn Tab.select_expected(mut t: Tab, expect: [str], r: ui.Rect) {
 
 pub fn App.new_tab(mut a: App, path: str) -> Tab {
     let id = a.id()
-    Tab { id, path: path.clone() }
+    Tab { id, path: path.clone(), only: if a.pick is .Some(k) { k.only() } else { "" } }
 }
 
 /// Asks for a fresh listing of a pane's active tab.
@@ -212,6 +223,7 @@ pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Nat } {
             let .Some((p, i)) = a.find_tab(tab) else { return }
             if a.panes[p].tabs[i].seq != seq { return }
             let first = a.panes[p].tabs[i].loading
+            a.pick_begin(mut c)
             let hidden = a.hidden
             a.panes[p].tabs[i].receive(move entries, error, hidden)
             let expect = std.mem.take(mut a.panes[p].tabs[i].expect)
@@ -261,6 +273,7 @@ pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Nat } {
             a.load_backdrop()
             a.dirty = true
         }
+        .Brought { path, error, use_it } => a.brought(path, error, use_it, mut c)
         .Backdrop { path, image } => {
             if a.backdrop.path != path { return }
             a.backdrop.failed = image.is_none()
@@ -363,6 +376,10 @@ priv fn App.open_row(mut a: App, ix: u64, mut c: ui.Cmds<Msg>) needs { Nat } {
         a.go(a.focus, path)
         return
     }
+    if a.pick.is_some() {
+        a.pick_end(PICK_DONE, [path])
+        return
+    }
     let code = Nat.open(path, 0)
     if code != 0 && code != ERR_CANCELLED { a.say("Couldn't open ${base_name(path)}: ${error_text(code)}", true, mut c) }
 }
@@ -371,6 +388,7 @@ priv fn App.open_row(mut a: App, ix: u64, mut c: ui.Cmds<Msg>) needs { Nat } {
 priv fn App.subject(a: App) -> Vec<str> { a.tab(a.focus).chosen() }
 
 pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Nat } {
+    if a.pick.is_some() && a.pick_act(cmd, about, mut c) { return }
     let p = a.focus
     let here = a.tab(p).path.clone()
     let picked = a.subject()
@@ -418,10 +436,10 @@ pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Na
             }
             a.transfer(paths, here, moving, mut c)
         }
-        .CopyPath => a.clip_text = .Some(if !about.is_empty() { about.clone() } else if picked.is_empty() { here } else { std.text.join(picked, "\n") })
+        .CopyPath => a.clip_text = .Some(if !about.is_empty() { about.clone() } else if picked.is_empty() { here } else { std.text.join(picked, if std.os.windows() { "\r\n" } else { "\n" }) })
         .Rename => if picked.len() == 1 { a.begin_rename(picked[0], mut c) } else if picked.len() > 1 { a.say("Select one item to rename", true, mut c) }
         .Trash => if !picked.is_empty() {
-            let label = "Moving ${plural(picked.len(), "item", "items")} to the Trash"
+            let label = "Moving ${plural(picked.len(), "item", "items")} to the ${bin_name()}"
             a.run(.Trash { paths: move picked }, label, mut c)
         }
         .Erase => if !picked.is_empty() { a.ask = .Erase { paths: move picked } }
@@ -473,6 +491,11 @@ pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Na
             a.dirty = true
         }
         .PickBackdrop => a.reqs.push(.Pick)
+        .Animate => {
+            a.backdrop.animate = !a.backdrop.animate
+            a.backdrop.phase = 0
+            a.dirty = true
+        }
         .DropBackdrop => {
             a.backdrop.path = ""
             a.backdrop.pixels = .None
@@ -527,7 +550,19 @@ pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Na
         }
         .Escape => a.escape(mut c)
         .StopJob => Nat.cancel()
+        .DefaultFolders => a.make_default(DEFAULT_FOLDERS, mut c)
+        .DefaultDialogs => a.make_default(DEFAULT_DIALOGS, mut c)
+        // Only a picker has these, and it has dealt with them by now.
+        .PickSnip | .PickCancel | .PickWindows | .PickFilters | .PickFilter { .. } => {}
     }
+}
+
+/// Flips one of the `DEFAULT_` switches.
+priv fn App.make_default(mut a: App, which: u32, mut c: ui.Cmds<Msg>) needs { Nat } {
+    let on = (a.defaults & which) == 0
+    let err = Nat.default_set(which, if on { 1 } else { 0 })
+    a.defaults = Nat.default_state()
+    if err == ERR_NOT_SUPPORTED { a.say("This build has no Open dialog in it. Build it with tools/build.ps1.", true, mut c) } else if err != 0 { a.say("Couldn't change the default: ${error_text(err)}", true, mut c) }
 }
 
 pub fn App.is_pinned(a: App, path: str) -> bool {
@@ -549,6 +584,8 @@ pub fn App.toggle_pin(mut a: App, path: str) {
 
 /// Moves a folder that opened to the front of the recent ones.
 pub fn App.visited(mut a: App, path: str) {
+    // Looking for a file to upload says little about where someone works.
+    if a.pick.is_some() { return }
     if !a.recent.is_empty() && same_path(a.recent[0], path) { return }
     let list: Vec<str> = [path.clone()]
     for q in a.recent { if !same_path(q, path) && list.len() < MAX_RECENT { list.push(q.clone()) } }
@@ -601,7 +638,7 @@ priv fn App.escape(mut a: App, mut c: ui.Cmds<Msg>) {
     } else if a.renaming.is_some() { a.renaming = .None } else if a.typing.is_some() { a.typing = .None } else if a.tab(a.focus).searching() {
         a.search("", mut c)
         c.focus(focus_area())
-    } else {
+    } else if a.pick.is_some() { a.pick_end(PICK_CANCELLED, []) } else {
         a.panes[a.focus].tabs[a.panes[a.focus].active].pick_none()
         if !a.cut.is_empty() { a.cut = [] }
     }
@@ -697,6 +734,10 @@ priv fn App.down(mut a: App, x: f32, y: f32, press: Press, clicks: u32, ctrl: bo
     a.finish_rename(mut c)
     let spot = a.spot_at(x, y)
     match spot {
+        .Edge => if press is .Left {
+            // A double click puts the sidebar back to its usual width.
+            if clicks == 2 { a.resize_side(SIDE_W) } else { a.drag = .Side }
+        }
         .Nowhere => for p in 0..a.panes.len() {
             let r = a.pane_rect(p)
             if !r.contains(x, y) { continue }
@@ -779,6 +820,10 @@ priv fn App.drag_to(mut a: App, x: f32, y: f32, ctrl: bool, shift: bool, mut c: 
     let r = a.list_rect(p)
     let next: Drag = match a.drag {
         .Idle => return
+        .Side => {
+            a.resize_side(x)
+            return
+        }
         .Press { x: x0, y: y0, path, keep } => {
             if std.f32.abs(x - x0) < 5.0 && std.f32.abs(y - y0) < 5.0 { return }
             if path.is_empty() {
@@ -812,7 +857,13 @@ priv fn App.drag_to(mut a: App, x: f32, y: f32, ctrl: bool, shift: bool, mut c: 
     }
 }
 
-/// Turns a drag that is leaving the window into a native drag. Inert on Linux, where the ui host has no DnD. Answers
+pub fn App.resize_side(mut a: App, w: f32) {
+    a.side_w = std.num.clamp(w, SIDE_MIN, std.num.clamp(a.w - 400.0, SIDE_MIN, SIDE_MAX))
+    a.dirty = true
+    a.fix_scroll()
+}
+
+/// Turns a drag that is leaving the window into a Windows drag, which any program accepts. Answers
 /// whether the drag inside this window is over.
 priv fn App.hand_over(mut a: App, mut c: ui.Cmds<Msg>) -> bool needs { Nat } {
     let paths: Vec<str> = if a.drag is .Files { paths, .. } { paths.clone() } else { return false }
@@ -1004,6 +1055,12 @@ priv fn App.dropped(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
         let h = Nat.drop_take()
         if h != 0 { paths = unpack_paths(take_blob(h), 0) }
     }
+    if a.pick.is_some() {
+        // Files dropped on a picker are the choice, not something to copy.
+        Nat.drop_allow(1)
+        if !paths.is_empty() { a.pick_type(names_text(paths)) }
+        return
+    }
     let t = a.target_at(d[1].to_f32(), d[2].to_f32(), paths)
     Nat.drop_allow(if t.dest.is_empty() { 0 } else { 1 })
     if d[0] == 1 {
@@ -1016,6 +1073,20 @@ priv fn App.dropped(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
 }
 
 pub fn update(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys.Env, std.sys.Fs } {
+    apply(mut a, move m, mut c)
+    a.pick_sync()
+    // Whatever just happened may have set the drop flowing.
+    if a.dripping() && !a.drip_queued {
+        a.drip_queued = true
+        // Out of focus there is nothing to move, only the return to look out for.
+        c.after(std.time.millis(if a.focused { DRIP_MS.to_i64() } else { 500 }), .Drip)
+    }
+}
+
+/// Whether the drop is on show and set to flow.
+pub fn App.dripping(a: App) -> bool { a.backdrop.on && a.backdrop.animate && (a.backdrop.path.is_empty() || a.backdrop.failed) }
+
+priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys.Env, std.sys.Fs } {
     match move m {
         .Nothing => {}
         .FocusList => c.focus(focus_area())
@@ -1102,12 +1173,31 @@ pub fn update(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
             let _ = field.apply_change(change)
             a.renaming = .Some(Renaming { path: r.path.clone(), field: move field })
         }
+        .PickText { change } => if std.mem.replace(mut a.pick, .None) is .Some(k) {
+            let before = k.field.value.clone()
+            let _ = k.field.apply_change(change)
+            // Moving the caret is not typing.
+            if k.field.value != before { k.typed = true }
+            a.pick = .Some(move k)
+        }
         .RenameGo => {
             a.finish_rename(mut c)
             c.focus(focus_area())
         }
         .Paint { theme } => {
             a.theme = theme
+            a.dirty = true
+        }
+        .Tint { part, color } => {
+            match part {
+                .Accent => a.accent = color ?? .Blood
+                .Background => a.ground = color
+                .Icons => a.icon_color = color
+            }
+            a.dirty = true
+        }
+        .Fade { window, percent } => {
+            if window { a.window_opacity = std.num.clamp(percent, WINDOW_OPACITY_MIN, 100u64) } else { a.bg_opacity = std.num.clamp(percent, BG_OPACITY_MIN, 100u64) }
             a.dirty = true
         }
         .Answer { clash } => match std.mem.replace(mut a.ask, .Nothing) {
@@ -1117,6 +1207,11 @@ pub fn update(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
         .EraseYes => match std.mem.replace(mut a.ask, .Nothing) {
             .Erase { paths } => a.run(.Erase { paths: paths.clone() }, "Deleting ${plural(paths.len(), "item", "items")}", mut c)
             _ => {}
+        }
+        .ShowSettings { tab } => a.settings_tab = tab
+        .Drip => {
+            a.drip_queued = false
+            if a.focused && a.dripping() { a.backdrop.phase = (a.backdrop.phase + 1) % DROP_PHASES }
         }
         .ToastEnd { seq } => if a.toast_seq == seq { a.toast = "" }
     }
