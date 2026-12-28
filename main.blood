@@ -3,7 +3,12 @@ namespace vein
 
 /// Puts back the tabs of the last session, or opens the user's own folder.
 priv fn restore(mut a: App, s: Saved) needs { Win, std.sys.Env } {
-    a.favourites = [f.clone() for f in s.favourites]
+    a.synced = s.clone()
+    a.favourites = s.favourites.clone()
+    a.recent = s.recent.clone()
+    a.unlisted = s.unlisted.clone()
+    // The taskbar menu is built with the first save.
+    a.dirty = true
     a.hidden = s.hidden
     a.theme = theme_named(s.theme)
     a.previews = s.previews
@@ -12,7 +17,7 @@ priv fn restore(mut a: App, s: Saved) needs { Win, std.sys.Env } {
     a.load_backdrop()
     let home = std.sys.Env.var("USERPROFILE") ?? "C:\\"
     for sp in s.panes {
-        if a.panes.len() == 2 { break }
+        if a.panes.len() == 2 || a.second { break }
         let made = Pane {}
         for st in sp.tabs {
             let t = a.new_tab(st.path)
@@ -38,15 +43,27 @@ priv fn restore(mut a: App, s: Saved) needs { Win, std.sys.Env } {
         let t = a.new_tab(home)
         a.panes.push(Pane { tabs: [move t] })
     }
-    a.focus = std.num.min(s.focus, a.panes.len() - 1)
+    a.focus = std.num.min(if a.second { 0 } else { s.focus }, a.panes.len() - 1)
     for p in 0..a.panes.len() { a.reload(p) }
     a.reqs.push(.Drives)
 }
 
 priv fn snapshot(a: App) -> Saved {
-    let s = Saved { focus: a.focus, favourites: a.favourites.clone(), hidden: a.hidden, theme: a.theme.name(), previews: a.previews, backdrop: a.backdrop.on, backdrop_path: a.backdrop.path.clone() }
+    let s = Saved { focus: a.focus, favourites: a.favourites.clone(), hidden: a.hidden, theme: a.theme.name(), previews: a.previews, backdrop: a.backdrop.on, backdrop_path: a.backdrop.path.clone(), recent: a.recent.clone(), unlisted: a.unlisted.clone() }
     for p in a.panes { s.panes.push(SavedPane { tabs: [SavedTab { path: t.path.clone(), grid: t.grid } for t in p.tabs], active: p.active }) }
     s
+}
+
+/// Saves this window and picks up the bookmarks and recent folders of any other.
+priv fn save(mut a: App) needs { std.sys.Env, std.sys.Fs } {
+    let s = snapshot(a)
+    if load_session() is .Some(disk) { s = blended(move s, a.synced, disk, a.second) }
+    a.favourites = s.favourites.clone()
+    a.recent = s.recent.clone()
+    a.unlisted = s.unlisted.clone()
+    // Losing the saved tabs is not worth interrupting anyone for.
+    store_session(s) catch { _ => {} }
+    a.synced = move s
 }
 
 /// Hands queued work to the lane that does it.
@@ -56,7 +73,7 @@ priv fn post(mut a: App, list0: std.sync.Channel<Req>, list1: std.sync.Channel<R
         let _ = match r {
             .List { pane, .. } => if pane == 0 { list0.send(r.clone()) } else { list1.send(r.clone()) }
             .Find { pane, .. } => if pane == 0 { find0.send(r.clone()) } else { find1.send(r.clone()) }
-            .Look { .. } | .Pick | .Backdrop { .. } => look.send(r.clone())
+            .Look { .. } | .Pick | .Backdrop { .. } | .Jump { .. } => look.send(r.clone())
             .Run(_) => jobs.send(r.clone())
             .Drives => list0.send(r.clone())
         }
@@ -128,8 +145,10 @@ priv fn housekeep(mut a: App, mut sh: ui.Window, info: ui.WindowInfo) -> bool ne
 
 pub fn main() -> u8 {
     provide { std.sys.Host, std.tasks.PoolTasks, ui.WindowHost, Win } {
-        let a = App {}
-        restore(mut a, load_session())
+        // A folder goes to the window that is already open. Without one, this becomes that window.
+        if std.sys.Env.arg(0) is .Some(given) && Win.hand_over(tidy_path(given)) == 1 { return 0 }
+        let a = App { second: Win.running() == 1 }
+        restore(mut a, load_session() ?? Saved {})
         let list0 = std.sync.Channel.unbounded<Req>()
         let list1 = std.sync.Channel.unbounded<Req>()
         let find0 = std.sync.Channel.unbounded<Req>()
@@ -184,12 +203,12 @@ pub fn main() -> u8 {
                         watched[p] = move path
                     }
                 }
-                post(mut a, list0, list1, find0, find1, look, jobs)
                 if a.dirty {
                     a.dirty = false
-                    // Losing the saved tabs is not worth interrupting anyone for.
-                    store_session(snapshot(a)) catch { _ => {} }
+                    save(mut a)
+                    a.refresh_jump()
                 }
+                post(mut a, list0, list1, find0, find1, look, jobs)
             }
             Win.stop()
             r.close()

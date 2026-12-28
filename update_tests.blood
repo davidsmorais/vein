@@ -304,3 +304,63 @@ test "a session saved before themes existed still loads" {
     let s = std.json.decode<vein.Saved>("{\"panes\":[],\"focus\":0,\"favourites\":[\"C:\\\\t\"],\"hidden\":true}")?
     assert s.hidden && s.previews && s.backdrop && s.theme == "Dark" && s.favourites.len() == 1
 }
+
+test "folders that open become the recent ones, newest first" {
+    provide { std.sys.Host, vein.Win } {
+        let a = sample(1)
+        let c = ui.Cmds.new<vein.Msg>()
+        for path in ["C:\\a", "C:\\b", "c:\\A"] { a.visited(path) }
+        assert a.recent == ["c:\\A", "C:\\b"]
+        // A folder that could not be opened is not remembered, one that could is.
+        a.panes[0].tabs[0].loading = true
+        a.panes[0].tabs[0].seq = 9
+        let id = a.tab(0).id
+        vein.got(mut a, .Listed { tab: id, seq: 9, entries: [], error: 5 }, mut c)
+        assert a.recent.len() == 2
+        a.panes[0].tabs[0].loading = true
+        vein.got(mut a, .Listed { tab: id, seq: 9, entries: [], error: 0 }, mut c)
+        assert a.recent[0] == "C:\\t" && a.dirty
+        for i in 0..40 { a.visited("D:\\$i") }
+        assert a.recent.len() == vein.MAX_RECENT
+    }
+}
+
+test "the taskbar menu lists favourites, then recent folders that are not favourites" {
+    provide { std.sys.Host, vein.Win } {
+        let a = sample(1)
+        let c = ui.Cmds.new<vein.Msg>()
+        a.toggle_pin("C:\\b")
+        for path in ["C:\\a", "C:\\b"] { a.visited(path) }
+        a.reqs = []
+        a.refresh_jump()
+        assert a.reqs.len() == 1
+        assert a.reqs[0] is .Jump { favourites, recent } && favourites == ["C:\\b"] && recent == ["C:\\a"]
+        // Nothing to do while the folders stay the same.
+        a.refresh_jump()
+        assert a.reqs.len() == 1
+        // Taking entries off the menu keeps the bookmark itself.
+        vein.got(mut a, .Unlisted { path: "C:\\b" }, mut c)
+        vein.got(mut a, .Unlisted { path: "C:\\a" }, mut c)
+        assert a.is_pinned("C:\\b") && a.recent.is_empty()
+        a.refresh_jump()
+        assert a.reqs[1] is .Jump { favourites, recent } && favourites.is_empty() && recent.is_empty()
+        // Bookmarking it again brings it back.
+        a.toggle_pin("C:\\b")
+        a.toggle_pin("C:\\b")
+        assert a.unlisted.is_empty()
+    }
+}
+
+test "two windows keep each other's bookmarks, and only the first one's tabs" {
+    let tabs: Vec<vein.SavedPane> = [vein.SavedPane { tabs: [vein.SavedTab { path: "C:\\first" }] }]
+    let base = vein.Saved { favourites: ["a", "b"], recent: ["r"] }
+    // Meanwhile the other window removed b and added c.
+    let disk = vein.Saved { favourites: ["a", "c"], recent: ["s", "r"], panes: tabs }
+    let mine = vein.Saved { favourites: ["a", "b", "d"], recent: ["t", "r"], theme: "Light", panes: [vein.SavedPane {}] }
+    let second = vein.blended(mine.clone(), base, disk, true)
+    assert second.favourites == ["a", "d", "c"]
+    assert second.recent == ["t", "r", "s"]
+    assert second.theme == "Light" && second.panes[0].tabs[0].path == "C:\\first"
+    let first = vein.blended(mine.clone(), base, disk, false)
+    assert first.panes[0].tabs.is_empty()
+}

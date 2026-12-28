@@ -86,6 +86,12 @@ Drag files out to a browser, a chat or any other program, and drop files in from
 
 If VeinExplorer fills the screen, start dragging and press Alt+Tab to reach the other window.
 
+### 📌 Taskbar menu
+
+Right-click VeinExplorer on the taskbar to jump to a bookmark or a folder you opened lately, or to open a new window. Folders open as a tab in the window you already have.
+
+If the folders are missing, turn on recent items in Windows under **Settings > Personalization > Start**. Windows uses that switch for every app's taskbar menu.
+
 ### And the rest
 
 - Select with Ctrl, Shift or by dragging a box
@@ -93,6 +99,7 @@ If VeinExplorer fills the screen, start dragging and press Alt+Tab to reach the 
 - Undo for moves, copies, renames and new folders
 - Folders refresh by themselves when something changes
 - Tabs, bookmarks and settings come back next time
+- With several windows open, the tabs of the first one are the ones that come back
 
 Deleting uses the Recycle Bin. Ctrl+Z does not bring deleted files back, so restore those from the bin.
 

@@ -222,6 +222,7 @@ pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Win } {
                 a.focus = p
                 a.begin_rename(path, mut c)
             }
+            if first && error == 0 { a.visited(a.panes[p].tabs[i].path.clone()) }
             if first && error != 0 && error != ERR_NOT_FOUND { a.say("Can't open this folder: ${error_text(error)}", true, mut c) }
         }
         .Found { tab, seq, entries, done, capped } => {
@@ -246,6 +247,11 @@ pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Win } {
             a.look.h = image.h.to_f32() * k
             a.look.fresh = .Some(move image)
             a.look.state = .Ready
+        }
+        .Unlisted { path } => {
+            a.recent = [q.clone() for q in a.recent if !same_path(q, path)]
+            if a.is_pinned(path) && !has_path(a.unlisted, path) { a.unlisted.push(path.clone()) }
+            a.dirty = true
         }
         .Picked { path } => {
             a.backdrop.path = path.clone()
@@ -447,12 +453,10 @@ pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Wi
             let pins: Vec<str> = if !about.is_empty() { [about.clone()] } else { [] }
             if about.is_empty() { for q in picked { if a.tab(p).index_of(q) is .Some(ix) && a.tab(p).at(ix).is_dir() { pins.push(q.clone()) } } }
             if pins.is_empty() && picked.is_empty() { pins.push(here.clone()) }
-            for q in pins { if !a.is_pinned(q) { a.favourites.push(q.clone()) } }
-            a.dirty = true
+            for q in pins { if !a.is_pinned(q) { a.toggle_pin(q) } }
         }
         .Unpin => {
-            a.favourites = [f.clone() for f in a.favourites if !same_path(f, about)]
-            a.dirty = true
+            if a.is_pinned(about) { a.toggle_pin(about) }
         }
         .Bookmark => a.toggle_pin(here)
         .Settings => {
@@ -538,7 +542,45 @@ pub fn App.load_backdrop(mut a: App) {
 
 pub fn App.toggle_pin(mut a: App, path: str) {
     if a.is_pinned(path) { a.favourites = [f.clone() for f in a.favourites if !same_path(f, path)] } else { a.favourites.push(path.clone()) }
+    // Bookmarking a folder again puts it back on the taskbar menu.
+    a.unlisted = [q.clone() for q in a.unlisted if !same_path(q, path)]
     a.dirty = true
+}
+
+/// Moves a folder that opened to the front of the recent ones.
+pub fn App.visited(mut a: App, path: str) {
+    if !a.recent.is_empty() && same_path(a.recent[0], path) { return }
+    let list: Vec<str> = [path.clone()]
+    for q in a.recent { if !same_path(q, path) && list.len() < MAX_RECENT { list.push(q.clone()) } }
+    a.recent = move list
+    a.dirty = true
+}
+
+const JUMP_FAVOURITES: u64 = 7
+const JUMP_RECENT: u64 = 5
+
+/// Asks for a new taskbar menu when the folders on it changed.
+pub fn App.refresh_jump(mut a: App) {
+    let favourites = [f.clone() for f in a.favourites if !has_path(a.unlisted, f)]
+    favourites.truncate(JUMP_FAVOURITES)
+    let recent = [q.clone() for q in a.recent if !a.is_pinned(q)]
+    recent.truncate(JUMP_RECENT)
+    let key = "${std.text.join(favourites, "|")}||${std.text.join(recent, "|")}"
+    if key == a.jump_key { return }
+    a.jump_key = move key
+    a.reqs.push(.Jump { favourites: move favourites, recent: move recent })
+}
+
+/// Opens the folders that other launches, such as a click on the taskbar menu, handed to this window.
+priv fn App.take_inbox(mut a: App, mut c: ui.Cmds<Msg>) needs { Win } {
+    let h = Win.inbox_take()
+    if h == 0 { return }
+    for given in unpack_paths(take_blob(h), 0) {
+        let path = tidy_path(given)
+        if (Win.kind(path) & 2) == 0 {
+            a.say("Can't open ${base_name(path)}: it is not there any more.", true, mut c)
+        } else if !same_path(a.tab(a.focus).path, path) { a.open_tab(a.focus, path) }
+    }
 }
 
 /// Backs out of one thing at a time, the most temporary first.
@@ -972,6 +1014,7 @@ pub fn update(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Win } {
             let hits = Win.watch_take()
             for p in 0..a.panes.len() { if (hits & (1u32 << p.to_u32())) != 0 { a.reload(p) } }
             a.dropped(mut c)
+            a.take_inbox(mut c)
         }
         .Do(cmd) => {
             let about = if a.menu is .Some(menu) { menu.about.clone() } else { "" }

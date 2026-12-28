@@ -19,6 +19,8 @@ pub enum Req {
     /// Lets the user choose a background picture.
     Pick
     Backdrop { path: str }
+    /// Rebuilds the menu behind the taskbar button.
+    Jump { favourites: Vec<str>, recent: Vec<str> }
 }
 
 /// A decoded, already scaled preview.
@@ -34,6 +36,8 @@ pub enum Note {
     Seen { path: str, full_w: u64, full_h: u64, image: Pixels }
     Unseen { path: str }
     Picked { path: str }
+    /// The user took this folder off the taskbar menu.
+    Unlisted { path: str }
     Backdrop { path: str, image: Option<Pixels> }
     Drives { drives: Vec<Place>, places: Vec<Place> }
     Began { total: u64 }
@@ -132,11 +136,21 @@ pub fn look_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) need
         // Only the newest hover matters.
         let req = move first
         while inbox.try_recv() is .Ok(newer) {
-            if !(req is .Look { .. }) { look_once(req, out) }
+            if !(req is .Look { .. }) || !(newer is .Look { .. }) { look_once(req, out) }
             req = move newer
         }
         look_once(req, out)
     }
+}
+
+/// Each path after the name the menu shows for it.
+priv fn titled(paths: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for q in paths {
+        out.push(base_name(q))
+        out.push(q.clone())
+    }
+    out
 }
 
 /// Large enough for a background on most screens without filling memory.
@@ -151,6 +165,11 @@ priv fn look_once(req: Req, out: std.sync.Channel<Note>) needs { Win, std.sys.Fs
         .Backdrop { path } => match move load_preview(path, BACKDROP_PX) {
             .Some(got) => tell(out, .Backdrop { path: path.clone(), image: .Some(move got.2) })
             .None => tell(out, .Backdrop { path: path.clone(), image: .None })
+        }
+        .Jump { favourites, recent } => {
+            let h = Win.jump(pack_paths(titled(favourites)), pack_paths(titled(recent)))
+            if h == 0 { return }
+            for path in unpack_paths(take_blob(h), 0) { tell(out, .Unlisted { path: tidy_path(path) }) }
         }
         .Pick => {
             // Zero means the dialog was cancelled.

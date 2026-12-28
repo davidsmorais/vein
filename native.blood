@@ -32,6 +32,10 @@ pub shareable extern service Win {
     fn drop_poll(mut out: [i32]) = "vein_drop_poll"
     fn drop_take() -> u64 = "vein_drop_take"
     fn drop_allow(ok: u32) = "vein_drop_allow"
+    fn running() -> u32 = "vein_running"
+    fn hand_over(path: [u8]) -> u32 = "vein_hand_over"
+    fn inbox_take() -> u64 = "vein_inbox_take"
+    fn jump(favourites: [u8], recent: [u8]) -> u64 = "vein_jump"
     fn watch(slot: u32, path: [u8]) = "vein_watch"
     fn watch_take() -> u32 = "vein_watch_take"
 }

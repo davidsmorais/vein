@@ -170,6 +170,15 @@ pub struct App {
     pub places: Vec<Place> = []
     pub drives: Vec<Place> = []
     pub favourites: Vec<str> = []
+    /// Folders opened lately, newest first.
+    pub recent: Vec<str> = []
+    pub unlisted: Vec<str> = []
+    /// What the taskbar menu was last built from.
+    pub jump_key: str = ""
+    /// The session as this window last saved or loaded it.
+    pub synced: Saved = Saved {}
+    /// Another window was open first. Its tabs are the ones that come back next time.
+    pub second: bool = false
     pub hidden: bool = false
     pub theme: Theme = .Dark
     pub previews: bool = true

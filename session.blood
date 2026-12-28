@@ -23,6 +23,39 @@ pub struct Saved {
     pub previews: bool = true
     pub backdrop: bool = true
     pub backdrop_path: str = ""
+    /// Folders opened lately, newest first.
+    pub recent: Vec<str> = []
+    /// Favourites the user took off the taskbar menu.
+    pub unlisted: Vec<str> = []
+}
+
+pub const MAX_RECENT: u64 = 20
+
+pub fn has_path(list: [str], path: str) -> bool {
+    for q in list { if same_path(q, path) { return true } }
+    false
+}
+
+/// This window's list with what other windows added or removed since `base`, the list both last saw.
+pub fn shared(mine: [str], base: [str], disk: [str]) -> Vec<str> {
+    let out = [m.clone() for m in mine if has_path(disk, m) || !has_path(base, m)]
+    for d in disk { if !has_path(mine, d) && !has_path(base, d) { out.push(d.clone()) } }
+    out
+}
+
+/// What to save: `mine`, without losing changes that another window saved in the meantime.
+/// Only the first window's tabs come back next time, so a second one keeps those on disk.
+pub fn blended(move mine: Saved, base: Saved, disk: Saved, second: bool) -> Saved {
+    let s = move mine
+    s.favourites = shared(s.favourites, base.favourites, disk.favourites)
+    s.recent = shared(s.recent, base.recent, disk.recent)
+    s.recent.truncate(MAX_RECENT)
+    s.unlisted = shared(s.unlisted, base.unlisted, disk.unlisted)
+    if second {
+        s.panes = disk.panes.clone()
+        s.focus = disk.focus
+    }
+    s
 }
 
 priv fn session_dir() -> Option<str> needs { std.sys.Env } {
@@ -30,11 +63,11 @@ priv fn session_dir() -> Option<str> needs { std.sys.Env } {
     .Some(join(base, "VeinExplorer"))
 }
 
-/// A missing or damaged file simply means a fresh start.
-pub fn load_session() -> Saved needs { std.sys.Env, std.sys.Fs } {
-    let .Some(dir) = session_dir() else { return Saved {} }
-    let text = std.sys.Fs.read_text(join(dir, "session.json")) catch { _ => return Saved {} }
-    std.json.decode<Saved>(text) ?? Saved {}
+/// Nothing when the file is missing or damaged, which simply means a fresh start.
+pub fn load_session() -> Option<Saved> needs { std.sys.Env, std.sys.Fs } {
+    let .Some(dir) = session_dir() else { return .None }
+    let text = std.sys.Fs.read_text(join(dir, "session.json")) catch { _ => return .None }
+    (try std.json.decode<Saved>(text)).ok()
 }
 
 pub fn store_session(s: Saved) needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
