@@ -28,6 +28,7 @@ There is no ready-made download yet, so you build it yourself. It takes a couple
    ```powershell
    git clone https://github.com/davidsmorais/vein.git
    cd vein
+   blood pkg fetch
    mkdir build
    blood build -o build/VeinExplorer.exe
    ```

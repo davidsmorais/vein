@@ -51,6 +51,9 @@ jobs:
           & $installer -Version $env:BLOOD_VERSION -InstallRoot $root -NoPathUpdate -SkipDoctor
           "$root\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
 
+      - name: Fetch packages
+        run: blood pkg fetch
+
       - name: Test
         run: blood test
 
