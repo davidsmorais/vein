@@ -1,19 +1,43 @@
 import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import qs.Commons
 import qs.Ui
 
-// The bar button. Clicking toggles the places panel; the panel launches
-// the omavein binary (Quickshell.execDetached in Panel.qml).
-BarWidget {
+// Omavein bar widget + places popup, in the first-party pattern: a Panel
+// base (open/close lifecycle + IPC) whose button toggles a PopupCard
+// anchored to the bar. Each place launches the omavein binary; because the
+// binary hands folders to its running window, picks just add tabs there.
+Panel {
     id: root
     moduleName: "io.github.davidsmorais.omavein"
-    readonly property var host: bar
+    ipcTarget: "io.github.davidsmorais.omavein"
 
-    function open() {
-        if (root.host && root.host.shell)
-            root.host.shell.toggle(root.moduleName, "{}");
+    readonly property string home: Quickshell.env("HOME") || ""
+    readonly property color foreground: bar ? bar.foreground : Color.foreground
+
+    // XDG user folders, falling back to the usual names under $HOME.
+    function xdgDir(envName, fallback) {
+        var v = Quickshell.env(envName);
+        if (v) return v;
+        return root.home ? root.home + "/" + fallback : "/" + fallback;
     }
-    function togglePanel() { open() }
-    function close() {}
+    readonly property var places: [
+        { name: "Home", path: root.home },
+        { name: "Desktop", path: root.xdgDir("XDG_DESKTOP_DIR", "Desktop") },
+        { name: "Downloads", path: root.xdgDir("XDG_DOWNLOADS_DIR", "Downloads") },
+        { name: "Documents", path: root.xdgDir("XDG_DOCUMENTS_DIR", "Documents") },
+        { name: "Pictures", path: root.xdgDir("XDG_PICTURES_DIR", "Pictures") },
+        { name: "Music", path: root.xdgDir("XDG_MUSIC_DIR", "Music") },
+        { name: "Videos", path: root.xdgDir("XDG_VIDEOS_DIR", "Videos") },
+        { name: "Root", path: "/" }
+    ]
+
+    function openPlace(path) {
+        if (!path) return;
+        Quickshell.execDetached(["omavein", path]);
+        root.close();
+    }
 
     implicitWidth: button.implicitWidth
     implicitHeight: button.implicitHeight
@@ -28,7 +52,93 @@ BarWidget {
 
         onPressed: function(code) {
             if (code === Qt.LeftButton)
-                root.open();
+                root.toggle();
+        }
+    }
+
+    PopupCard {
+        id: card
+        anchorItem: button
+        owner: root
+        bar: root.bar
+        open: root.opened
+        contentWidth: card.fittedContentWidth(Style.space(300))
+        contentHeight: card.fittedContentHeight(menuColumn.implicitHeight)
+
+        ColumnLayout {
+            id: menuColumn
+            anchors.fill: parent
+            spacing: Style.space(4)
+
+            Text {
+                text: "🩸 Omavein"
+                color: Color.accent
+                font.family: Style.font.family
+                font.pixelSize: Style.font.body
+                font.bold: true
+            }
+
+            Text {
+                text: "Open a folder in the file explorer"
+                color: Color.muted
+                font.family: Style.font.family
+                font.pixelSize: Style.font.caption
+                Layout.bottomMargin: Style.space(6)
+            }
+
+            Repeater {
+                model: root.places
+
+                delegate: Item {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    implicitHeight: Style.space(32)
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Style.space(6)
+                        color: Qt.rgba(Color.muted.r, Color.muted.g, Color.muted.b, rowMouse.containsMouse ? 0.22 : 0.0)
+                    }
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Style.space(8)
+                        anchors.rightMargin: Style.space(8)
+                        Text {
+                            text: modelData.name || ""
+                            color: root.foreground
+                            font.family: Style.font.family
+                            font.pixelSize: Style.font.body
+                            font.bold: true
+                        }
+                        Item { Layout.fillWidth: true }
+                        Text {
+                            text: modelData.path || ""
+                            color: Color.muted
+                            font.family: Style.font.family
+                            font.pixelSize: Style.font.caption
+                            elide: Text.ElideLeft
+                            Layout.maximumWidth: Style.space(180)
+                        }
+                    }
+                    MouseArea {
+                        id: rowMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.openPlace(modelData.path)
+                    }
+                }
+            }
+
+            Text {
+                text: "Tip: `omavein .` in a terminal opens the current directory."
+                color: Color.muted
+                font.family: Style.font.family
+                font.pixelSize: Style.font.caption
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
+                Layout.topMargin: Style.space(6)
+            }
         }
     }
 }

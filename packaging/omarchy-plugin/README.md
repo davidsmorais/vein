@@ -2,7 +2,7 @@
 
 Open your places in [Omavein](https://github.com/davidsmorais/vein), the
 blood-themed file explorer for Omarchy, straight from the bar. This plugin
-is a thin launcher (a bar widget plus a places panel); the explorer itself
+is a thin launcher (a bar widget with a places popup); the explorer itself
 is the separate native `omavein` binary.
 
 ## Install
@@ -25,7 +25,7 @@ is the separate native `omavein` binary.
    omarchy plugin enable io.github.davidsmorais.omavein
    ```
 
-   A droplet (🩸) appears in the bar. Click it to open the places panel,
+   A droplet (🩸) appears in the bar. Click it to open the places popup,
    then pick a folder — Omavein opens it (as a tab, if it's already running).
 
 ## Removal
