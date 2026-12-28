@@ -1,6 +1,12 @@
-# 🩸 VeinExplorer
+<div align="center">
+
+<img src="docs/logo.png" alt="VeinExplorer logo" width="160">
+
+# VeinExplorer
 
 A blood-themed file explorer for Windows, written in [Blood](https://github.com/anomalyco/blood).
+
+</div>
 
 ![VeinExplorer showing a folder, with the dithered blood drop behind the list](docs/main.png)
 
