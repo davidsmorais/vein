@@ -37,7 +37,7 @@ jobs:
     steps:
       - name: Install build dependencies
         run: |
-          pacman -Syu --noconfirm git clang curl python base-devel \
+          pacman -Syu --noconfirm git clang curl python base-devel github-cli \
             wayland libxcb libxkbcommon harfbuzz freetype2 fontconfig dbus \
             glibc
 
