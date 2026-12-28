@@ -2,20 +2,21 @@
 namespace vein
 
 /// Puts back the tabs of the last session, or opens the user's own folder.
-priv fn restore(mut a: App, s: Saved) needs { Win, std.sys.Env } {
+priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
     a.synced = s.clone()
     a.favourites = s.favourites.clone()
     a.recent = s.recent.clone()
     a.unlisted = s.unlisted.clone()
-    // The taskbar menu is built with the first save.
+    // Saved on the first save, which also refreshes the sidebar lists.
     a.dirty = true
     a.hidden = s.hidden
     a.theme = theme_named(s.theme)
+    a.omarchy = omarchy_palette()
     a.previews = s.previews
     a.backdrop.on = s.backdrop
     a.backdrop.path = s.backdrop_path.clone()
     a.load_backdrop()
-    let home = std.sys.Env.var("USERPROFILE") ?? "C:\\"
+    let home = expand_tilde(std.sys.Env.var("HOME") ?? "/")
     for sp in s.panes {
         if a.panes.len() == 2 || a.second { break }
         let made = Pane {}
@@ -28,16 +29,21 @@ priv fn restore(mut a: App, s: Saved) needs { Win, std.sys.Env } {
         made.active = std.num.min(sp.active, made.tabs.len() - 1)
         a.panes.push(move made)
     }
-    // A path given on the command line opens in a tab of its own.
-    if std.sys.Env.arg(0) is .Some(given) {
-        let path = tidy_path(given)
-        if (Win.kind(path) & 2) != 0 {
+    // Every folder given on the command line (`vein ~/Downloads /tmp`) opens in a tab of its own.
+    let i: u64 = 0
+    loop {
+        let .Some(given) = std.sys.Env.arg(i) else { break }
+        i += 1
+        if given.starts_with("-") { continue }
+        let path = expand_tilde(tidy_path(given))
+        if (Nat.kind(path) & 2) != 0 {
             let t = a.new_tab(path)
             if a.panes.is_empty() { a.panes.push(Pane { tabs: [move t] }) } else {
                 a.panes[0].tabs.push(move t)
                 a.panes[0].active = a.panes[0].tabs.len() - 1
             }
         }
+        continue
     }
     if a.panes.is_empty() {
         let t = a.new_tab(home)
@@ -96,7 +102,7 @@ priv fn hang_backdrop(mut a: App, mut sh: ui.Window) -> bool needs { ui.WindowHo
     if own && a.backdrop.pixels.is_none() { return false }
     let want = if own { "${a.backdrop.path} $w $h" } else { "${a.theme.name()} $cell ${a.scale}" }
     if want == a.backdrop.made { return false }
-    let p = if a.backdrop.pixels is .Some(full) { cropped(full, w, h) } else { dithered_drop(cell, a.theme.palette().drop) }
+    let p = if a.backdrop.pixels is .Some(full) { cropped(full, w, h) } else { dithered_drop(cell, a.palette().drop) }
     if !a.backdrop.image.is_none() { sh.release_image(a.backdrop.image) }
     a.backdrop.w = if own { w } else { p.w.to_f32() / a.scale }
     a.backdrop.h = if own { h } else { p.h.to_f32() / a.scale }
@@ -118,11 +124,11 @@ priv fn housekeep(mut a: App, mut sh: ui.Window, info: ui.WindowInfo) -> bool ne
         a.tiles = icon_set(mut sh, 56.0, scale)
         changed = true
     }
-    let strokes = "${a.theme.stroke()} $scale"
+    let strokes = "${a.palette().stroke()} $scale"
     if strokes != a.glyphs_for {
         for id in a.glyphs { sh.release_image(id) }
         let n = (18.0 * scale).to_u64()
-        a.glyphs = [sh.upload_image(glyph_pixels(glyph_at(i), n, a.theme.stroke()), n, n) for i in 0..GLYPHS]
+        a.glyphs = [sh.upload_image(glyph_pixels(glyph_at(i), n, a.palette().stroke()), n, n) for i in 0..GLYPHS]
         a.glyphs_for = move strokes
         changed = true
     }
@@ -144,10 +150,29 @@ priv fn housekeep(mut a: App, mut sh: ui.Window, info: ui.WindowInfo) -> bool ne
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, std.tasks.PoolTasks, ui.WindowHost, Win } {
+    provide { std.sys.Host, std.tasks.PoolTasks, ui.WindowHost, Nat } {
+        if std.sys.Env.arg(0) is .Some(first) {
+            if first == "--help" || first == "-h" {
+                try { std.sys.Stdio.write_out(std.bytes.of_str("Omavein — a file explorer for Omarchy\nUsage: omavein [OPTIONS] [FOLDER...]\n\nOpens each FOLDER in a tab, or the running window if one is open.\nWith no folder, the home folder (or the last session) opens.\nUse `.` for the current directory: `omavein .`\n\n  --help, -h       Show this help\n  --version, -V    Show the version\n"))? } catch { std.sys.IoError { .. } => {} }
+                return 0
+            }
+            if first == "--version" || first == "-V" {
+                try { std.sys.Stdio.write_out(std.bytes.of_str("Omavein 0.1.0\n"))? } catch { std.sys.IoError { .. } => {} }
+                return 0
+            }
+        }
         // A folder goes to the window that is already open. Without one, this becomes that window.
-        if std.sys.Env.arg(0) is .Some(given) && Win.hand_over(tidy_path(given)) == 1 { return 0 }
-        let a = App { second: Win.running() == 1 }
+        let handed = false
+        let i: u64 = 0
+        loop {
+            let .Some(given) = std.sys.Env.arg(i) else { break }
+            i += 1
+            if given.starts_with("-") { continue }
+            if Nat.hand_over(expand_tilde(tidy_path(given))) == 1 { handed = true }
+            continue
+        }
+        if handed { return 0 }
+        let a = App { second: Nat.running() == 1 }
         restore(mut a, load_session() ?? Saved {})
         let list0 = std.sync.Channel.unbounded<Req>()
         let list1 = std.sync.Channel.unbounded<Req>()
@@ -167,13 +192,12 @@ pub fn main() -> u8 {
             let t5 = fork { job_lane(jobs, notes) }
             let r = ui.app.Runner.open<ui.app.Main, Msg>()
             let ready = false
-            let painted: Option<Theme> = .None
             let watched: Vec<str> = ["", ""]
             // The first turn only opens the window; the pictures it needs come right after.
             r.wake_now()
             loop {
                 let going = r.next(mut a,
-                    { _a, mut s => s.window_with(ui.app.MAIN, "VeinExplorer", ui.app.WindowSpec { kind: .Standard { initial_size: ui.app.Size.new(1180.0, 740.0), min: .Some(ui.app.Size.new(760.0, 460.0)) }, capacity: 2048 }) },
+                    { _a, mut s => s.window_with(ui.app.MAIN, "Omavein", ui.app.WindowSpec { kind: .Standard { initial_size: ui.app.Size.new(1180.0, 740.0), min: .Some(ui.app.Size.new(760.0, 460.0)) }, capacity: 2048 }) },
                     { _id, a, mut v => draw(a, mut v) },
                     { mut a, move m, mut c =>
                         let woke = m is .Wake
@@ -183,23 +207,19 @@ pub fn main() -> u8 {
                 if !going { break }
                 if !ready {
                     ready = true
-                    let _ = Win.start(r.window_handle(ui.app.MAIN))
-                }
-                if painted != .Some(a.theme) {
-                    painted = .Some(a.theme)
-                    let c = a.theme.palette()
-                    Win.caption(if a.theme is .Light { 1 } else { 0 }, c.surface, c.text)
+                    let _ = Nat.start(r.window_handle(ui.app.MAIN))
                 }
                 let changed = false
                 let info = r.window(ui.app.MAIN) ?? ui.WindowInfo {}
                 let _ = r.with_window(ui.app.MAIN) { mut sh => changed = housekeep(mut a, mut sh, info) }
                 if changed { r.invalidate(ui.app.MAIN) }
+                Nat.watch(2, omarchy_theme_dir() ?? "")
                 for p in 0..2 {
                     let path = if p < a.panes.len() { a.tab(p).path.clone() } else { "" }
                     let seq = if p < a.panes.len() { a.tab(p).find_seq } else { 0 }
                     if p == 0 { live0.store(seq, .Release) } else { live1.store(seq, .Release) }
                     if path != watched[p] {
-                        Win.watch(p.to_u32(), path)
+                        Nat.watch(p.to_u32(), path)
                         watched[p] = move path
                     }
                 }
@@ -210,7 +230,7 @@ pub fn main() -> u8 {
                 }
                 post(mut a, list0, list1, find0, find1, look, jobs)
             }
-            Win.stop()
+            Nat.stop()
             r.close()
             live0.store(std.u64.MAX, .Release)
             live1.store(std.u64.MAX, .Release)

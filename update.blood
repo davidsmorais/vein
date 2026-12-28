@@ -206,7 +206,7 @@ priv fn App.find_tab(a: App, id: u64) -> Option<(u64, u64)> {
     .None
 }
 
-pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Win } {
+pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Nat } {
     match move n {
         .Listed { tab, seq, entries, error } => {
             let .Some((p, i)) = a.find_tab(tab) else { return }
@@ -309,7 +309,7 @@ priv fn App.run(mut a: App, move job: Job, label: str, mut c: ui.Cmds<Msg>) {
 }
 
 /// Copies or moves, stopping to ask first when names are already taken.
-pub fn App.transfer(mut a: App, sources: [str], dest: str, moving: bool, mut c: ui.Cmds<Msg>) needs { Win } {
+pub fn App.transfer(mut a: App, sources: [str], dest: str, moving: bool, mut c: ui.Cmds<Msg>) needs { Nat } {
     let list: Vec<str> = []
     for s in sources {
         // Moving something to where it already is does nothing.
@@ -344,7 +344,7 @@ pub fn App.begin_rename(mut a: App, path: str, mut c: ui.Cmds<Msg>) {
     c.focus(focus_rename())
 }
 
-priv fn App.finish_rename(mut a: App, mut c: ui.Cmds<Msg>) needs { Win } {
+priv fn App.finish_rename(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
     let .Some(r) = std.mem.replace(mut a.renaming, .None) else { return }
     if r.field.value.trim() == base_name(r.path) { return }
     match move rename(r.path, r.field.value) {
@@ -357,20 +357,20 @@ priv fn App.finish_rename(mut a: App, mut c: ui.Cmds<Msg>) needs { Win } {
     }
 }
 
-priv fn App.open_row(mut a: App, ix: u64, mut c: ui.Cmds<Msg>) needs { Win } {
+priv fn App.open_row(mut a: App, ix: u64, mut c: ui.Cmds<Msg>) needs { Nat } {
     let path = a.tab(a.focus).at(ix).path.clone()
     if a.tab(a.focus).at(ix).is_dir() {
         a.go(a.focus, path)
         return
     }
-    let code = Win.open(path, 0)
+    let code = Nat.open(path, 0)
     if code != 0 && code != ERR_CANCELLED { a.say("Couldn't open ${base_name(path)}: ${error_text(code)}", true, mut c) }
 }
 
 /// What a command acts on: the sidebar item a menu was opened for, or the selection.
 priv fn App.subject(a: App) -> Vec<str> { a.tab(a.focus).chosen() }
 
-pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Win } {
+pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Nat } {
     let p = a.focus
     let here = a.tab(p).path.clone()
     let picked = a.subject()
@@ -384,17 +384,17 @@ pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Wi
             } else {
                 let files: Vec<str> = []
                 for i in a.tab(p).shown { if !a.tab(p).entries[i].is_dir() && a.tab(p).picked.contains(a.tab(p).entries[i].path) { files.push(a.tab(p).entries[i].path.clone()) } }
-                if files.len() > 15 { a.say("Select 15 files or fewer to open them together", true, mut c) } else { for f in files { let _ = Win.open(f, 0) } }
+                if files.len() > 15 { a.say("Select 15 files or fewer to open them together", true, mut c) } else { for f in files { let _ = Nat.open(f, 0) } }
             }
         }
         .OpenTab => if !about.is_empty() { a.open_tab(p, about) } else {
             for q in picked { if a.tab(p).index_of(q) is .Some(ix) && a.tab(p).at(ix).is_dir() { a.open_tab(p, q) } }
         }
-        .OpenWith => if picked.len() == 1 { let _ = Win.open(picked[0], 1) }
-        .Props => { let _ = Win.open(if !about.is_empty() { about.clone() } else if picked.is_empty() { here } else { picked[0].clone() }, 2) }
+        .OpenWith => if picked.len() == 1 { let _ = Nat.open(picked[0], 1) }
+        .Props => { let _ = Nat.open(if !about.is_empty() { about.clone() } else if picked.is_empty() { here } else { picked[0].clone() }, 2) }
         .Cut | .Copy => if !picked.is_empty() {
             let cut = cmd is .Cut
-            if Win.clip_set(pack_paths(picked), if cut { 1 } else { 0 }) != 0 {
+            if Nat.clip_set(pack_paths(picked), if cut { 1 } else { 0 }) != 0 {
                 a.say("Couldn't reach the clipboard", true, mut c)
             } else {
                 a.say("${if cut { "Cut" } else { "Copied" }} ${plural(picked.len(), "item", "items")}", false, mut c)
@@ -402,7 +402,7 @@ pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Wi
             }
         }
         .Paste => {
-            let h = Win.clip_get()
+            let h = Nat.clip_get()
             if h == 0 { return }
             let raw = take_blob(h)
             if raw.is_empty() { return }
@@ -413,15 +413,15 @@ pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Wi
                 return
             } }
             if moving {
-                Win.clip_clear()
+                Nat.clip_clear()
                 a.cut = []
             }
             a.transfer(paths, here, moving, mut c)
         }
-        .CopyPath => a.clip_text = .Some(if !about.is_empty() { about.clone() } else if picked.is_empty() { here } else { std.text.join(picked, "\r\n") })
+        .CopyPath => a.clip_text = .Some(if !about.is_empty() { about.clone() } else if picked.is_empty() { here } else { std.text.join(picked, "\n") })
         .Rename => if picked.len() == 1 { a.begin_rename(picked[0], mut c) } else if picked.len() > 1 { a.say("Select one item to rename", true, mut c) }
         .Trash => if !picked.is_empty() {
-            let label = "Moving ${plural(picked.len(), "item", "items")} to the Recycle Bin"
+            let label = "Moving ${plural(picked.len(), "item", "items")} to the Trash"
             a.run(.Trash { paths: move picked }, label, mut c)
         }
         .Erase => if !picked.is_empty() { a.ask = .Erase { paths: move picked } }
@@ -526,7 +526,7 @@ pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Wi
             c.focus(focus_path())
         }
         .Escape => a.escape(mut c)
-        .StopJob => Win.cancel()
+        .StopJob => Nat.cancel()
     }
 }
 
@@ -542,7 +542,7 @@ pub fn App.load_backdrop(mut a: App) {
 
 pub fn App.toggle_pin(mut a: App, path: str) {
     if a.is_pinned(path) { a.favourites = [f.clone() for f in a.favourites if !same_path(f, path)] } else { a.favourites.push(path.clone()) }
-    // Bookmarking a folder again puts it back on the taskbar menu.
+    // Bookmarking a folder again puts it back on the jump list.
     a.unlisted = [q.clone() for q in a.unlisted if !same_path(q, path)]
     a.dirty = true
 }
@@ -559,7 +559,7 @@ pub fn App.visited(mut a: App, path: str) {
 const JUMP_FAVOURITES: u64 = 7
 const JUMP_RECENT: u64 = 5
 
-/// Asks for a new taskbar menu when the folders on it changed.
+/// Asks for a new jump list when the folders on it changed. A no-op on Linux.
 pub fn App.refresh_jump(mut a: App) {
     let favourites = [f.clone() for f in a.favourites if !has_path(a.unlisted, f)]
     favourites.truncate(JUMP_FAVOURITES)
@@ -571,13 +571,23 @@ pub fn App.refresh_jump(mut a: App) {
     a.reqs.push(.Jump { favourites: move favourites, recent: move recent })
 }
 
-/// Opens the folders that other launches, such as a click on the taskbar menu, handed to this window.
-priv fn App.take_inbox(mut a: App, mut c: ui.Cmds<Msg>) needs { Win } {
-    let h = Win.inbox_take()
+/// Re-reads the Omarchy theme colours after `omarchy theme set` changed them under us.
+pub fn App.reload_omarchy(mut a: App) needs { std.sys.Env, std.sys.Fs } {
+    let fresh = omarchy_palette()
+    if fresh == a.omarchy { return }
+    a.omarchy = fresh
+    // The backdrop picture depends on the palette; make it again next frame.
+    a.backdrop.made = ""
+    a.dirty = true
+}
+
+/// Opens the folders that other launches (`omavein /folder`) handed to this window.
+priv fn App.take_inbox(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
+    let h = Nat.inbox_take()
     if h == 0 { return }
     for given in unpack_paths(take_blob(h), 0) {
         let path = tidy_path(given)
-        if (Win.kind(path) & 2) == 0 {
+        if (Nat.kind(path) & 2) == 0 {
             a.say("Can't open ${base_name(path)}: it is not there any more.", true, mut c)
         } else if !same_path(a.tab(a.focus).path, path) { a.open_tab(a.focus, path) }
     }
@@ -681,7 +691,7 @@ priv fn App.open_menu(mut a: App, spot: Spot, x: f32, y: f32) {
     a.menu = .Some(move m)
 }
 
-priv fn App.down(mut a: App, x: f32, y: f32, press: Press, clicks: u32, ctrl: bool, shift: bool, mut c: ui.Cmds<Msg>) needs { Win } {
+priv fn App.down(mut a: App, x: f32, y: f32, press: Press, clicks: u32, ctrl: bool, shift: bool, mut c: ui.Cmds<Msg>) needs { Nat } {
     a.look.state = .Off
     a.typing = .None
     a.finish_rename(mut c)
@@ -764,7 +774,7 @@ priv fn App.down(mut a: App, x: f32, y: f32, press: Press, clicks: u32, ctrl: bo
 /// The only tab of the only pane has no close button.
 pub fn App.can_close(a: App, p: u64) -> bool { a.panes[p].tabs.len() > 1 || a.panes.len() > 1 }
 
-priv fn App.drag_to(mut a: App, x: f32, y: f32, ctrl: bool, shift: bool, mut c: ui.Cmds<Msg>) needs { Win } {
+priv fn App.drag_to(mut a: App, x: f32, y: f32, ctrl: bool, shift: bool, mut c: ui.Cmds<Msg>) needs { Nat } {
     let p = std.num.min(a.drag_pane, a.panes.len() - 1)
     let r = a.list_rect(p)
     let next: Drag = match a.drag {
@@ -802,17 +812,17 @@ priv fn App.drag_to(mut a: App, x: f32, y: f32, ctrl: bool, shift: bool, mut c: 
     }
 }
 
-/// Turns a drag that is leaving the window into a Windows drag, which any program accepts. Answers
+/// Turns a drag that is leaving the window into a native drag. Inert on Linux, where the ui host has no DnD. Answers
 /// whether the drag inside this window is over.
-priv fn App.hand_over(mut a: App, mut c: ui.Cmds<Msg>) -> bool needs { Win } {
+priv fn App.hand_over(mut a: App, mut c: ui.Cmds<Msg>) -> bool needs { Nat } {
     let paths: Vec<str> = if a.drag is .Files { paths, .. } { paths.clone() } else { return false }
-    let how = Win.drag_leaving()
+    let how = Nat.drag_leaving()
     if how == 0 { return false }
     a.drag = .Idle
     a.target = Target {}
     if how == 1 {
-        let err = Win.drag_out(pack_paths(paths))
-        if err != 0 { a.say("Windows could not start the drag (error $err)", true, mut c) }
+        let err = Nat.drag_out(pack_paths(paths))
+        if err != 0 { a.say("Could not start the drag (error $err)", true, mut c) }
         for q in 0..a.panes.len() { a.reload(q) }
     }
     true
@@ -850,7 +860,7 @@ priv fn App.aim(mut a: App, move t: Target, mut c: ui.Cmds<Msg>) {
     a.target = move t
 }
 
-priv fn App.up(mut a: App, x: f32, y: f32, ctrl: bool, shift: bool, mut c: ui.Cmds<Msg>) needs { Win } {
+priv fn App.up(mut a: App, x: f32, y: f32, ctrl: bool, shift: bool, mut c: ui.Cmds<Msg>) needs { Nat } {
     let p = std.num.min(a.drag_pane, a.panes.len() - 1)
     let was = std.mem.replace(mut a.drag, .Idle)
     match was {
@@ -868,7 +878,7 @@ priv fn App.up(mut a: App, x: f32, y: f32, ctrl: bool, shift: bool, mut c: ui.Cm
 }
 
 /// Runs while dragging or while a file job is going: scrolls near an edge, refreshes progress.
-priv fn App.tick(mut a: App, mut c: ui.Cmds<Msg>) needs { Win } {
+priv fn App.tick(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
     // Nothing reports the pointer once another window has it, so look for it here as well.
     if a.hand_over(mut c) { return }
     let at: Option<(f32, f32)> = match a.drag {
@@ -892,7 +902,7 @@ priv fn App.tick(mut a: App, mut c: ui.Cmds<Msg>) needs { Win } {
         }
         c.after(std.time.millis(30), .Tick)
     } else if a.jobs > 0 {
-        a.job_done = Win.progress_done()
+        a.job_done = Nat.progress_done()
         c.after(std.time.millis(120), .Tick)
     }
 }
@@ -981,9 +991,9 @@ priv fn Tab.jump(mut t: Tab, want: str, skip: u64, r: ui.Rect) {
 
 // ---------------------------------------------------------------- everything together
 
-priv fn App.dropped(mut a: App, mut c: ui.Cmds<Msg>) needs { Win } {
+priv fn App.dropped(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
     let d: [i32; 4] = [0, 0, 0, 0]
-    Win.drop_poll(mut d)
+    Nat.drop_poll(mut d)
     if d[0] == 0 { return }
     if d[0] == 2 {
         a.target = Target {}
@@ -991,11 +1001,11 @@ priv fn App.dropped(mut a: App, mut c: ui.Cmds<Msg>) needs { Win } {
     }
     let paths: Vec<str> = []
     if d[0] == 3 {
-        let h = Win.drop_take()
+        let h = Nat.drop_take()
         if h != 0 { paths = unpack_paths(take_blob(h), 0) }
     }
     let t = a.target_at(d[1].to_f32(), d[2].to_f32(), paths)
-    Win.drop_allow(if t.dest.is_empty() { 0 } else { 1 })
+    Nat.drop_allow(if t.dest.is_empty() { 0 } else { 1 })
     if d[0] == 1 {
         a.aim(move t, mut c)
         return
@@ -1005,14 +1015,15 @@ priv fn App.dropped(mut a: App, mut c: ui.Cmds<Msg>) needs { Win } {
     a.transfer(paths, t.dest, d[3] == 2 || (d[3] == 0 && moves_by_default(paths, t.dest)), mut c)
 }
 
-pub fn update(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Win } {
+pub fn update(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys.Env, std.sys.Fs } {
     match move m {
         .Nothing => {}
         .FocusList => c.focus(focus_area())
         .Wake => {
-            Win.wake_ack()
-            let hits = Win.watch_take()
+            Nat.wake_ack()
+            let hits = Nat.watch_take()
             for p in 0..a.panes.len() { if (hits & (1u32 << p.to_u32())) != 0 { a.reload(p) } }
+            if (hits & 4u32) != 0 { a.reload_omarchy() }
             a.dropped(mut c)
             a.take_inbox(mut c)
         }
@@ -1078,8 +1089,8 @@ pub fn update(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Win } {
         .PathText { text } => a.typing = .Some(move text)
         .PathGo => {
             let .Some(typed) = std.mem.replace(mut a.typing, .None) else { return }
-            let path = tidy_path(typed)
-            let kind = if path.is_empty() { 0 } else { Win.kind(path) }
+            let path = expand_tilde(tidy_path(typed))
+            let kind = if path.is_empty() { 0 } else { Nat.kind(path) }
             c.focus(focus_area())
             if kind == 0 { a.say("Can't find $typed", true, mut c) } else if (kind & 2) != 0 { a.go(a.focus, path) } else if parent(path) is .Some(dir) {
                 a.go(a.focus, dir)

@@ -1,12 +1,12 @@
 namespace vein.update_tests
 
-/// A window with one tab on `C:\t`, holding two folders and `n` text files.
+/// A window with one tab on `/t`, holding two folders and `n` text files.
 fn sample(n: u64) -> vein.App {
     let a = vein.App { w: 1012.0, h: 700.0 }
-    let t = a.new_tab("C:\\t")
+    let t = a.new_tab("/t")
     let entries: Vec<vein.Entry> = []
-    for name in ["alpha", "beta"] { entries.push(vein.Entry { name: name.clone(), path: "C:\\t\\$name", kind: .Folder }) }
-    for i in 1..=n { entries.push(vein.Entry { name: "file$i.txt", path: "C:\\t\\file$i.txt", kind: .Text, size: 10 }) }
+    for name in ["alpha", "beta"] { entries.push(vein.Entry { name: name.clone(), path: "/t/$name", kind: .Folder }) }
+    for i in 1..=n { entries.push(vein.Entry { name: "file$i.txt", path: "/t/file$i.txt", kind: .Text, size: 10 }) }
     t.own = entries.len()
     t.entries = move entries
     t.rebuild(false)
@@ -18,23 +18,23 @@ fn sample(n: u64) -> vein.App {
 /// The middle of row `ix`, over its name.
 fn row_y(a: vein.App, ix: u64) -> f32 { a.list_rect(0).y + ix.to_f32() * vein.ROW_H + 15.0 - a.tab(0).scroll }
 
-fn press(mut a: vein.App, x: f32, y: f32, ctrl: bool, shift: bool) needs { vein.Win } {
+fn press(mut a: vein.App, x: f32, y: f32, ctrl: bool, shift: bool) needs { vein.Nat, std.sys.Env, std.sys.Fs } {
     let c = ui.Cmds.new<vein.Msg>()
     vein.update(mut a, .Down { x, y, press: .Left, clicks: 1, ctrl, shift }, mut c)
 }
 
-fn send(mut a: vein.App, move m: vein.Msg) needs { vein.Win } {
+fn send(mut a: vein.App, move m: vein.Msg) needs { vein.Nat, std.sys.Env, std.sys.Fs } {
     let c = ui.Cmds.new<vein.Msg>()
     vein.update(mut a, move m, mut c)
 }
 
-fn click(mut a: vein.App, x: f32, y: f32, ctrl: bool, shift: bool) needs { vein.Win } {
+fn click(mut a: vein.App, x: f32, y: f32, ctrl: bool, shift: bool) needs { vein.Nat, std.sys.Env, std.sys.Fs } {
     press(mut a, x, y, ctrl, shift)
     send(mut a, .Up { x, y, ctrl, shift })
 }
 
 test "click, ctrl click and shift click select like Explorer" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let a = sample(10)
         click(mut a, 300.0, row_y(a, 3), false, false)
         assert a.tab(0).picked.len() == 1
@@ -42,14 +42,14 @@ test "click, ctrl click and shift click select like Explorer" {
         assert a.tab(0).picked.len() == 4
         click(mut a, 300.0, row_y(a, 4), true, false)
         assert a.tab(0).picked.len() == 3
-        assert !a.tab(0).picked.contains("C:\\t\\file3.txt")
+        assert !a.tab(0).picked.contains("/t/file3.txt")
         click(mut a, 300.0, row_y(a, 0), false, false)
-        assert a.tab(0).chosen() == ["C:\\t\\alpha"]
+        assert a.tab(0).chosen() == ["/t/alpha"]
     }
 }
 
 test "pressing one of several selected items keeps them until release" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let a = sample(10)
         send(mut a, .Do(.SelectAll))
         assert a.tab(0).picked.len() == 12
@@ -61,7 +61,7 @@ test "pressing one of several selected items keeps them until release" {
 }
 
 test "dragging from blank space selects the rows it covers" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let a = sample(10)
         let x = a.w - 60.0
         press(mut a, x, row_y(a, 2), false, false)
@@ -76,35 +76,35 @@ test "dragging from blank space selects the rows it covers" {
 
 test "a folder is a drop target but never for itself" {
     let a = sample(3)
-    let over = a.target_at(300.0, row_y(a, 1), ["C:\\t\\file1.txt"])
-    assert over.dest == "C:\\t\\beta"
-    let own = a.target_at(300.0, row_y(a, 1), ["C:\\t\\beta"])
+    let over = a.target_at(300.0, row_y(a, 1), ["/t/file1.txt"])
+    assert over.dest == "/t/beta"
+    let own = a.target_at(300.0, row_y(a, 1), ["/t/beta"])
     assert own.dest.is_empty()
-    let blank = a.target_at(300.0, a.list_rect(0).bottom() - 5.0, ["C:\\x\\y.txt"])
-    assert blank.dest == "C:\\t"
+    let blank = a.target_at(300.0, a.list_rect(0).bottom() - 5.0, ["/x/y.txt"])
+    assert blank.dest == "/t"
 }
 
-test "files move within a drive and copy across drives" {
-    assert vein.moves_by_default(["C:\\a\\b.txt"], "c:\\z")
-    assert !vein.moves_by_default(["D:\\a\\b.txt"], "C:\\z")
+test "files move within a top-level tree and copy across trees" {
+    assert vein.moves_by_default(["/home/a/b.txt"], "/home/z")
+    assert !vein.moves_by_default(["/mnt/a/b.txt"], "/home/z")
 }
 
 test "arrow keys, shift arrows and typing move the selection" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let a = sample(12)
         send(mut a, .Step { way: .Down, shift: false, ctrl: false })
-        assert a.tab(0).cursor == "C:\\t\\alpha"
+        assert a.tab(0).cursor == "/t/alpha"
         send(mut a, .Step { way: .Down, shift: true, ctrl: false })
         send(mut a, .Step { way: .Down, shift: true, ctrl: false })
         assert a.tab(0).picked.len() == 3
         send(mut a, .Text { text: "f", ns: 5_000_000_000 })
         send(mut a, .Text { text: "ile12", ns: 5_100_000_000 })
-        assert a.tab(0).cursor == "C:\\t\\file12.txt"
+        assert a.tab(0).cursor == "/t/file12.txt"
     }
 }
 
 test "tabs open, switch and close, and the last one stays" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let a = sample(1)
         send(mut a, .Do(.NewTab))
         assert a.panes[0].tabs.len() == 2 && a.panes[0].active == 1
@@ -117,23 +117,23 @@ test "tabs open, switch and close, and the last one stays" {
 }
 
 test "back and forward retrace the way" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let a = sample(1)
-        send(mut a, .Go { path: "C:\\t\\alpha" })
-        send(mut a, .Go { path: "C:\\t\\alpha\\deep" })
+        send(mut a, .Go { path: "/t/alpha" })
+        send(mut a, .Go { path: "/t/alpha/deep" })
         send(mut a, .Do(.Back))
-        assert a.tab(0).path == "C:\\t\\alpha"
+        assert a.tab(0).path == "/t/alpha"
         send(mut a, .Do(.Forward))
-        assert a.tab(0).path == "C:\\t\\alpha\\deep"
+        assert a.tab(0).path == "/t/alpha/deep"
         send(mut a, .Do(.Up))
-        assert a.tab(0).path == "C:\\t\\alpha"
+        assert a.tab(0).path == "/t/alpha"
         // Going up asks for the folder just left to be selected.
-        assert a.tab(0).expect == ["C:\\t\\alpha\\deep"]
+        assert a.tab(0).expect == ["/t/alpha/deep"]
     }
 }
 
 test "search filters at once and escape clears it" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let a = sample(12)
         send(mut a, .Needle { text: "FILE1" })
         assert a.tab(0).shown.len() == 4
@@ -146,7 +146,7 @@ test "search filters at once and escape clears it" {
 }
 
 test "a stale listing is ignored and a refresh keeps the selection" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let a = sample(3)
         click(mut a, 300.0, row_y(a, 2), false, false)
         a.reload(0)
@@ -154,17 +154,17 @@ test "a stale listing is ignored and a refresh keeps the selection" {
         let c = ui.Cmds.new<vein.Msg>()
         vein.got(mut a, .Listed { tab, seq: seq - 1, entries: [], error: 0 }, mut c)
         assert a.tab(0).shown.len() == 5
-        vein.got(mut a, .Listed { tab, seq, entries: [vein.Entry { name: "file1.txt", path: "C:\\t\\file1.txt", kind: .Text }], error: 0 }, mut c)
+        vein.got(mut a, .Listed { tab, seq, entries: [vein.Entry { name: "file1.txt", path: "/t/file1.txt", kind: .Text }], error: 0 }, mut c)
         assert a.tab(0).shown.len() == 1
-        assert a.tab(0).chosen() == ["C:\\t\\file1.txt"]
+        assert a.tab(0).chosen() == ["/t/file1.txt"]
     }
 }
 
 test "the preview waits for a rest, ignores folders and stays in the window" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let a = sample(2)
         a.panes[0].tabs[0].entries[2].name = "pic.png"
-        a.panes[0].tabs[0].entries[2].path = "C:\\t\\pic.png"
+        a.panes[0].tabs[0].entries[2].path = "/t/pic.png"
         send(mut a, .Move { x: 300.0, y: row_y(a, 0), ctrl: false, shift: false })
         assert a.look.state is .Off
         send(mut a, .Move { x: 900.0, y: row_y(a, 2), ctrl: false, shift: false })
@@ -178,7 +178,7 @@ test "the preview waits for a rest, ignores folders and stays in the window" {
 }
 
 test "scrolling stops at both ends and the thumb follows" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let a = sample(100)
         let r = a.list_rect(0)
         send(mut a, .Wheel { x: 400.0, y: 300.0, dy: 99999.0 })
@@ -190,9 +190,9 @@ test "scrolling stops at both ends and the thumb follows" {
 }
 
 test "new folder is real, gets a rename box, and can be undone" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let t = std.r#test.TempDir.with_prefix("vein")?
-        let root = t.path().replace("/", "\\")
+        let root = t.path()
         let a = sample(0)
         a.panes[0].tabs[0].path = root.clone()
         send(mut a, .Do(.NewFolder))
@@ -210,17 +210,17 @@ test "new folder is real, gets a rename box, and can be undone" {
 }
 
 test "the droplet bookmarks a folder and clicking again removes it" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let a = sample(2)
         send(mut a, .Do(.Bookmark))
-        assert a.favourites == ["C:\\t"]
+        assert a.favourites == ["/t"]
         send(mut a, .Do(.Bookmark))
         assert a.favourites.is_empty()
         let r = a.list_rect(0)
         let (m, k, s) = vein.column_widths(r.w)
         let x = r.right() - m - k - s - 30.0
         click(mut a, x, row_y(a, 1), false, false)
-        assert a.favourites == ["C:\\t\\beta"]
+        assert a.favourites == ["/t/beta"]
         assert a.tab(0).picked.is_empty()
         // Files have no droplet, so the same spot just selects them.
         click(mut a, x, row_y(a, 2), false, false)
@@ -230,7 +230,7 @@ test "the droplet bookmarks a folder and clicking again removes it" {
 }
 
 test "settings switch the theme and the background, and Escape closes them" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let a = sample(1)
         send(mut a, .Do(.Settings))
         assert a.ask is .Settings
@@ -244,15 +244,15 @@ test "settings switch the theme and the background, and Escape closes them" {
 }
 
 test "a chosen background loads, a broken one falls back, and the drop comes back" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let a = sample(1)
         a.backdrop.on = false
         let c = ui.Cmds.new<vein.Msg>()
-        vein.got(mut a, .Picked { path: "C:\\t\\a.png" }, mut c)
+        vein.got(mut a, .Picked { path: "/t/a.png" }, mut c)
         assert a.backdrop.on && a.reqs.len() == 1
-        vein.got(mut a, .Backdrop { path: "C:\\old.png", image: .Some(vein.Pixels { w: 1, h: 1, rgba: [1, 2, 3, 4] }) }, mut c)
+        vein.got(mut a, .Backdrop { path: "/old.png", image: .Some(vein.Pixels { w: 1, h: 1, rgba: [1, 2, 3, 4] }) }, mut c)
         assert a.backdrop.pixels.is_none()
-        vein.got(mut a, .Backdrop { path: "C:\\t\\a.png", image: .None }, mut c)
+        vein.got(mut a, .Backdrop { path: "/t/a.png", image: .None }, mut c)
         assert a.backdrop.failed && a.toast_bad
         send(mut a, .Do(.DropBackdrop))
         assert a.backdrop.path.is_empty() && !a.backdrop.failed
@@ -301,58 +301,58 @@ test "the drop is dithered in one colour and a picture is cropped from its middl
 }
 
 test "a session saved before themes existed still loads" {
-    let s = std.json.decode<vein.Saved>("{\"panes\":[],\"focus\":0,\"favourites\":[\"C:\\\\t\"],\"hidden\":true}")?
-    assert s.hidden && s.previews && s.backdrop && s.theme == "Dark" && s.favourites.len() == 1
+    let s = std.json.decode<vein.Saved>("{\"panes\":[],\"focus\":0,\"favourites\":[\"//t\"],\"hidden\":true}")?
+    assert s.hidden && s.previews && s.backdrop && s.theme == "Omarchy" && s.favourites.len() == 1
 }
 
 test "folders that open become the recent ones, newest first" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let a = sample(1)
         let c = ui.Cmds.new<vein.Msg>()
-        for path in ["C:\\a", "C:\\b", "c:\\A"] { a.visited(path) }
-        assert a.recent == ["c:\\A", "C:\\b"]
+        for path in ["/a", "/b", "/a"] { a.visited(path) }
+        assert a.recent == ["/a", "/b"]
         // A folder that could not be opened is not remembered, one that could is.
         a.panes[0].tabs[0].loading = true
         a.panes[0].tabs[0].seq = 9
         let id = a.tab(0).id
-        vein.got(mut a, .Listed { tab: id, seq: 9, entries: [], error: 5 }, mut c)
+        vein.got(mut a, .Listed { tab: id, seq: 9, entries: [], error: 13 }, mut c)
         assert a.recent.len() == 2
         a.panes[0].tabs[0].loading = true
         vein.got(mut a, .Listed { tab: id, seq: 9, entries: [], error: 0 }, mut c)
-        assert a.recent[0] == "C:\\t" && a.dirty
-        for i in 0..40 { a.visited("D:\\$i") }
+        assert a.recent[0] == "/t" && a.dirty
+        for i in 0..40 { a.visited("/d$i") }
         assert a.recent.len() == vein.MAX_RECENT
     }
 }
 
 test "the taskbar menu lists favourites, then recent folders that are not favourites" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let a = sample(1)
         let c = ui.Cmds.new<vein.Msg>()
-        a.toggle_pin("C:\\b")
-        for path in ["C:\\a", "C:\\b"] { a.visited(path) }
+        a.toggle_pin("/b")
+        for path in ["/a", "/b"] { a.visited(path) }
         a.reqs = []
         a.refresh_jump()
         assert a.reqs.len() == 1
-        assert a.reqs[0] is .Jump { favourites, recent } && favourites == ["C:\\b"] && recent == ["C:\\a"]
+        assert a.reqs[0] is .Jump { favourites, recent } && favourites == ["/b"] && recent == ["/a"]
         // Nothing to do while the folders stay the same.
         a.refresh_jump()
         assert a.reqs.len() == 1
         // Taking entries off the menu keeps the bookmark itself.
-        vein.got(mut a, .Unlisted { path: "C:\\b" }, mut c)
-        vein.got(mut a, .Unlisted { path: "C:\\a" }, mut c)
-        assert a.is_pinned("C:\\b") && a.recent.is_empty()
+        vein.got(mut a, .Unlisted { path: "/b" }, mut c)
+        vein.got(mut a, .Unlisted { path: "/a" }, mut c)
+        assert a.is_pinned("/b") && a.recent.is_empty()
         a.refresh_jump()
         assert a.reqs[1] is .Jump { favourites, recent } && favourites.is_empty() && recent.is_empty()
         // Bookmarking it again brings it back.
-        a.toggle_pin("C:\\b")
-        a.toggle_pin("C:\\b")
+        a.toggle_pin("/b")
+        a.toggle_pin("/b")
         assert a.unlisted.is_empty()
     }
 }
 
 test "two windows keep each other's bookmarks, and only the first one's tabs" {
-    let tabs: Vec<vein.SavedPane> = [vein.SavedPane { tabs: [vein.SavedTab { path: "C:\\first" }] }]
+    let tabs: Vec<vein.SavedPane> = [vein.SavedPane { tabs: [vein.SavedTab { path: "/first" }] }]
     let base = vein.Saved { favourites: ["a", "b"], recent: ["r"] }
     // Meanwhile the other window removed b and added c.
     let disk = vein.Saved { favourites: ["a", "c"], recent: ["s", "r"], panes: tabs }
@@ -360,7 +360,7 @@ test "two windows keep each other's bookmarks, and only the first one's tabs" {
     let second = vein.blended(mine.clone(), base, disk, true)
     assert second.favourites == ["a", "d", "c"]
     assert second.recent == ["t", "r", "s"]
-    assert second.theme == "Light" && second.panes[0].tabs[0].path == "C:\\first"
+    assert second.theme == "Light" && second.panes[0].tabs[0].path == "/first"
     let first = vein.blended(mine.clone(), base, disk, false)
     assert first.panes[0].tabs.is_empty()
 }

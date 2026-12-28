@@ -26,19 +26,19 @@ test "orientation is read from both byte orders and junk is ignored" {
 }
 
 test "sessions survive a round trip" {
-    let s = vein.Saved { panes: [vein.SavedPane { tabs: [vein.SavedTab { path: "C:\\", grid: true }], active: 0 }], favourites: ["C:\\x"], hidden: true }
+    let s = vein.Saved { panes: [vein.SavedPane { tabs: [vein.SavedTab { path: "/", grid: true }], active: 0 }], favourites: ["/x"], hidden: true }
     let back = std.json.decode<vein.Saved>(std.json.encode(s))?
-    assert back.panes[0].tabs[0].path == "C:\\"
+    assert back.panes[0].tabs[0].path == "/"
     assert back.panes[0].tabs[0].grid
-    assert back.favourites[0] == "C:\\x"
+    assert back.favourites[0] == "/x"
 }
 
 test "search walks subfolders and skips what the window already lists" {
-    provide { std.sys.Host, vein.Win, std.tasks.PoolTasks } {
+    provide { std.sys.Host, vein.Nat, std.tasks.PoolTasks } {
         let t = std.r#test.TempDir.with_prefix("vein")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let root = t.path().replace("/", "\\")
-        let deep = vein.join(root, "one\\two")
+        let root = t.path()
+        let deep = vein.join(root, "one/two")
         std.sys.Fs.make_dir_all(deep)?
         std.sys.write_text(vein.join(root, "blood.txt"), "")?
         std.sys.write_text(vein.join(deep, "My BLOOD.txt"), "")?

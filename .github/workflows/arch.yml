@@ -1,0 +1,124 @@
+name: Deploy Arch Linux
+
+run-name: Deploy Arch Linux ${{ inputs.tag || github.ref_name }}
+
+# Builds the Linux binary + AppImage for a tag and attaches them to that
+# tag's GitHub release (the Windows release workflow owns creating the
+# release; this one waits for it, then uploads). Started by
+# tools/deploy.sh / tools/deploy.ps1 alongside the Windows release, and
+# also by pushing a v* tag. If the AUR_SSH_PRIVATE_KEY secret is set, it
+# also updates the vein-bin package on the AUR.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build and publish
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: arch-release-${{ inputs.tag || github.ref_name }}
+
+env:
+  BLOOD_VERSION: "0.0.25"
+  WGPU_VERSION: "v29.0.1.1"
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    container: archlinux/archlinux:latest
+    steps:
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --noconfirm git clang curl python base-devel \
+            wayland libxcb xkbcommon harfbuzz freetype2 fontconfig dbus \
+            glibc
+
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
+
+      - name: Install Blood
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/anomalyco/blood/v$BLOOD_VERSION/tools/install/install.sh" -o /tmp/install.sh
+          sh /tmp/install.sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+
+      - name: Install wgpu-native v29 into /usr/local
+        run: |
+          arch=x86_64
+          [ "$(uname -m)" = "aarch64" ] && arch=aarch64
+          curl -fsSL "https://github.com/gfx-rs/wgpu-native/releases/download/$WGPU_VERSION/wgpu-linux-$arch-release.zip" -o /tmp/wgpu.zip
+          python3 -c "import zipfile; zipfile.ZipFile('/tmp/wgpu.zip').extractall('/tmp/wgpu-x')"
+          install -Dm644 /tmp/wgpu-x/include/webgpu/webgpu.h /usr/local/include/webgpu/webgpu.h
+          install -Dm644 /tmp/wgpu-x/include/webgpu/wgpu.h /usr/local/include/webgpu/wgpu.h
+          install -Dm755 /tmp/wgpu-x/lib/libwgpu_native.so /usr/local/lib/libwgpu_native.so
+
+      - name: Fetch, test and build
+        run: |
+          # Find libwgpu_native beside the binary (AppImage usr/lib, tarball lib/),
+          # with /usr/local/lib as the system fallback.
+          cat > build/rpath-cc <<'EOF'
+          #!/bin/sh
+          exec clang -Wl,-rpath,'$ORIGIN/../lib' -Wl,-rpath,'$ORIGIN/lib' -Wl,-rpath,/usr/local/lib "$@"
+          EOF
+          chmod +x build/rpath-cc
+          export BLOOD_CC="$PWD/build/rpath-cc"
+          blood pkg fetch
+          blood test
+          blood build --release -o build/omavein
+          strip build/omavein
+
+      - name: Package binary tarball and AppImage
+        run: |
+          version="${TAG#v}"
+          ./tools/build-appimage.sh build/omavein "build/Omavein-$version-x86_64.AppImage"
+          dist="build/omavein-$version-linux-x86_64"
+          mkdir -p "$dist/lib" "$dist/share/applications" "$dist/share/icons/hicolor/256x256/apps"
+          install -Dm755 build/omavein "$dist/omavein"
+          install -Dm755 /usr/local/lib/libwgpu_native.so "$dist/lib/libwgpu_native.so"
+          install -Dm644 packaging/omavein.desktop "$dist/share/applications/omavein.desktop"
+          install -Dm644 docs/logo.png "$dist/share/icons/hicolor/256x256/apps/omavein.png"
+          tar -czf "build/omavein-$version-linux-x86_64.tar.gz" -C build "omavein-$version-linux-x86_64"
+          cp build/omavein "build/omavein-linux-x86_64"
+          chmod +x "build/omavein-linux-x86_64"
+          (cd build && sha256sum "Omavein-$version-x86_64.AppImage" "omavein-$version-linux-x86_64.tar.gz" "omavein-linux-x86_64" > SHA256SUMS-linux.txt)
+          ls -lh build
+
+      - name: Upload to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${TAG#v}"
+          assets="build/Omavein-$version-x86_64.AppImage build/omavein-$version-linux-x86_64.tar.gz build/omavein-linux-x86_64 build/SHA256SUMS-linux.txt"
+          # The Windows release workflow creates the release; give it time, then create it ourselves if needed.
+          for attempt in $(seq 1 24); do
+            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then break; fi
+            sleep 10
+          done
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" $assets --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            notes=$(awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {in_s=1; next} /^## \[/ {in_s=0} in_s' CHANGELOG.md)
+            gh release create "$TAG" $assets --repo "$GITHUB_REPOSITORY" --title "Omavein $TAG" --notes "$notes" --verify-tag
+          fi
+
+      - name: Publish vein-bin to the AUR
+        if: ${{ secrets.AUR_SSH_PRIVATE_KEY != '' }}
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        run: |
+          version="${TAG#v}"
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > ~/.ssh/aur_key
+          chmod 600 ~/.ssh/aur_key
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          ./tools/aur-publish.sh "$version" "build/omavein-$version-linux-x86_64.tar.gz"

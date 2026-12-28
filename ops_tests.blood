@@ -3,12 +3,12 @@ namespace vein.ops_tests
 
 priv struct Box2 { root: str, a: str, b: str }
 
-priv fn setup(root: str) -> Box2 needs { vein.Win } {
-    let base = root.replace("/", "\\")
+priv fn setup(root: str) -> Box2 needs { vein.Nat } {
+    let base = root.clone()
     let a = vein.join(base, "a")
     let b = vein.join(base, "b")
-    assert vein.Win.mkdir(a) == 0
-    assert vein.Win.mkdir(b) == 0
+    assert vein.Nat.mkdir(a) == 0
+    assert vein.Nat.mkdir(b) == 0
     Box2 { root: move base, a: move a, b: move b }
 }
 
@@ -16,7 +16,7 @@ priv fn write(p: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } 
 priv fn read(p: str) -> str needs { std.sys.Fs } { std.sys.Fs.read_text(p) ?? "<missing>" }
 
 test "copy keeps both, and undo removes only the copy" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let t = std.r#test.TempDir.with_prefix("vein")?
         defer std.r#test.TempDir.close_quiet(move t)
         let d = setup(t.path())
@@ -34,7 +34,7 @@ test "copy keeps both, and undo removes only the copy" {
 }
 
 test "copying into the same folder makes a numbered copy" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let t = std.r#test.TempDir.with_prefix("vein")?
         defer std.r#test.TempDir.close_quiet(move t)
         let d = setup(t.path())
@@ -46,7 +46,7 @@ test "copying into the same folder makes a numbered copy" {
 }
 
 test "replace swaps the content and leaves no temporary file" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let t = std.r#test.TempDir.with_prefix("vein")?
         defer std.r#test.TempDir.close_quiet(move t)
         let d = setup(t.path())
@@ -61,14 +61,14 @@ test "replace swaps the content and leaves no temporary file" {
 }
 
 test "folders merge on replace and moves undo" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let t = std.r#test.TempDir.with_prefix("vein")?
         defer std.r#test.TempDir.close_quiet(move t)
         let d = setup(t.path())
         let src = vein.join(d.a, "dir")
         let dst = vein.join(d.b, "dir")
-        assert vein.Win.mkdir(src) == 0
-        assert vein.Win.mkdir(dst) == 0
+        assert vein.Nat.mkdir(src) == 0
+        assert vein.Nat.mkdir(dst) == 0
         write(vein.join(src, "s.txt"), "s")?
         write(vein.join(dst, "d.txt"), "d")?
         assert vein.clashes([src.clone()], d.b) == 1
@@ -85,7 +85,7 @@ test "folders merge on replace and moves undo" {
 }
 
 test "a folder never goes inside itself, and skip leaves things alone" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let t = std.r#test.TempDir.with_prefix("vein")?
         defer std.r#test.TempDir.close_quiet(move t)
         let d = setup(t.path())
@@ -102,7 +102,7 @@ test "a folder never goes inside itself, and skip leaves things alone" {
 }
 
 test "rename refuses to land on another file" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let t = std.r#test.TempDir.with_prefix("vein")?
         defer std.r#test.TempDir.close_quiet(move t)
         let d = setup(t.path())
@@ -121,7 +121,7 @@ test "rename refuses to land on another file" {
 }
 
 test "listing and measuring see unicode names and nested sizes" {
-    provide { std.sys.Host, vein.Win } {
+    provide { std.sys.Host, vein.Nat } {
         let t = std.r#test.TempDir.with_prefix("vein")?
         defer std.r#test.TempDir.close_quiet(move t)
         let d = setup(t.path())

@@ -201,7 +201,7 @@ uint64_t vein_places(void) {
     return (uint64_t)(uintptr_t)b;
 }
 
-// Records: u8 letter, u64 total, u64 free, label NUL. Unready drives are left out.
+// Records: u64 total, u64 free, path NUL, label NUL. Unready drives are left out.
 uint64_t vein_drives(void) {
     Blob *b = blob_new();
     if (!b) return 0;
@@ -215,12 +215,13 @@ uint64_t vein_drives(void) {
         if (!GetDiskFreeSpaceExW(root, &avail, &total, NULL)) continue;
         wchar_t label[MAX_PATH + 1] = {0};
         GetVolumeInformationW(root, label, MAX_PATH + 1, NULL, NULL, NULL, NULL, 0);
-        uint8_t letter = (uint8_t)('A' + i);
         uint64_t t = total.QuadPart, f = avail.QuadPart;
-        blob_put(b, &letter, 1);
+        char pathbuf[8];
+        snprintf(pathbuf, sizeof pathbuf, "%c:/", (char)('A' + i));
         blob_put(b, &t, 8);
         blob_put(b, &f, 8);
-        blob_put_wide(b, label);
+        blob_put(b, pathbuf, strlen(pathbuf) + 1);
+        blob_put_wide(b, label[0] ? label : root);
     }
     SetThreadErrorMode(old, NULL);
     return (uint64_t)(uintptr_t)b;
@@ -654,6 +655,14 @@ void vein_watch(uint32_t slot, const uint8_t *path, size_t n) {
     SetEvent(g_watch_ctl);
 }
 uint32_t vein_watch_take(void) { return (uint32_t)InterlockedExchange(&g_watch_hits, 0); }
+
+// The working directory as a blob (path plus its NUL), empty on failure.
+uint64_t vein_cwd(void) {
+    wchar_t buf[MAX_PATH];
+    Blob *b = blob_new();
+    if (b && GetCurrentDirectoryW(MAX_PATH, buf)) blob_put_wide(b, buf);
+    return (uint64_t)(uintptr_t)b;
+}
 
 // ---------------------------------------------------------------- one window for folders sent by the taskbar
 

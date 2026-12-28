@@ -173,7 +173,7 @@ pub struct App {
     /// Folders opened lately, newest first.
     pub recent: Vec<str> = []
     pub unlisted: Vec<str> = []
-    /// What the taskbar menu was last built from.
+    /// What the jump list was last built from.
     pub jump_key: str = ""
     /// The session as this window last saved or loaded it.
     pub synced: Saved = Saved {}
@@ -181,6 +181,8 @@ pub struct App {
     pub second: bool = false
     pub hidden: bool = false
     pub theme: Theme = .Dark
+    /// The synced Omarchy palette, when one was loaded. Only used by the Omarchy theme.
+    pub omarchy: Option<Palette> = .None
     pub previews: bool = true
     pub backdrop: Backdrop = Backdrop {}
     pub icons: Vec<ui.ImageId> = []
@@ -397,7 +399,7 @@ pub fn App.side_rows(a: App) -> Vec<SideRow> {
     }
     out.push(SideRow { label: "Places" })
     for p in a.places { out.push(SideRow { label: p.name.clone(), path: p.path.clone() }) }
-    out.push(SideRow { label: "Drives" })
+    out.push(SideRow { label: "Devices" })
     for d in a.drives {
         let used = if d.total == 0 { 0.0 } else { 1.0 - d.free.to_f32() / d.total.to_f32() }
         out.push(SideRow { label: d.name.clone(), path: d.path.clone(), kind: .Drive, used })
@@ -448,11 +450,22 @@ pub fn App.target_at(a: App, x: f32, y: f32, paths: [str]) -> Target {
     Target { dest: move dest, spot: snug }
 }
 
-/// Windows' own default: moving within a drive, copying across drives.
+/// The usual desktop default: moving within one top-level tree (`/home`, `/mnt`, ...), copying across trees.
+/// The native layer still falls back to copy+delete across devices, so a wrong guess here only changes the gesture.
 pub fn moves_by_default(sources: [str], dest: str) -> bool {
-    if sources.is_empty() || dest.len() < 2 { return false }
-    for s in sources { if s.len() < 2 || !std.text.eq_ignore_ascii_case(s[0..2], dest[0..2]) { return false } }
+    if sources.is_empty() { return false }
+    let top = top_segment(dest)
+    if top.is_empty() { return false }
+    for s in sources { if top_segment(s) != top { return false } }
     true
+}
+
+priv fn top_segment(p: str) -> str {
+    let s = if p.starts_with("/") { p[1..p.len()].clone() } else { p.clone() }
+    for i in 0..s.len() {
+        if s.byte(i) == '/' { return s[0..i].clone() }
+    }
+    s
 }
 
 /// Top left of the preview: beside the pointer, flipped or pushed back so it stays in the window.

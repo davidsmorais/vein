@@ -2,12 +2,12 @@
 namespace vein
 
 @derive(Copy, Eq)
-pub enum Theme { Dark, Darker, Light }
+pub enum Theme { Dark, Darker, Light, Omarchy }
 
-pub const THEMES: u64 = 3
+pub const THEMES: u64 = 4
 
 pub fn theme_at(i: u64) -> Theme {
-    let all: [Theme; 3] = [.Dark, .Darker, .Light]
+    let all: [Theme; 4] = [.Dark, .Darker, .Light, .Omarchy]
     all[i]
 }
 
@@ -17,6 +17,7 @@ pub fn Theme.name(t: Theme) -> str {
         .Dark => "Dark"
         .Darker => "Darker"
         .Light => "Light"
+        .Omarchy => "Omarchy"
     }
 }
 
@@ -26,7 +27,7 @@ pub fn theme_named(name: str) -> Theme {
     .Dark
 }
 
-@derive(Copy)
+@derive(Copy, Eq)
 pub struct Palette {
     pub bg: u32
     pub surface: u32
@@ -48,11 +49,126 @@ pub fn Theme.palette(t: Theme) -> Palette {
         .Dark => Palette { bg: 0x140a0c, surface: 0x1d0f12, raised: 0x2a1418, line: 0x3b1a20, text: 0xf3e3e1, muted: 0xa98a88, accent: 0xd4213d, accent_hover: 0xec3a55, picked: 0x5a1420, edge: 0x8c2434, hover: 0x2c1519, drop: 0x38101a }
         .Darker => Palette { bg: 0x040102, surface: 0x090304, raised: 0x140709, line: 0x2a1015, text: 0xeadad8, muted: 0x967b7b, accent: 0xc01a35, accent_hover: 0xdc3049, picked: 0x450d18, edge: 0x7a1c2b, hover: 0x1a090c, drop: 0x26070e }
         .Light => Palette { bg: 0xfffaf9, surface: 0xf8e9e7, raised: 0xffffff, line: 0xe6cbc9, text: 0x2a0d12, muted: 0x7a5658, accent: 0xc2152f, accent_hover: 0xa50f26, picked: 0xf5c3c8, edge: 0xd8707d, hover: 0xfbe4e3, drop: 0xf6d5d5 }
+        // Without an Omarchy theme file to sync from, this is just the Dark palette.
+        .Omarchy => Palette { bg: 0x140a0c, surface: 0x1d0f12, raised: 0x2a1418, line: 0x3b1a20, text: 0xf3e3e1, muted: 0xa98a88, accent: 0xd4213d, accent_hover: 0xec3a55, picked: 0x5a1420, edge: 0x8c2434, hover: 0x2c1519, drop: 0x38101a }
     }
 }
 
 /// The stroke colour of toolbar symbols.
 pub fn Theme.stroke(t: Theme) -> str { if t is .Light { "#54262d" } else { "#e9cfcb" } }
+
+/// 0 (black) to 1 (white), perceived.
+pub fn luminance(c: u32) -> f32 {
+    let r = ((c >> 16) & 255).to_f32() / 255.0
+    let g = ((c >> 8) & 255).to_f32() / 255.0
+    let b = (c & 255).to_f32() / 255.0
+    0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/// `a` blended toward `b` by `t` (0 keeps `a`, 1 gives `b`).
+priv fn mix_chan(x: u32, y: u32, t: f32) -> u32 { (x.to_f32() * (1.0 - t) + y.to_f32() * t).to_u64().to_u32() }
+
+pub fn mix(a: u32, b: u32, t: f32) -> u32 {
+    let r = mix_chan((a >> 16) & 255, (b >> 16) & 255, t)
+    let g = mix_chan((a >> 8) & 255, (b >> 8) & 255, t)
+    let bl = mix_chan(a & 255, b & 255, t)
+    (r << 16) | (g << 8) | bl
+}
+
+/// The stroke colour that reads on this palette.
+pub fn Palette.stroke(p: Palette) -> str { if luminance(p.bg) > 0.55 { "#54262d" } else { "#e9cfcb" } }
+
+/// `#rrggbb` to a colour, or `.None` for anything else.
+pub fn hex_color(s: str) -> Option<u32> {
+    let t = s.trim()
+    let t = if t.starts_with("\"") && t.ends_with("\"") && t.len() >= 2 { t[1..t.len() - 1].clone() } else { t }
+    let t = if t.starts_with("#") { t[1..t.len()].clone() } else { t }
+    if t.len() != 6 { return .None }
+    let v: u32 = 0
+    for i in 0..6 {
+        let b = t.byte(i)
+        let d = if b >= '0' && b <= '9' { (b - '0').to_u32() } else if b >= 'a' && b <= 'f' { (b - 'a' + 10).to_u32() } else if b >= 'A' && b <= 'F' { (b - 'A' + 10).to_u32() } else { return .None }
+        v = (v << 4) | d
+    }
+    .Some(v)
+}
+
+/// The `key = "#rrggbb"` lines of a colours file. Only hex values are kept.
+pub fn parse_colors(text: str) -> Map<str, u32> {
+    let out: Map<str, u32> = Map.new()
+    for line in text.lines() {
+        if (try line.find("=")).ok() is .Some(eq) {
+            let key = line[0..eq].trim()
+            let value = line[eq + 1..line.len()].trim()
+            if hex_color(value) is .Some(c) { let _ = out.insert(key.clone(), c) }
+        }
+    }
+    out
+}
+
+priv fn pick(m: Map<str, u32>, keys: [str], fallback: u32) -> u32 {
+    for k in keys {
+        if m.lookup(k) is .Some(c) { return c }
+    }
+    fallback
+}
+
+/// A palette derived from an Omarchy theme's colours, filling what the theme
+/// does not name (staged themes often carry only background/foreground/accent).
+pub fn palette_from_colors(m: Map<str, u32>) -> Option<Palette> {
+    let .Some(bg) = m.lookup("background") else { return .None }
+    let fg = pick(m, ["foreground"], 0xf3e3e1)
+    let accent = pick(m, ["accent", "selection_background", "color4", "color12"], 0xd4213d)
+    let surface = pick(m, ["lighter_background"], mix(bg, fg, 0.055))
+    let raised = pick(m, ["raised"], mix(surface, fg, 0.07))
+    let muted = pick(m, ["muted", "dark_foreground"], mix(fg, bg, 0.45))
+    let line = pick(m, ["muted", "color8"], mix(fg, bg, 0.78))
+    let light = luminance(bg) > 0.55
+    let picked = if light { mix(accent, bg, 0.78) } else { pick(m, ["selection"], mix(accent, bg, 0.42)) }
+    .Some(Palette {
+        bg,
+        surface,
+        raised,
+        line,
+        text: fg,
+        muted,
+        accent,
+        accent_hover: pick(m, ["bright_accent"], mix(accent, 0xffffff, 0.18)),
+        picked,
+        edge: if light { mix(accent, bg, 0.45) } else { mix(accent, bg, 0.22) },
+        hover: mix(surface, fg, 0.06),
+        drop: mix(accent, bg, 0.8),
+    })
+}
+
+/// The colours to draw with: the synced Omarchy palette when that theme is
+/// chosen and one was loaded, otherwise the theme's own palette.
+pub fn App.palette(a: App) -> Palette {
+    if a.theme is .Omarchy {
+        if a.omarchy is .Some(p) { return p }
+    }
+    a.theme.palette()
+}
+
+/// Where the current Omarchy theme keeps its colours, if it can be found.
+pub fn omarchy_colors_path() -> Option<str> needs { std.sys.Env } {
+    let state = std.sys.Env.var("XDG_STATE_HOME") ?? join(std.sys.Env.var("HOME") ?? "/home", ".local/state")
+    let staged = join(join(join(join(state, "omarchy"), "current"), "theme"), "colors.toml")
+    .Some(staged)
+}
+
+/// The folder holding the current theme, watched so a theme switch repaints live.
+pub fn omarchy_theme_dir() -> Option<str> needs { std.sys.Env } {
+    let .Some(p) = omarchy_colors_path() else { return .None }
+    parent(p)
+}
+
+/// The palette of the theme Omarchy is currently wearing, if one can be read.
+pub fn omarchy_palette() -> Option<Palette> needs { std.sys.Env, std.sys.Fs } {
+    let .Some(path) = omarchy_colors_path() else { return .None }
+    let text = std.sys.Fs.read_text(path) catch { _ => return .None }
+    palette_from_colors(parse_colors(text))
+}
 
 pub struct Backdrop {
     pub on: bool = true

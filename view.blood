@@ -46,7 +46,7 @@ priv fn box_at(mut v: ui.View<Msg>, key: str, x: f32, y: f32, w: f32, h: f32, st
 
 /// A toolbar button. A disabled one is drawn faint and does nothing.
 priv fn tool(mut v: ui.View<Msg>, a: App, key: str, name: str, g: Glyph, on: bool, lit: bool, cmd: Cmd) {
-    let c = a.theme.palette()
+    let c = a.palette()
     let style = v.style(ui.Style {
         bg: .Some(if lit { rgb(c.picked) } else { ui.Color.clear() })
         hover_bg: .Some(if on { rgb(c.line) } else { ui.Color.clear() })
@@ -75,7 +75,7 @@ priv fn push_button(mut v: ui.View<Msg>, c: Palette, key: str, label: str, stron
 // ---------------------------------------------------------------- top bar
 
 priv fn bar(mut v: ui.View<Msg>, a: App) {
-    let c = a.theme.palette()
+    let c = a.palette()
     let t = a.tab(a.focus)
     let style = v.style(ui.Style { bg: .Some(rgb(c.surface)) })
     v.row("bar", ui.Box { style, h: px(BAR_H), gap: 2.0, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
@@ -98,7 +98,7 @@ priv fn bar(mut v: ui.View<Msg>, a: App) {
 }
 
 priv fn path_bar(mut v: ui.View<Msg>, a: App, width: f32) {
-    let c = a.theme.palette()
+    let c = a.palette()
     if a.typing is .Some(typed) {
         let style = v.style(ui.Style { bg: .Some(rgb(c.bg)), color: .Some(rgb(c.text)), border_w: 1.0, border: .Some(rgb(c.accent)), radius: 7.0, pad: ui.Insets.xy(10.0, 7.0), font: face(13.5, false) })
         v.field("path", "Folder path", typed, ui.FieldSpec { w: px(width), h: px(34.0), style }) { move s => Msg.PathText { text: move s } }
@@ -132,7 +132,7 @@ priv fn path_bar(mut v: ui.View<Msg>, a: App, width: f32) {
 }
 
 priv fn search_box(mut v: ui.View<Msg>, a: App) {
-    let c = a.theme.palette()
+    let c = a.palette()
     let t = a.tab(a.focus)
     let on = !t.needle.is_empty()
     let font = face(13.5, false)
@@ -154,7 +154,7 @@ priv fn search_box(mut v: ui.View<Msg>, a: App) {
 // ---------------------------------------------------------------- sidebar
 
 priv fn sidebar(mut v: ui.View<Msg>, a: App) {
-    let c = a.theme.palette()
+    let c = a.palette()
     let style = v.style(ui.Style { bg: .Some(rgb(c.surface)), clip_children: true })
     let rows = a.side_rows()
     v.col("side", ui.Box { style, w: px(SIDE_W), h: .Fill, pad: ui.Insets { top: 6.0 } }) { mut v =>
@@ -188,12 +188,12 @@ priv fn sidebar(mut v: ui.View<Msg>, a: App) {
 // ---------------------------------------------------------------- panes
 
 /// The list's own background, or nothing where a picture shows through.
-priv fn paper(a: App) -> ui.Color { if a.backdrop.on { ui.Color.clear() } else { rgb(a.theme.palette().bg) } }
+priv fn paper(a: App) -> ui.Color { if a.backdrop.on { ui.Color.clear() } else { rgb(a.palette().bg) } }
 
 /// The picture behind the lists: the drop in the middle, or a chosen image filling the space.
 priv fn backdrop(mut v: ui.View<Msg>, a: App) {
     if !a.backdrop.on || a.backdrop.image.is_none() { return }
-    let c = a.theme.palette()
+    let c = a.palette()
     let clip = v.style(ui.Style { clip_children: true })
     let veil = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(c.bg, if a.theme is .Light { 0.8 } else { 0.72 })) })
     at(mut v, "back", SIDE_W, BAR_H) { mut v =>
@@ -205,7 +205,7 @@ priv fn backdrop(mut v: ui.View<Msg>, a: App) {
 }
 
 priv fn tab_strip(mut v: ui.View<Msg>, a: App, p: u64) {
-    let c = a.theme.palette()
+    let c = a.palette()
     let w = a.tab_width(p)
     let style = v.style(ui.Style { bg: .Some(rgb(c.surface)), clip_children: true })
     v.row("tabs", ui.Box { style, h: px(TABS_H) }) { mut v =>
@@ -235,7 +235,7 @@ priv fn tab_strip(mut v: ui.View<Msg>, a: App, p: u64) {
 }
 
 priv fn header(mut v: ui.View<Msg>, a: App, p: u64, width: f32) {
-    let c = a.theme.palette()
+    let c = a.palette()
     let t = a.tab(p)
     let (m, k, s) = column_widths(width)
     let style = v.style(ui.Style { bg: .Some(paper(a)) })
@@ -262,7 +262,7 @@ priv fn when_text(ns: i64) -> str needs { std.sys.Clock } {
 }
 
 priv fn row_style(a: App, t: Tab, e: Entry, spot: Spot) -> ui.Style {
-    let c = a.theme.palette()
+    let c = a.palette()
     let picked = t.picked.contains(e.path)
     ui.Style {
         bg: .Some(if picked { rgb(c.picked) } else if a.hover == spot && a.drag is .Idle { rgb(c.hover) } else { ui.Color.clear() })
@@ -274,7 +274,7 @@ priv fn row_style(a: App, t: Tab, e: Entry, spot: Spot) -> ui.Style {
 }
 
 priv fn details_row(mut v: ui.View<Msg>, a: App, p: u64, ix: u64, width: f32) needs { std.sys.Clock } {
-    let c = a.theme.palette()
+    let c = a.palette()
     let t = a.tab(p)
     let e = t.at(ix)
     let (m, k, s) = column_widths(width)
@@ -301,7 +301,7 @@ priv fn details_row(mut v: ui.View<Msg>, a: App, p: u64, ix: u64, width: f32) ne
 }
 
 priv fn tile(mut v: ui.View<Msg>, a: App, p: u64, ix: u64) {
-    let c = a.theme.palette()
+    let c = a.palette()
     let t = a.tab(p)
     let e = t.at(ix)
     let style = v.style(row_style(a, t, e, .Row { pane: p, ix }))
@@ -315,7 +315,7 @@ priv fn tile(mut v: ui.View<Msg>, a: App, p: u64, ix: u64) {
 }
 
 priv fn listing(mut v: ui.View<Msg>, a: App, p: u64) needs { std.sys.Clock } {
-    let c = a.theme.palette()
+    let c = a.palette()
     let t = a.tab(p)
     let r = a.list_rect(p)
     let h = t.row_height()
@@ -359,7 +359,7 @@ priv fn empty_note(mut v: ui.View<Msg>, c: Palette, t: Tab) {
 }
 
 priv fn footer(mut v: ui.View<Msg>, a: App, p: u64, width: f32) {
-    let c = a.theme.palette()
+    let c = a.palette()
     let t = a.tab(p)
     let text = plural(t.shown.len(), "item", "items")
     // A search can hide selected files, and those are left alone, so they do not count.
@@ -394,7 +394,7 @@ priv fn pane(mut v: ui.View<Msg>, a: App, p: u64) needs { std.sys.Clock } {
 // ---------------------------------------------------------------- things on top
 
 priv fn rename_field(mut v: ui.View<Msg>, a: App) {
-    let c = a.theme.palette()
+    let c = a.palette()
     let .Some(r) = a.renaming else { return }
     let t = a.tab(a.focus)
     let .Some(ix) = t.index_of(r.path) else { return }
@@ -414,7 +414,7 @@ priv fn rename_field(mut v: ui.View<Msg>, a: App) {
 }
 
 priv fn preview(mut v: ui.View<Msg>, a: App) {
-    let c = a.theme.palette()
+    let c = a.palette()
     if !(a.look.state is .Ready) || a.look.image.is_none() || a.menu.is_some() || !(a.ask is .Nothing) || !(a.drag is .Idle) { return }
     let (x, y) = a.look_corner()
     let card = v.style(ui.Style { bg: .Some(rgb(c.surface)), border_w: 1.0, border: .Some(rgb(c.picked)), radius: 10.0, clip_children: true, shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.6 })
@@ -434,7 +434,7 @@ priv fn preview(mut v: ui.View<Msg>, a: App) {
 }
 
 priv fn drag_badge(mut v: ui.View<Msg>, a: App) {
-    let c = a.theme.palette()
+    let c = a.palette()
     let .Files { paths, x, y } = a.drag else { return }
     let what = if paths.len() == 1 { base_name(paths[0]) } else { plural(paths.len(), "item", "items") }
     let text = if a.target.dest.is_empty() { what } else { "${if moves_by_default(paths, a.target.dest) { "Move" } else { "Copy" }} $what to ${base_name(a.target.dest)}" }
@@ -451,7 +451,7 @@ priv fn overlay_keys(mut v: ui.View<Msg>) {
 }
 
 priv fn menu(mut v: ui.View<Msg>, a: App) {
-    let c = a.theme.palette()
+    let c = a.palette()
     let .Some(m) = a.menu else { return }
     let hold = v.style(ui.Style { overlay: true, blocks_input: true })
     let card = v.style(ui.Style { bg: .Some(rgb(c.raised)), border_w: 1.0, border: .Some(rgb(c.picked)), radius: 9.0, shadow_blur: 20.0, shadow_dy: 6.0, shadow_alpha: 0.55 })
@@ -481,7 +481,7 @@ priv fn menu(mut v: ui.View<Msg>, a: App) {
 }
 
 priv fn dialog(mut v: ui.View<Msg>, a: App) {
-    let c = a.theme.palette()
+    let c = a.palette()
     if a.ask is .Nothing { return }
     let shade = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0x080304, 0.62)) })
     let card = v.style(ui.Style { bg: .Some(rgb(c.raised)), border_w: 1.0, border: .Some(rgb(c.picked)), radius: 12.0, shadow_blur: 30.0, shadow_dy: 10.0, shadow_alpha: 0.6 })
@@ -493,7 +493,7 @@ priv fn dialog(mut v: ui.View<Msg>, a: App) {
             match a.ask {
                 .Clash { dest, count, .. } => {
                     v.text("t", if count == 1 { "That name is already taken" } else { "$count names are already taken" }, title)
-                    v.text("b", "${base_name(dest)} already has ${if count == 1 { "an item" } else { "items" }} with the same name. Replaced files go to the Recycle Bin.", text)
+                    v.text("b", "${base_name(dest)} already has ${if count == 1 { "an item" } else { "items" }} with the same name. Replaced files go to the Trash.", text)
                     v.spacer("s", px(1.0), px(6.0))
                     v.row("go", ui.Box { gap: 8.0 }) { mut v =>
                         push_button(mut v, c, "keep", "Keep both", true, .Answer { clash: .KeepBoth })
@@ -505,7 +505,7 @@ priv fn dialog(mut v: ui.View<Msg>, a: App) {
                 .Erase { paths } => {
                     let what = if paths.len() == 1 { base_name(paths[0]) } else { plural(paths.len(), "item", "items") }
                     v.text("t", "Delete permanently?", title)
-                    v.text("b", "$what will not go to the Recycle Bin. This can't be undone.", text)
+                    v.text("b", "$what will not go to the Trash. This can't be undone.", text)
                     v.spacer("s", px(1.0), px(6.0))
                     v.row("go", ui.Box { gap: 8.0 }) { mut v =>
                         push_button(mut v, c, "yes", "Delete permanently", true, .EraseYes)
@@ -533,7 +533,7 @@ priv fn switch(mut v: ui.View<Msg>, c: Palette, on: bool, cmd: Cmd) {
 }
 
 priv fn settings(mut v: ui.View<Msg>, a: App) {
-    let c = a.theme.palette()
+    let c = a.palette()
     let title = ink(mut v, c.text, face(17.0, true))
     v.text("t", "Settings", title)
     setting(mut v, c, "theme", "Theme") { mut v =>
@@ -560,7 +560,7 @@ priv fn settings(mut v: ui.View<Msg>, a: App) {
 
 /// Progress of the running job, or the last thing that happened.
 priv fn notice(mut v: ui.View<Msg>, a: App) {
-    let c = a.theme.palette()
+    let c = a.palette()
     if a.jobs == 0 && a.toast.is_empty() { return }
     let hold = v.style(ui.Style { overlay: true, blocks_input: false })
     let card = v.style(ui.Style { bg: .Some(rgb(c.raised)), border_w: 1.0, border: .Some(rgb(if a.toast_bad && a.jobs == 0 { c.accent } else { c.picked })), radius: 9.0, shadow_blur: 18.0, shadow_dy: 6.0, shadow_alpha: 0.5 })
@@ -644,7 +644,7 @@ priv fn keys(mut v: ui.View<Msg>, a: App) {
 }
 
 pub fn draw(a: App, mut v: ui.View<Msg>) needs { std.sys.Clock } {
-    let c = a.theme.palette()
+    let c = a.palette()
     // The very first frame comes before the icons are uploaded.
     if a.icons.is_empty() { return }
     let style = v.style(ui.Style { bg: .Some(rgb(c.bg)), color: .Some(rgb(c.text)) })

@@ -4,7 +4,7 @@
 
 # VeinExplorer
 
-A blood-themed file explorer for Windows, written in [Blood](https://github.com/anomalyco/blood).
+A blood-themed file explorer for Windows and Linux, written in [Blood](https://github.com/anomalyco/blood).
 
 </div>
 
@@ -12,7 +12,46 @@ A blood-themed file explorer for Windows, written in [Blood](https://github.com/
 
 ## 📦 Install
 
-Download `VeinExplorer.exe` from the [latest release](https://github.com/davidsmorais/vein/releases/latest) and run it, on Windows 10 or 11 (64-bit). It runs on its own, so you can move it anywhere and pin it to the taskbar. It is not code-signed, so Windows may warn you the first time.
+### Linux (Omarchy / Arch)
+
+From the command line is the native way to open it:
+
+On Linux it is called **Omavein**:
+
+```sh
+git clone https://github.com/davidsmorais/vein.git
+cd vein
+./tools/install.sh            # builds, then installs `omavein` to ~/.local/bin
+omavein                       # opens the home folder (or your last session)
+omavein ~/Downloads /tmp      # each folder opens in a tab; if a window is
+                              # already open, they open there instead
+omavein .                     # the current directory
+omavein --help                # --version / -V works too (`vein` is kept as an alias)
+```
+
+Releases also attach an AppImage and a binary tarball for easy installs
+without building (the AUR package `vein-bin` installs the tarball).
+
+`install.sh` also installs a launcher entry (`Omavein` in your app
+launcher, and "Open with" for folders). Add `--set-default` to make it the
+default file explorer for folders (`xdg-mime` + `gio mime`); without sudo
+it builds wgpu-native into a user namespace and points the binary at
+`~/.local/wgpu-native` instead. It needs Blood 0.0.25, Clang 16+, and — because
+Blood's Linux UI renderer needs it in a system include path — wgpu-native
+v29, which the script downloads and installs into `/usr/local` with sudo
+(an AUR `wgpu-native` in `/usr` works just as well). Runtime helpers are
+the usual Omarchy ones: `wl-clipboard`, `zenity`, `xdg-utils`
+(`--install-deps` installs them with pacman).
+
+Settings and the session live in `~/.config/omavein/session.json`
+(`$XDG_CONFIG_HOME/vein` if set). Deleting sends files to the freedesktop
+Trash (`~/.local/share/Trash`). Two Windows behaviours have no Linux
+equivalent yet: dragging files out to / dropping files in from other
+programs (Blood's Linux UI host exposes no drag-and-drop), and the
+taskbar jump list.
+
+
+Download `VeinExplorer.exe` from the [latest release](https://github.com/davidsmorais/vein/releases/latest) and run it, on Windows 10 or 11 (64-bit). For Linux, see above. It runs on its own, so you can move it anywhere and pin it to the taskbar. It is not code-signed, so Windows may warn you the first time.
 
 ### Build it yourself
 
@@ -75,7 +114,9 @@ Click the droplet next to the path bar to bookmark the folder you are in. Every 
 
 ### 🎨 Themes and background
 
-The gear opens settings. Pick Dark, Darker or Light, and keep the dithered drop, choose your own picture or turn the background off.
+The gear opens settings. Pick Dark, Darker or Light — or **Omarchy**, which
+syncs its colours live from your current Omarchy theme (`omarchy theme set`
+repaints Omavein without restarting) — and keep the dithered drop, choose your own picture or turn the background off.
 
 ![The settings panel](docs/settings.png)
 
@@ -136,7 +177,7 @@ Deleting uses the Recycle Bin. Ctrl+Z does not bring deleted files back, so rest
 | `state.blood` | Window state and geometry |
 | `update.blood` | What every click, key and drag does |
 | `view.blood` | Drawing |
-| `native.blood`, `win/vein_win.c` | Windows calls, through a small C helper |
+| `native.blood`, `win/vein_win.c`, `linux/vein_linux.c` | Native calls, through a small C helper (POSIX on Linux) |
 
 ```powershell
 blood test
@@ -152,4 +193,6 @@ Add the version's entry to `CHANGELOG.md`, set `version` in `package.blood`, com
 
 GitHub Actions builds `VeinExplorer.exe` from the tag and attaches it to that tag's [release](https://github.com/davidsmorais/vein/releases), with its checksum and the changelog. Use `-Tag` to pick another tag and `-DryRun` to check without publishing. Running it again replaces the files.
 
-Settings live in `%APPDATA%\VeinExplorer\session.json`.
+The same deploy also starts the Arch Linux workflow, which builds the Linux binary and AppImage (`Omavein-<version>-x86_64.AppImage`, `omavein-<version>-linux-x86_64.tar.gz`), attaches them to the same release, and — when the `AUR_SSH_PRIVATE_KEY` secret is set — updates the `vein-bin` package on the AUR. On Linux use the equivalent `./tools/deploy.sh [--tag TAG] [--dry-run]`; to publish `vein-bin` from your machine instead, register an SSH key on your AUR account and run `./tools/aur-publish.sh`.
+
+Settings live in `%APPDATA%\VeinExplorer\session.json` on Windows and `~/.config/omavein/session.json` on Linux.

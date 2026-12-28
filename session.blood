@@ -19,13 +19,13 @@ pub struct Saved {
     pub focus: u64 = 0
     pub favourites: Vec<str> = []
     pub hidden: bool = false
-    pub theme: str = "Dark"
+    pub theme: str = "Omarchy"
     pub previews: bool = true
     pub backdrop: bool = true
     pub backdrop_path: str = ""
     /// Folders opened lately, newest first.
     pub recent: Vec<str> = []
-    /// Favourites the user took off the taskbar menu.
+    /// Favourites removed from the jump list (kept for compatibility).
     pub unlisted: Vec<str> = []
 }
 
@@ -58,15 +58,33 @@ pub fn blended(move mine: Saved, base: Saved, disk: Saved, second: bool) -> Save
     s
 }
 
+priv fn config_dir() -> Option<str> needs { std.sys.Env } {
+    if std.sys.Env.var("XDG_CONFIG_HOME") is .Some(base) && !base.is_empty() { return .Some(base) }
+    if std.sys.Env.var("HOME") is .Some(home) && !home.is_empty() { return .Some(join(home, ".config")) }
+    .None
+}
+
 priv fn session_dir() -> Option<str> needs { std.sys.Env } {
-    let .Some(base) = std.sys.Env.var("APPDATA") else { return .None }
-    .Some(join(base, "VeinExplorer"))
+    let .Some(base) = config_dir() else { return .None }
+    .Some(join(base, "omavein"))
+}
+
+/// Read fallback for sessions saved as `vein` before the rename.
+priv fn legacy_session_path() -> Option<str> needs { std.sys.Env } {
+    let .Some(base) = config_dir() else { return .None }
+    .Some(join(join(base, "vein"), "session.json"))
 }
 
 /// Nothing when the file is missing or damaged, which simply means a fresh start.
 pub fn load_session() -> Option<Saved> needs { std.sys.Env, std.sys.Fs } {
     let .Some(dir) = session_dir() else { return .None }
-    let text = std.sys.Fs.read_text(join(dir, "session.json")) catch { _ => return .None }
+    let path = join(dir, "session.json")
+    let text = std.sys.Fs.read_text(path.clone()) catch {
+        _ => match legacy_session_path() {
+            .Some(old) => std.sys.Fs.read_text(old) catch { _ => return .None }
+            .None => return .None
+        }
+    }
     (try std.json.decode<Saved>(text)).ok()
 }
 

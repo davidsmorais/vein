@@ -38,10 +38,11 @@ function Invoke-Gh {
     $output
 }
 
-function Get-DispatchedRun {
-    Invoke-Gh run list --repo $repo --workflow $workflow --event workflow_dispatch --json 'databaseId,displayTitle' |
+function Get-DispatchedRun([string]$ForWorkflow) {
+    Invoke-Gh run list --repo $repo --workflow $ForWorkflow --event workflow_dispatch --json 'databaseId,displayTitle' |
         ConvertFrom-Json
 }
+
 
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
     throw 'The GitHub CLI (gh) is not installed: https://cli.github.com'
@@ -64,27 +65,37 @@ if (-not ($changelog -match "^## \[$([regex]::Escape($version))\]")) {
 }
 
 if ($DryRun) {
-    "Checks passed. Without -DryRun this starts $workflow on $repo for tag $Tag."
+    "Checks passed. Without -DryRun this starts $workflow and $archWorkflow on $repo for tag $Tag."
     return
 }
 
-# Run ids only increase, so ours is the matching run newer than the latest one before we started.
-$previous = [long](Get-DispatchedRun | Measure-Object databaseId -Maximum).Maximum
+# Run ids only increase, so ours are the matching runs newer than the latest ones before we started.
+$previous = [long](Get-DispatchedRun $workflow | Measure-Object databaseId -Maximum).Maximum
+$archPrevious = [long](Get-DispatchedRun $archWorkflow | Measure-Object databaseId -Maximum).Maximum
 Invoke-Gh workflow run $workflow --repo $repo --ref main -f "tag=$Tag"
+Invoke-Gh workflow run $archWorkflow --repo $repo --ref main -f "tag=$Tag"
 
-$run = $null
-foreach ($attempt in 1..30) {
-    Start-Sleep -Seconds 2
-    $run = Get-DispatchedRun |
-        Where-Object { $_.databaseId -gt $previous -and $_.displayTitle -eq "Release $Tag" } |
-        Select-Object -First 1
-    if ($run) { break }
+function Find-Run([string]$ForWorkflow, [string]$Title, [long]$After) {
+    foreach ($attempt in 1..30) {
+        Start-Sleep -Seconds 2
+        $found = Get-DispatchedRun $ForWorkflow |
+            Where-Object { $_.databaseId -gt $After -and $_.displayTitle -eq $Title } |
+            Select-Object -First 1
+        if ($found) { return $found }
+    }
+    throw "The $ForWorkflow run did not show up. Check https://github.com/$repo/actions"
 }
-if (-not $run) { throw "The run did not show up. Check https://github.com/$repo/actions" }
 
+$run = Find-Run $workflow "Release $Tag" $previous
 gh run watch $run.databaseId --repo $repo --exit-status --interval 15
 if ($LASTEXITCODE) {
     throw "The release failed. See the log: gh run view $($run.databaseId) --repo $repo --log-failed"
+}
+
+$archRun = Find-Run $archWorkflow "Deploy Arch Linux $Tag" $archPrevious
+gh run watch $archRun.databaseId --repo $repo --exit-status --interval 15
+if ($LASTEXITCODE) {
+    throw "The Arch Linux deploy failed. See the log: gh run view $($archRun.databaseId) --repo $repo --log-failed"
 }
 
 Invoke-Gh release view $Tag --repo $repo --json url --jq '.url'

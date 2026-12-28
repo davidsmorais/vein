@@ -17,33 +17,34 @@ test "names split and find a free variant" {
     assert got == "cat (3).png"
 }
 
-test "names Windows refuses" {
+test "names a file cannot have" {
     assert vein.name_problem("ok name.txt") is .None
-    assert vein.name_problem("a:b") is .Some(_)
-    assert vein.name_problem("nul.txt") is .Some(_)
-    assert vein.name_problem("COM1") is .Some(_)
-    assert vein.name_problem("dot.") is .Some(_)
+    assert vein.name_problem("a/b") is .Some(_)
+    assert vein.name_problem("a:b") is .None
+    assert vein.name_problem("nul.txt") is .None
+    assert vein.name_problem(".") is .Some(_)
+    assert vein.name_problem("..") is .Some(_)
     assert vein.name_problem("  ") is .Some(_)
 }
 
 test "parents and crumbs" {
-    assert (vein.parent("C:\\a\\b") ?? "") == "C:\\a"
-    assert (vein.parent("C:\\a") ?? "") == "C:\\"
-    assert vein.parent("C:\\") is .None
-    assert vein.parent("\\\\srv\\share") is .None
-    let c = vein.crumbs("C:\\a\\b")
+    assert (vein.parent("/a/b") ?? "") == "/a"
+    assert (vein.parent("/a") ?? "") == "/"
+    assert vein.parent("/") is .None
+    let c = vein.crumbs("/a/b")
     assert c.len() == 3
-    assert c[0].0 == "C:"
-    assert c[0].1 == "C:\\"
-    assert c[2].1 == "C:\\a\\b"
-    assert vein.tidy_path(" \"C:/x/\" ") == "C:\\x"
-    assert vein.tidy_path("d:") == "d:\\"
+    assert c[0].0 == "/"
+    assert c[0].1 == "/"
+    assert c[2].1 == "/a/b"
+    assert vein.tidy_path(" \"/x/y/\" ") == "/x/y"
+    assert vein.tidy_path("/") == "/"
 }
 
 test "containment respects whole folder names" {
-    assert vein.is_within("C:\\a\\b", "c:\\A")
-    assert vein.is_within("C:\\a", "C:\\")
-    assert !vein.is_within("C:\\ab", "C:\\a")
+    assert vein.is_within("/a/b", "/a")
+    assert !vein.is_within("/a/b", "/A")
+    assert vein.is_within("/a", "/")
+    assert !vein.is_within("/ab", "/a")
 }
 
 test "natural order" {
@@ -83,5 +84,31 @@ test "every icon renders visible pixels" {
         let solid: u64 = 0
         for p in 0..32u64 * 32 { if px[p * 4 + 3] > 200 { solid += 1 } }
         assert solid > 250
+    }
+}
+
+test "omarchy colours derive a palette" {
+    assert vein.hex_color("#112233") == .Some(0x112233u32)
+    assert vein.hex_color("red") is .None
+    assert vein.hex_color("#12345") is .None
+    assert vein.mix(0x000000, 0xffffff, 0.5) == 0x7f7f7fu32
+    let m = vein.parse_colors("mode = \"dark\"\naccent = \"#112233\"\nbackground = \"#000010\"\nforeground = \"#eeeeee\"\nignored = 12\n")
+    let .Some(p) = vein.palette_from_colors(m) else { assert false; return }
+    assert p.bg == 0x000010 && p.text == 0xeeeeee && p.accent == 0x112233
+    assert p.surface != p.bg && p.picked != p.accent
+    let bare = vein.parse_colors("background = \"#ffffff\"\nforeground = \"#111111\"\n")
+    let .Some(lp) = vein.palette_from_colors(bare) else { assert false; return }
+    assert lp.accent == 0xd4213du32 && lp.picked != lp.accent
+    assert vein.palette_from_colors(vein.parse_colors("foreground = \"#fff\"")) is .None
+}
+
+test "a dot on the command line means the current directory" {
+    provide { std.sys.Host, vein.Nat } {
+        let cwd = vein.current_dir()
+        assert !cwd.is_empty()
+        assert vein.expand_tilde(".") == cwd
+        assert vein.expand_tilde("./sub") == vein.join(cwd, "sub")
+        assert vein.expand_tilde("sub") == vein.join(cwd, "sub")
+        assert vein.expand_tilde("/abs/path") == "/abs/path"
     }
 }

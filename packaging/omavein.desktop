@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Omavein
+GenericName=File Manager
+Comment=A blood-themed file explorer for Omarchy
+Exec=omavein %U
+Icon=omavein
+Terminal=false
+Categories=System;FileTools;Utility;
+MimeType=inode/directory;
+StartupNotify=true
+StartupWMClass=omavein
+Keywords=file;folder;explorer;files;
