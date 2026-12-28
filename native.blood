@@ -54,6 +54,11 @@ pub shareable extern service Nat {
     fn default_refresh() = "vein_default_refresh"
     fn elsewhere(place: [u8]) -> u32 = "vein_elsewhere"
     fn cwd() -> u64 = "vein_cwd"
+    fn update_check() -> u64 = "vein_update_check"
+    fn update_can() -> u32 = "vein_update_can"
+    fn update_install(version: [u8]) -> u64 = "vein_update_install"
+    fn update_restart() -> u32 = "vein_update_restart"
+    fn update_settle() = "vein_update_settle"
 }
 
 /// The id of the hotkey event `vein_wake` posts, in step with `WAKE_ID` in the C file.

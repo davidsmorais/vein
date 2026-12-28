@@ -2,7 +2,7 @@
 namespace vein
 
 /// Goes with `version` in package.blood.
-const VERSION: str = "0.2.1"
+pub const VERSION: str = "0.3.0"
 
 /// Puts back the tabs of the last session, or opens the user's own folder.
 priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
@@ -13,6 +13,8 @@ priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
     // Saved on the first save, which also refreshes the sidebar lists.
     a.dirty = true
     a.hidden = s.hidden
+    a.auto_update = s.auto_update
+    a.seen_version = s.seen_version.clone()
     a.theme = theme_named(s.theme)
     a.accent = accent_named(s.accent)
     a.ground = accent_choice(s.background)
@@ -81,7 +83,7 @@ priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
 }
 
 priv fn snapshot(a: App) -> Saved {
-    let s = Saved { focus: a.focus, favourites: a.favourites.clone(), hidden: a.hidden, theme: a.theme.name(), accent: a.accent.name(), background: choice_name(a.ground), icon_color: choice_name(a.icon_color), window_opacity: a.window_opacity, bg_opacity: a.bg_opacity, side_w: a.side_w.to_u64(), previews: a.previews, backdrop: a.backdrop.on, backdrop_path: a.backdrop.path.clone(), animate: a.backdrop.animate, recent: a.recent.clone(), unlisted: a.unlisted.clone() }
+    let s = Saved { focus: a.focus, favourites: a.favourites.clone(), hidden: a.hidden, theme: a.theme.name(), accent: a.accent.name(), background: choice_name(a.ground), icon_color: choice_name(a.icon_color), window_opacity: a.window_opacity, bg_opacity: a.bg_opacity, side_w: a.side_w.to_u64(), previews: a.previews, backdrop: a.backdrop.on, backdrop_path: a.backdrop.path.clone(), animate: a.backdrop.animate, recent: a.recent.clone(), unlisted: a.unlisted.clone(), auto_update: a.auto_update, seen_version: a.seen_version.clone() }
     for p in a.panes { s.panes.push(SavedPane { tabs: [SavedTab { path: t.path.clone(), grid: t.grid } for t in p.tabs], active: p.active }) }
     s
 }
@@ -99,7 +101,7 @@ priv fn save(mut a: App) needs { std.sys.Env, std.sys.Fs } {
 }
 
 /// Hands queued work to the lane that does it.
-priv fn post(mut a: App, list0: std.sync.Channel<Req>, list1: std.sync.Channel<Req>, find0: std.sync.Channel<Req>, find1: std.sync.Channel<Req>, look: std.sync.Channel<Req>, jobs: std.sync.Channel<Req>) {
+priv fn post(mut a: App, list0: std.sync.Channel<Req>, list1: std.sync.Channel<Req>, find0: std.sync.Channel<Req>, find1: std.sync.Channel<Req>, look: std.sync.Channel<Req>, jobs: std.sync.Channel<Req>, updates: std.sync.Channel<Req>) {
     for r in std.mem.take(mut a.reqs) {
         // A send only fails once the window is closing, when nobody needs the answer.
         let _ = match r {
@@ -108,6 +110,7 @@ priv fn post(mut a: App, list0: std.sync.Channel<Req>, list1: std.sync.Channel<R
             .Look { .. } | .Fetch { .. } | .Shot { .. } | .Pick | .Backdrop { .. } | .Jump { .. } => look.send(r.clone())
             .Run(_) => jobs.send(r.clone())
             .Drives => list0.send(r.clone())
+            .Check | .Install { .. } => updates.send(r.clone())
         }
     }
 }
@@ -206,6 +209,8 @@ pub fn main() -> u8 {
             if pick.is_none() { return PICK_FAILED.to_u8() }
             Nat.uploads_tidy()
         } else {
+            // First, so that a restart after an update waits for the old window to be gone.
+            Nat.update_settle()
             Nat.default_refresh()
             let handed = false
             let i: u64 = 0
@@ -218,13 +223,28 @@ pub fn main() -> u8 {
             if handed { return 0 }
         }
         let a = App { second: picking || Nat.running() == 1, pick: move pick, defaults: Nat.default_state() }
-        restore(mut a, load_session() ?? Saved {})
+        let saved = load_session()
+        // A first run has nothing that is new to it.
+        let updated = if saved is .Some(s) { s.seen_version != VERSION } else { false }
+        restore(mut a, saved ?? Saved {})
+        if !picking {
+            a.can_update = Nat.update_can() == 1
+            a.seen_version = VERSION.clone()
+            if !a.second {
+                if updated { a.ask = .WhatsNew }
+                if a.auto_update {
+                    a.update = .Checking
+                    a.reqs.push(.Check)
+                }
+            }
+        }
         let list0 = std.sync.Channel.unbounded<Req>()
         let list1 = std.sync.Channel.unbounded<Req>()
         let find0 = std.sync.Channel.unbounded<Req>()
         let find1 = std.sync.Channel.unbounded<Req>()
         let look = std.sync.Channel.unbounded<Req>()
         let jobs = std.sync.Channel.unbounded<Req>()
+        let updates = std.sync.Channel.unbounded<Req>()
         let notes = std.sync.Channel.unbounded<Note>()
         let live0 = std.sync.Atomic.new(0u64)
         let live1 = std.sync.Atomic.new(0u64)
@@ -235,6 +255,7 @@ pub fn main() -> u8 {
             let t3 = fork { find_lane(find1, notes, live1) }
             let t4 = fork { look_lane(look, notes) }
             let t5 = fork { job_lane(jobs, notes) }
+            let t6 = fork { update_lane(updates, notes) }
             let r = ui.app.Runner.open<ui.app.Main, Msg>()
             let ready = false
             let painted = ""
@@ -309,7 +330,7 @@ pub fn main() -> u8 {
                     save(mut a)
                     if !picking { a.refresh_jump() }
                 }
-                post(mut a, list0, list1, find0, find1, look, jobs)
+                post(mut a, list0, list1, find0, find1, look, jobs, updates)
             }
             Nat.stop()
             r.close()
@@ -322,6 +343,7 @@ pub fn main() -> u8 {
             find1.close()
             look.close()
             jobs.close()
+            updates.close()
             notes.close()
             std.tasks.Task.join_ok(move t0)
             std.tasks.Task.join_ok(move t1)
@@ -329,6 +351,7 @@ pub fn main() -> u8 {
             std.tasks.Task.join_ok(move t3)
             std.tasks.Task.join_ok(move t4)
             std.tasks.Task.join_ok(move t5)
+            std.tasks.Task.join_ok(move t6)
         }
         std.sync.Channel.release(move list0)
         std.sync.Channel.release(move list1)
@@ -336,6 +359,7 @@ pub fn main() -> u8 {
         std.sync.Channel.release(move find1)
         std.sync.Channel.release(move look)
         std.sync.Channel.release(move jobs)
+        std.sync.Channel.release(move updates)
         std.sync.Channel.release(move notes)
         0
     }

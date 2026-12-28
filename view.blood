@@ -605,6 +605,7 @@ priv fn dialog(mut v: ui.View<Msg>, a: App) {
                     }
                 }
                 .Settings => settings(mut v, a)
+                .WhatsNew => whats_new(mut v, a)
                 .Nothing => {}
             }
         }
@@ -674,6 +675,11 @@ priv fn swatches(mut v: ui.View<Msg>, a: App, part: Part) {
     }
 }
 
+/// Room for five names across the card.
+const TAB_NAME_W: f32 = 92.0
+/// The width inside the card.
+const CARD_TEXT_W: f32 = 476.0
+
 /// One page's name at the top of the settings, underlined while it is on show.
 priv fn settings_tab(mut v: ui.View<Msg>, a: App, i: u64) {
     let c = a.palette()
@@ -685,13 +691,13 @@ priv fn settings_tab(mut v: ui.View<Msg>, a: App, i: u64) {
         color: .Some(rgb(if on { c.text } else { c.muted }))
         font: ui.Font.aligned(13.0, ui.FACE_SEMIBOLD, .Center)
         radius: 7.0
-        pad: ui.Insets.xy(14.0, 8.0)
+        pad: ui.Insets.xy(2.0, 8.0)
     })
     let mark = fill(mut v, if on { c.accent } else { c.line }, 0.0)
-    v.col("p$i", ui.Box { w: px(120.0), gap: 3.0 }) { mut v =>
-        v.button_box("name", t.name(), px(120.0), px(32.0), style, .ShowSettings { tab: t })
+    v.col("p$i", ui.Box { w: px(TAB_NAME_W), gap: 3.0 }) { mut v =>
+        v.button_box("name", t.name(), px(TAB_NAME_W), px(32.0), style, .ShowSettings { tab: t })
         v.describe_radio(on)
-        v.rect("mark", ui.Box { style: mark, w: px(120.0), h: px(2.0) })
+        v.rect("mark", ui.Box { style: mark, w: px(TAB_NAME_W), h: px(2.0) })
     }
 }
 
@@ -745,6 +751,81 @@ priv fn file_settings(mut v: ui.View<Msg>, a: App) {
     }
 }
 
+priv fn about_settings(mut v: ui.View<Msg>, a: App) {
+    let c = a.palette()
+    setting(mut v, c, "version", "Version") { mut v => line(mut v, "n", "${app_name()} $VERSION", 240.0, c.text, face(13.5, true)) }
+    setting(mut v, c, "source", "Source code") { mut v => push_button(mut v, c, "github", "Open GitHub", false, .Do(.OpenRepo)) }
+    setting(mut v, c, "update", "Updates") { mut v =>
+        match a.update {
+            .Available { .. } if a.can_update => push_button(mut v, c, "install", "Install update", true, .Do(.InstallUpdate))
+            .Available { .. } => push_button(mut v, c, "get", "Open GitHub", true, .Do(.OpenRepo))
+            .Ready { .. } => push_button(mut v, c, "restart", "Restart now", true, .Do(.RestartUpdate))
+            _ => push_button(mut v, c, "check", "Check for updates", false, .Do(.CheckUpdate))
+        }
+    }
+    let news = match a.update {
+        .Unchecked => ""
+        .Checking => "Looking for a newer version..."
+        .Current => "You have the newest version."
+        .Available { version } => "Version $version is out."
+        .Installing { version } => "Downloading version $version..."
+        .Ready { version } => "Version $version is installed. It starts the next time."
+        .Failed { error } => error.clone()
+    }
+    let style = ink(mut v, c.muted, face(12.5, false))
+    v.text_box("news", news, px(CARD_TEXT_W), .Fixed { pt: 34.0 }, style)
+    if a.can_update {
+        setting(mut v, c, "auto", "Update automatically") { mut v => switch(mut v, c, a.auto_update, .AutoUpdate) }
+    }
+}
+
+/// What changed in one version, kind by kind.
+priv fn release_notes(mut v: ui.View<Msg>, c: Palette, key: str, r: Release) {
+    let head = ink(mut v, c.text, face(14.0, true))
+    let kind = ink(mut v, c.accent, face(12.0, true))
+    let body = ink(mut v, c.muted, face(12.5, false))
+    v.col(key, ui.Box { gap: 4.0, pad: ui.Insets { bottom: 12.0 } }) { mut v =>
+        v.text("v", "${r.version}  ·  ${r.date}", head)
+        note_list(mut v, "a", "Added", r.added, kind, body)
+        note_list(mut v, "c", "Changed", r.changed, kind, body)
+        note_list(mut v, "f", "Fixed", r.fixed, kind, body)
+    }
+}
+
+priv fn note_list(mut v: ui.View<Msg>, key: str, name: str, items: Vec<str>, head: ui.StyleId, body: ui.StyleId) {
+    if items.is_empty() { return }
+    v.text("k$key", name, head)
+    for i in 0..items.len() { v.text_box("$key$i", "•  ${items[i]}", px(CARD_TEXT_W - 16.0), .Hug, body) }
+}
+
+priv fn changelog_settings(mut v: ui.View<Msg>, a: App) {
+    let c = a.palette()
+    v.scroll("log", ui.Box { w: px(CARD_TEXT_W), h: px(PAGE_H) }) { mut v =>
+        let all = releases()
+        for i in 0..all.len() { release_notes(mut v, c, "r$i", all[i]) }
+    }
+}
+
+/// The news of this version, shown the first time it runs.
+priv fn whats_new(mut v: ui.View<Msg>, a: App) {
+    let c = a.palette()
+    let title = ink(mut v, c.text, face(17.0, true))
+    v.text("t", "What's new in ${app_name()}", title)
+    v.spacer("s0", px(1.0), px(4.0))
+    v.scroll("new", ui.Box { w: px(CARD_TEXT_W), h: px(PAGE_H) }) { mut v =>
+        let all = releases()
+        release_notes(mut v, c, "r", all[0])
+    }
+    v.spacer("s1", px(1.0), px(4.0))
+    v.row("go", ui.Box { gap: 8.0 }) { mut v =>
+        push_button(mut v, c, "done", "Got it", true, .Do(.Escape))
+        push_button(mut v, c, "all", "All changes", false, .Do(.ShowChangelog))
+    }
+}
+
+/// As tall as the longest page of settings, so the card keeps its size from page to page.
+const PAGE_H: f32 = 234.0
+
 priv fn settings(mut v: ui.View<Msg>, a: App) {
     let c = a.palette()
     let title = ink(mut v, c.text, face(17.0, true))
@@ -753,12 +834,13 @@ priv fn settings(mut v: ui.View<Msg>, a: App) {
         for i in 0..SETTINGS_TABS { settings_tab(mut v, a, i) }
     }
     v.spacer("s0", px(1.0), px(4.0))
-    // As tall as the longest page, so the card keeps its size from page to page.
-    v.col("page", ui.Box { h: px(234.0), gap: 6.0 }) { mut v =>
+    v.col("page", ui.Box { h: px(PAGE_H), gap: 6.0 }) { mut v =>
         match a.settings_tab {
             .Appearance => appearance_settings(mut v, a)
             .Background => background_settings(mut v, a)
             .Files => file_settings(mut v, a)
+            .About => about_settings(mut v, a)
+            .Changelog => changelog_settings(mut v, a)
         }
     }
     v.spacer("s1", px(1.0), px(4.0))

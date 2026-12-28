@@ -117,7 +117,7 @@ Click the droplet next to the path bar to bookmark the folder you are in. Every 
 
 ### 🎨 Themes and background
 
-The gear opens settings. Pick Dark, Darker or Light, or on Linux **Omarchy**, which follows your current Omarchy theme live. Keep the dithered drop, choose your own picture or turn the background off. The settings are split into Appearance, Background and Files tabs.
+The gear opens settings. Pick Dark, Darker or Light, or on Linux **Omarchy**, which follows your current Omarchy theme live. Keep the dithered drop, choose your own picture or turn the background off. The settings are split into Appearance, Background, Files, About and Changelog tabs.
 
 - **Animated drop:** switch it on to set the dithered drop flowing. It rests while the window is not focused.
 - **Accent colour:** Blood, five other presets, or whatever Windows is using (Windows only).
@@ -131,6 +131,10 @@ The gear opens settings. Pick Dark, Darker or Light, or on Linux **Omarchy**, wh
 | Darker | Light | Your own picture |
 |---|---|---|
 | ![Darker theme](docs/darker.png) | ![Light theme](docs/light.png) | ![A custom background](docs/background.png) |
+
+### ⬆️ Updates
+
+VeinExplorer looks for a newer [release](https://github.com/davidsmorais/vein/releases) when it opens. On Windows it downloads it, checks it against the release's checksum and offers to restart; turn **Update automatically** off under **Settings > About** to be asked first. Omavein says when one is out and leaves installing to your package manager. The first run of a new version shows what changed.
 
 ### 🖱️ Drag and drop
 
@@ -217,7 +221,7 @@ blood test
 
 ### Releasing
 
-Add the version's entry to `CHANGELOG.md`, set `version` in `package.blood`, commit, tag that commit with the version and push both. Then run this with [PowerShell 7](https://github.com/PowerShell/PowerShell/releases) and the [GitHub CLI](https://cli.github.com) signed in:
+Add the version's entry to `CHANGELOG.md`, set `version` in `package.blood` and `VERSION` in `main.blood`, add the same entry to `changelog.blood`, commit, tag that commit with the version and push both. Then run this with [PowerShell 7](https://github.com/PowerShell/PowerShell/releases) and the [GitHub CLI](https://cli.github.com) signed in:
 
 ```powershell
 ./tools/deploy.ps1

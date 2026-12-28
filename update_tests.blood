@@ -445,3 +445,29 @@ test "a flowing frame differs from the still drop and from the next one" {
     let two = vein.drop_frame(1, 0x38101a, .Some(9))
     assert one.rgba != still.rgba && one.rgba != two.rgba
 }
+
+test "a newer version is told apart from this one and older ones" {
+    assert vein.newer("0.3.1", "0.3.0") && vein.newer("0.10.0", "0.9.9") && vein.newer("1.0", "0.9.9")
+    assert !vein.newer("0.3.0", "0.3.0") && !vein.newer("0.2.9", "0.3.0") && !vein.newer("0.3", "0.3.0")
+    assert !vein.newer("nightly", "0.3.0") && !vein.newer("", "0.3.0") && !vein.newer("0..4", "0.3.0")
+}
+
+test "an update is installed only when it may be" {
+    provide { std.sys.Host, vein.Nat } {
+        let a = sample(1)
+        let c = ui.Cmds.new<vein.Msg>()
+        vein.got(mut a, .Checked { latest: vein.VERSION.clone(), error: "" }, mut c)
+        assert a.update is .Current && a.reqs.is_empty()
+        vein.got(mut a, .Checked { latest: "99.0.0", error: "" }, mut c)
+        assert a.update is .Available { .. } && a.reqs.is_empty()
+        a.can_update = true
+        vein.got(mut a, .Checked { latest: "99.0.0", error: "" }, mut c)
+        assert a.update is .Installing { .. } && a.reqs.len() == 1
+        vein.got(mut a, .Installed { version: "99.0.0", error: "" }, mut c)
+        assert a.update is .Ready { .. }
+    }
+}
+
+test "the changelog starts with this version" {
+    assert vein.releases()[0].version == vein.VERSION
+}

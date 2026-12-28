@@ -1,0 +1,65 @@
+/// The changelog the program carries, for the What's new window and the Changelog page.
+/// Goes with CHANGELOG.md: a release adds its entry to both, newest first.
+namespace vein
+
+pub struct Release {
+    pub version: str
+    pub date: str
+    pub added: Vec<str> = []
+    pub changed: Vec<str> = []
+    pub fixed: Vec<str> = []
+}
+
+pub fn releases() -> Vec<Release> {
+    [
+        Release {
+            version: "0.3.0"
+            date: "2026-12-28"
+            added: [
+                "About page in settings, with the version and a link to GitHub."
+                "Updates: a newer version is looked for on opening. On Windows it installs itself and offers to restart; on Linux your package manager installs it."
+                "Changelog page in settings, and this window the first time a new version runs."
+            ]
+        }
+        Release {
+            version: "0.2.1"
+            date: "2026-12-28"
+            added: ["Save dialogs on Windows, under Use for file dialogs."]
+        }
+        Release {
+            version: "0.2.0"
+            date: "2026-12-28"
+            added: [
+                "Accent, background and icon colours."
+                "Window and background opacity, on Windows."
+                "Resizable sidebar, and settings split into pages."
+                "The dithered blood drop can be animated."
+                "Toolbar tooltips with keyboard shortcuts."
+                "Default for folders and Open dialogs, on Windows."
+            ]
+            changed: ["The Modified column reads Today, Yesterday or a short date."]
+            fixed: [
+                "On Windows, settings, tabs and bookmarks load and save again."
+                "On Windows, paths use backslashes, refused names are caught and drives show their letter."
+            ]
+        }
+        Release {
+            version: "0.1.1"
+            date: "2026-12-28"
+            added: [
+                "Omavein, the Linux (Omarchy/Arch) version."
+                "The Omarchy theme follows the system theme as it changes."
+                "Trash, user folders, devices, folder watching and the file clipboard on Linux."
+            ]
+        }
+        Release {
+            version: "0.1.0"
+            date: "2026-12-28"
+            added: [
+                "A blood-themed file explorer for Windows."
+                "Tabs, two panes, search, image previews, multi-select, undo and bookmarks."
+                "Taskbar menu, three themes, a background image, and drag and drop."
+            ]
+        }
+    ]
+}

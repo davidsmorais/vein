@@ -36,6 +36,9 @@ pub struct Saved {
     pub recent: Vec<str> = []
     /// Favourites removed from the jump list (kept for compatibility).
     pub unlisted: Vec<str> = []
+    pub auto_update: bool = true
+    /// The last version whose news was shown.
+    pub seen_version: str = ""
 }
 
 pub const MAX_RECENT: u64 = 20

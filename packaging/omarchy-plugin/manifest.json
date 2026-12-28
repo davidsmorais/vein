@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.davidsmorais.omavein",
   "name": "Omavein",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "author": "David Morais",
   "license": "MIT",
   "description": "Open folders in Omavein, the blood-themed file explorer for Omarchy, from the bar. The widget is a thin launcher — the explorer itself is the separate omavein binary.",

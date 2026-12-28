@@ -102,6 +102,13 @@ pub enum Cmd {
     /// Turn VeinExplorer into the default for folders, and for Open dialogs.
     DefaultFolders
     DefaultDialogs
+    OpenRepo
+    CheckUpdate
+    InstallUpdate
+    RestartUpdate
+    AutoUpdate
+    /// From what's new to the whole list.
+    ShowChangelog
     PickSnip
     PickCancel
     PickWindows
@@ -138,18 +145,20 @@ pub enum Ask {
     Clash { sources: Vec<str>, dest: str, moving: bool, count: u64 }
     Erase { paths: Vec<str> }
     Settings
+    /// Shown once after an update.
+    WhatsNew
     /// Saving over a file that is already there, asked by a picker.
     Over { path: str }
 }
 
 /// The pages of the settings panel.
 @derive(Copy, Eq)
-pub enum SettingsTab { Appearance, Background, Files }
+pub enum SettingsTab { Appearance, Background, Files, About, Changelog }
 
-pub const SETTINGS_TABS: u64 = 3
+pub const SETTINGS_TABS: u64 = 5
 
 pub fn settings_tab_at(i: u64) -> SettingsTab {
-    let all: [SettingsTab; 3] = [.Appearance, .Background, .Files]
+    let all: [SettingsTab; 5] = [.Appearance, .Background, .Files, .About, .Changelog]
     all[i]
 }
 
@@ -158,7 +167,21 @@ pub fn SettingsTab.name(t: SettingsTab) -> str {
         .Appearance => "Appearance"
         .Background => "Background"
         .Files => "Files"
+        .About => "About"
+        .Changelog => "Changelog"
     }
+}
+
+/// Where looking for a newer version has got to.
+pub enum Update {
+    Unchecked
+    Checking
+    Current
+    Available { version: str }
+    Installing { version: str }
+    /// Installed, and in use from the next start.
+    Ready { version: str }
+    Failed { error: str }
 }
 
 pub enum LookState { Off, Waiting, Ready }
@@ -239,6 +262,12 @@ pub struct App {
     pub previews: bool = true
     /// The settings page on show. Not saved.
     pub settings_tab: SettingsTab = .Appearance
+    pub update: Update = .Unchecked
+    pub auto_update: bool = true
+    /// Whether this copy can replace itself; a package manager's can't.
+    pub can_update: bool = false
+    /// The last version whose news this user has been shown.
+    pub seen_version: str = ""
     /// A `Drip` is on its way, so no second chain of them is started.
     pub drip_queued: bool = false
     /// Whether the window has the keyboard. The drop rests without it.

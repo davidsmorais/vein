@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
+### Added
+
+- About page in settings, with the version and a link to GitHub.
+- Updates: VeinExplorer looks for a newer version when it opens. On Windows it installs it and offers to restart; "Update automatically" turns that off. Omavein says when one is out and leaves installing to your package manager.
+- Changelog page in settings, and a What's new window the first time a new version runs.
+
 ## [0.2.1] - 2026-12-28
 
 ### Added

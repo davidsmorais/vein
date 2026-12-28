@@ -25,6 +25,9 @@ pub enum Req {
     Shot { snip: bool }
     /// Rebuilds the menu behind the taskbar button.
     Jump { favourites: Vec<str>, recent: Vec<str> }
+    /// Asks GitHub for the newest version.
+    Check
+    Install { version: str }
 }
 
 /// A decoded, already scaled preview.
@@ -48,6 +51,9 @@ pub enum Note {
     Drives { drives: Vec<Place>, places: Vec<Place> }
     Began { total: u64 }
     Finished(Report)
+    /// The newest version, or why it is not known.
+    Checked { latest: str, error: str }
+    Installed { version: str, error: str }
 }
 
 pub const MAX_HITS: u64 = 5000
@@ -205,6 +211,23 @@ priv fn look_once(req: Req, out: std.sync.Channel<Note>) needs { Nat, std.sys.Fs
             for path in unpack_paths(take_blob(h), 0) { tell(out, .Picked { path: path.clone() }) }
         }
         _ => {}
+    }
+}
+
+/// Updates get a lane of their own, so a slow download holds up nothing else.
+pub fn update_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) needs { Nat } {
+    while (try inbox.recv()).ok() is .Some(req) {
+        match req {
+            .Check => {
+                let (latest, error) = read_brought(Nat.update_check())
+                tell(out, .Checked { latest, error })
+            }
+            .Install { version } => {
+                let (_, error) = read_brought(Nat.update_install(std.bytes.of_str(version)))
+                tell(out, .Installed { version: version.clone(), error })
+            }
+            _ => {}
+        }
     }
 }
 
