@@ -9,7 +9,7 @@ A blood-themed file explorer for Windows and Linux, written in [Blood](https://g
 </div>
 
 ![VeinExplorer showing a folder, with the dithered blood drop behind the list](docs/main.png)
-
+[![Listed on blood.so](https://blood.so/badges/davidsmorais--vein.svg)](https://blood.so/project/davidsmorais--vein/?utm_source=github&utm_medium=badge)
 ## 📦 Install
 
 ### Linux (Omarchy / Arch)
