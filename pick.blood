@@ -1,4 +1,4 @@
-/// The small window other programs get in place of the Windows Open dialog: what it was asked for,
+/// The small window other programs get in place of the Windows Open and Save dialogs: what it was asked for,
 /// and what choosing, typing and pasting do in it.
 namespace vein
 
@@ -16,6 +16,7 @@ pub const PICK_H: f32 = 98.0
 /// A tab's `only` when nothing but folders is shown.
 pub const JUST_FOLDERS: str = "/"
 
+const OPT_OVERWRITE: u64 = 0x2
 const OPT_FOLDERS: u64 = 0x20
 const OPT_MANY: u64 = 0x200
 const OPT_HIDDEN: u64 = 0x10000000
@@ -36,6 +37,14 @@ pub struct Pick {
     /// The window of the program that asked.
     pub owner: u64 = 0
     pub folders: bool = false
+    /// It names a file to write, which need not exist yet.
+    pub save: bool = false
+    /// Ask before writing over a file.
+    pub careful: bool = false
+    /// Added to a name without one when the file type does not say, without its dot. Empty adds nothing.
+    pub ext: str = ""
+    /// The name the program came up with.
+    pub offered: str = ""
     pub many: bool = false
     pub hidden: bool = false
     pub title: str = ""
@@ -72,26 +81,33 @@ priv fn parts_of(raw: [u8]) -> Vec<str> {
 /// Reads the request written by `vein_dialog.c`. `.None` when it is not one this version knows.
 pub fn parse_pick(raw: [u8]) -> Option<Pick> {
     let p = parts_of(raw)
-    if p.len() < 8 || p[0] != "1" { return .None }
+    if p.len() < 8 { return .None }
+    let save = p[0] == "2"
+    if (!save && p[0] != "1") || (save && p.len() < 9) { return .None }
+    let head: u64 = if save { 9 } else { 8 }
     let opts = std.num.parse_u64(p[2]) catch { _ => return .None }
     let k = Pick {
         owner: std.num.parse_u64(p[1]) catch { _ => 0 }
-        folders: (opts & OPT_FOLDERS) != 0
-        many: (opts & OPT_MANY) != 0
+        save
+        careful: save && (opts & OPT_OVERWRITE) != 0
+        ext: if save { std.text.lower(p[8].replace(".", "")) } else { "" }
+        offered: p[6].clone()
+        folders: !save && (opts & OPT_FOLDERS) != 0
+        many: !save && (opts & OPT_MANY) != 0
         hidden: (opts & OPT_HIDDEN) != 0
         title: p[3].clone()
         ok: p[4].replace("&", "")
         start: p[5].clone()
     }
-    if !k.folders { for i in 0..(p.len() - 8) / 2 { k.filters.push(Filter { name: p[8 + i * 2].clone(), spec: p[9 + i * 2].clone() }) } }
+    if !k.folders { for i in 0..(p.len() - head) / 2 { k.filters.push(Filter { name: p[head + i * 2].clone(), spec: p[head + 1 + i * 2].clone() }) } }
     let want = std.num.parse_u64(p[7]) catch { _ => 0 }
     k.filter = if want < k.filters.len() { want } else { 0 }
     if !p[6].is_empty() {
         k.field.set(p[6])
         k.typed = true
     }
-    if k.title.is_empty() { k.title = if k.folders { "Choose a folder" } else { "Open" } }
-    if k.ok.is_empty() { k.ok = if k.folders { "Choose folder" } else { "Open" } }
+    if k.title.is_empty() { k.title = if k.folders { "Choose a folder" } else if save { "Save as" } else { "Open" } }
+    if k.ok.is_empty() { k.ok = if k.folders { "Choose folder" } else if save { "Save" } else { "Open" } }
     .Some(move k)
 }
 
@@ -134,6 +150,33 @@ pub fn shows(e: Entry, only: str) -> bool {
         if p == "*.*" || (!p.is_empty() && fits(e.name, p)) { return true }
     }
     false
+}
+
+/// The extension a pattern like `*.png;*.jpg` starts with, dot included, or empty for `*.*`.
+priv fn first_ext(spec: str) -> str {
+    for part in spec.split(";") {
+        let p = part.trim()
+        if !p.starts_with("*.") { continue }
+        let e = p[1..p.len()].clone()
+        if e.len() > 1 && !e.contains("*") && !e.contains("?") { return e }
+    }
+    ""
+}
+
+priv fn fits_any(name: str, spec: str) -> bool {
+    for part in spec.split(";") { if part.trim() != "*.*" && part.trim() != "*" && fits(name, part.trim()) { return true } }
+    false
+}
+
+/// `name` with the extension it should be saved under. Only programs that gave one want it added.
+pub fn Pick.full_name(k: Pick, name: str) -> str {
+    if k.ext.is_empty() { return name.clone() }
+    // `v1.2` has no real extension; `cat.png` has one, even when another type is chosen.
+    if kind_of(name) != .File { return name.clone() }
+    for f in k.filters { if fits_any(name, f.spec) { return name.clone() } }
+    let own = if k.filters.is_empty() { "" } else { first_ext(k.filters[k.filter].spec) }
+    let e = if own.is_empty() { ".${k.ext}" } else { own }
+    if std.text.lower(name).ends_with(std.text.lower(e)) { name.clone() } else { "$name$e" }
 }
 
 pub fn is_link(text: str) -> bool {
@@ -185,8 +228,15 @@ pub fn App.pick_sync(mut a: App) {
     let key = std.text.join(chosen, "|")
     if key == seen { return }
     let names = names_text([base_name(q) for q in chosen])
+    // A Save dialog keeps its name while folders are looked through, and takes that of one file.
+    let file = chosen.len() == 1 && if a.tab(a.focus).index_of(chosen[0]) is .Some(ix) { !a.tab(a.focus).at(ix).is_dir() } else { false }
     a.picking() { mut k =>
         k.seen = key.clone()
+        if k.save {
+            if file { k.field.set(names) }
+            if !key.is_empty() { k.typed = false }
+            return
+        }
         // Leaving a folder must not wipe out what someone typed.
         if !key.is_empty() || !typed {
             k.field.set(names)
@@ -199,7 +249,11 @@ pub fn App.pick_sync(mut a: App) {
 pub fn App.pick_begin(mut a: App, mut c: ui.Cmds<Msg>) {
     let begun = if a.pick is .Some(k) { k.begun } else { true }
     if begun { return }
-    a.picking() { mut k => k.begun = true }
+    a.picking() { mut k =>
+        k.begun = true
+        // Typing replaces the name that was offered.
+        k.field.select(0, k.field.value.len())
+    }
     c.focus(focus_pick())
 }
 
@@ -223,10 +277,57 @@ priv fn App.pick_insert(mut a: App, text: str) { a.picking() { mut k =>
     k.typed = true
 } }
 
+/// Saves under what is in the box, or walks into the folder that was selected after it was typed.
+priv fn App.pick_save(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
+    let (typed, text, offered) = if a.pick is .Some(k) { (k.typed, k.field.value.trim().clone(), k.offered.clone()) } else { return }
+    let chosen = a.tab(a.focus).chosen()
+    if !typed && chosen.len() == 1 && (Nat.kind(chosen[0]) & 2) != 0 {
+        a.go(a.focus, chosen[0])
+        return
+    }
+    if text.is_empty() {
+        a.say("Type a name first.", true, mut c)
+        return
+    }
+    let paths = named_paths(text, a.tab(a.focus).path)
+    if paths.len() != 1 || is_link(text) {
+        a.say("Type one file name", true, mut c)
+        return
+    }
+    if (Nat.kind(paths[0]) & 2) != 0 {
+        a.go(a.focus, paths[0])
+        a.pick_type(offered)
+        return
+    }
+    let dir = parent(paths[0]) ?? ""
+    let name = base_name(paths[0])
+    if name_problem(name) is .Some(why) {
+        a.say(why, true, mut c)
+        return
+    }
+    if (Nat.kind(dir) & 2) == 0 {
+        a.say("Can't find the folder $dir", true, mut c)
+        return
+    }
+    let whole = if a.pick is .Some(k) { join(dir, k.full_name(name)) } else { "" }
+    a.pick_save_to(whole, mut c)
+}
+
+/// Ends a Save dialog with `path`, asking first when that would write over something.
+pub fn App.pick_save_to(mut a: App, path: str, mut c: ui.Cmds<Msg>) needs { Nat } {
+    let careful = if a.pick is .Some(k) { k.careful } else { false }
+    let kind = Nat.kind(path)
+    if (kind & 2) != 0 { a.say("${base_name(path)} is a folder", true, mut c) } else if kind != 0 && careful { a.ask = .Over { path: path.clone() } } else { a.pick_end(PICK_DONE, [path.clone()]) }
+}
+
 /// Takes the choice: what is in the box if someone typed there, else the selection.
 pub fn App.pick_accept(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
     let (folders, many, typed, text, busy) = if a.pick is .Some(k) { (k.folders, k.many, k.typed, k.field.value.clone(), !k.busy.is_empty()) } else { return }
     if busy { return }
+    if a.pick is .Some(k) && k.save {
+        a.pick_save(mut c)
+        return
+    }
     let here = a.tab(a.focus).path.clone()
     let paths: Vec<str> = []
     if typed && !text.trim().is_empty() {
@@ -277,7 +378,8 @@ pub fn App.pick_accept(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
 
 /// Files, a picture or text from the clipboard, whichever it holds.
 priv fn App.pick_paste(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
-    let folders = if a.pick is .Some(k) { k.folders } else { false }
+    // Only a dialog that opens files has a use for a picture.
+    let folders = if a.pick is .Some(k) { k.folders || k.save } else { false }
     let files = Nat.clip_get()
     if files != 0 {
         let raw = take_blob(files)
@@ -337,7 +439,16 @@ priv fn App.show_filters(mut a: App) {
 }
 
 priv fn App.set_filter(mut a: App, ix: u64) {
-    a.picking() { mut k => if ix < k.filters.len() { k.filter = ix } }
+    a.picking() { mut k =>
+        if ix >= k.filters.len() { return }
+        let old = k.filters[k.filter].spec.clone()
+        k.filter = ix
+        // `cat.png` becomes `cat.jpg` along with the file type.
+        let e = first_ext(k.filters[ix].spec)
+        if !k.save || e.is_empty() || !fits_any(k.field.value, old) || fits_any(k.field.value, k.filters[ix].spec) { return }
+        let (stem, _) = split_name(k.field.value, false)
+        k.field.set("$stem$e")
+    }
     let only = if a.pick is .Some(k) { k.only() } else { "" }
     let hidden = a.hidden
     for p in 0..a.panes.len() { for i in 0..a.panes[p].tabs.len() {
@@ -355,7 +466,7 @@ pub fn App.pick_act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) -> bo
             a.pick_accept(mut c)
         }
         .Paste => a.pick_paste(mut c)
-        .PickSnip => if a.pick is .Some(k) && !k.folders { a.bring(true) }
+        .PickSnip => if a.pick is .Some(k) && !k.folders && !k.save { a.bring(true) }
         .PickCancel => a.pick_end(PICK_CANCELLED, [])
         .PickWindows => a.pick_end(PICK_WINDOWS, [])
         .PickFilters => a.show_filters()

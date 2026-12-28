@@ -38,6 +38,8 @@ pub enum Msg {
     Tint { part: Part, color: Option<Accent> }
     Fade { window: bool, percent: u64 }
     EraseYes
+    /// Yes to writing over the file a Save dialog named.
+    OverYes
     ToastEnd { seq: u64 }
     ShowSettings { tab: SettingsTab }
     /// Time for the next frame of the flowing drop.
@@ -376,8 +378,8 @@ priv fn App.open_row(mut a: App, ix: u64, mut c: ui.Cmds<Msg>) needs { Nat } {
         a.go(a.focus, path)
         return
     }
-    if a.pick.is_some() {
-        a.pick_end(PICK_DONE, [path])
+    if a.pick is .Some(k) {
+        if k.save { a.pick_save_to(path, mut c) } else { a.pick_end(PICK_DONE, [path]) }
         return
     }
     let code = Nat.open(path, 0)
@@ -562,7 +564,7 @@ priv fn App.make_default(mut a: App, which: u32, mut c: ui.Cmds<Msg>) needs { Na
     let on = (a.defaults & which) == 0
     let err = Nat.default_set(which, if on { 1 } else { 0 })
     a.defaults = Nat.default_state()
-    if err == ERR_NOT_SUPPORTED { a.say("This build has no Open dialog in it. Build it with tools/build.ps1.", true, mut c) } else if err != 0 { a.say("Couldn't change the default: ${error_text(err)}", true, mut c) }
+    if err == ERR_NOT_SUPPORTED { a.say("This build has no file dialog in it. Build it with tools/build.ps1.", true, mut c) } else if err != 0 { a.say("Couldn't change the default: ${error_text(err)}", true, mut c) }
 }
 
 pub fn App.is_pinned(a: App, path: str) -> bool {
@@ -1202,6 +1204,10 @@ priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
         }
         .Answer { clash } => match std.mem.replace(mut a.ask, .Nothing) {
             .Clash { sources, dest, moving, .. } => a.start_transfer(sources.clone(), dest, moving, clash, mut c)
+            _ => {}
+        }
+        .OverYes => match std.mem.replace(mut a.ask, .Nothing) {
+            .Over { path } => a.pick_end(PICK_DONE, [path])
             _ => {}
         }
         .EraseYes => match std.mem.replace(mut a.ask, .Nothing) {

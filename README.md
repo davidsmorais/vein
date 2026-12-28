@@ -149,7 +149,7 @@ If the folders are missing, turn on recent items in Windows under **Settings > P
 On Linux, `./tools/install.sh --set-default` does this for folders. On Windows, two switches under **Settings > Files** put VeinExplorer in place of Windows Explorer:
 
 - **Default for folders:** folders, drives, Win+E and "Show in folder" in browsers open here. Control Panel and other places without a path still open in Explorer.
-- **Use for Open dialogs:** programs that ask for a file or folder, such as a browser during an upload, get a small VeinExplorer window.
+- **Use for file dialogs:** programs that open or save a file, or ask for a folder, get a small VeinExplorer window. A browser's upload and Save as are examples.
 
 In that small window you can also:
 
@@ -159,7 +159,7 @@ In that small window you can also:
 
 Downloaded images and screenshots go to `%TEMP%\VeinExplorer\uploads` and are removed after two days. The **Windows dialog** button switches to the usual dialog.
 
-Save dialogs, programs run as administrator, programs that add their own controls to the dialog and some very old ones keep the Windows dialog. "Show in folder" opens the folder but does not select the file.
+Programs run as administrator, programs that add their own controls to the dialog and some very old ones keep the Windows dialog. "Show in folder" opens the folder but does not select the file.
 
 Both switches change the registry for your user only (`HKCU\Software\Classes`). Turning one off brings back whatever was set before, so do that before you delete VeinExplorer.
 
@@ -204,16 +204,16 @@ Deleting uses the Recycle Bin. Ctrl+Z does not bring deleted files back, so rest
 | `state.blood` | Window state and geometry |
 | `update.blood` | What every click, key and drag does |
 | `view.blood` | Drawing |
-| `pick.blood` | The small window for Open dialogs |
+| `pick.blood` | The small window for Open and Save dialogs |
 | `native.blood`, `win/*.c`, `linux/vein_linux.c` | Native calls, through small C helpers (POSIX on Linux) |
-| `win/dialog/` | The DLL other programs load in place of the Open dialog |
+| `win/dialog/` | The DLL other programs load in place of the Open and Save dialogs |
 
 ```powershell
 blood test
 ./tools/build.ps1
 ```
 
-`blood build` works too, but leaves out the Open dialog.
+`blood build` works too, but leaves out the Open and Save dialogs.
 
 ### Releasing
 

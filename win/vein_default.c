@@ -1,4 +1,4 @@
-// Makes VeinExplorer the program Windows uses for folders and for Open dialogs, and undoes it.
+// Makes VeinExplorer the program Windows uses for folders and for Open and Save dialogs, and undoes it.
 //
 // Only the current user's registry is touched. What was there before is kept under `Before`, so
 // turning a switch off gives folders back to the program that had them.
@@ -14,6 +14,7 @@
 #define BEFORE SETTINGS L"\\Before"
 #define CLASSES L"Software\\Classes\\"
 #define DIALOG L"{DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7}" // the Open dialog
+#define SAVE L"{C0B4E2F3-BA21-4773-8DBA-335EC946EB8B}"   // the Save dialog
 #define WIN_E L"{52205FD8-5DFB-447D-801A-D0B52F2E83E1}"  // what Win+E opens
 
 enum { FOLDERS = 1, DIALOGS = 2, BUILT_IN = 4 };
@@ -49,6 +50,10 @@ static const Entry k_entries[] = {
     {FOLDERS, 18, L"Folder\\shell\\explore\\command", L"DelegateExecute", TEXT, L""},
     {FOLDERS, 20, L"Folder\\shell\\opennewwindow\\command", NULL, OPEN, NULL},
     {FOLDERS, 20, L"Folder\\shell\\opennewwindow\\command", L"DelegateExecute", TEXT, L""},
+    {DIALOGS, 23, L"CLSID\\" SAVE L"\\InprocServer32", L"ThreadingModel", TEXT, L"Apartment"},
+    {DIALOGS, 23, L"CLSID\\" SAVE L"\\InprocServer32", NULL, DLL64, NULL},
+    {DIALOGS, 25, L"WOW6432Node\\CLSID\\" SAVE L"\\InprocServer32", L"ThreadingModel", TEXT, L"Apartment"},
+    {DIALOGS, 25, L"WOW6432Node\\CLSID\\" SAVE L"\\InprocServer32", NULL, DLL32, NULL},
 };
 #define ENTRIES (sizeof k_entries / sizeof k_entries[0])
 
@@ -190,7 +195,7 @@ static void forget(const Entry *e) {
 static bool available(const Entry *e) {
     DWORD n;
     if (e->which != DIALOGS) return true;
-    return resource(e->owner == 13 ? L"DIALOG64" : L"DIALOG32", &n) != NULL;
+    return resource(k_entries[e->owner].holds == DLL64 ? L"DIALOG64" : L"DIALOG32", &n) != NULL;
 }
 
 static uint32_t state(const wchar_t *exe) {
@@ -202,12 +207,22 @@ static uint32_t state(const wchar_t *exe) {
     return on;
 }
 
-// What is on: 1 folders, 2 Open dialogs. 4 when this build carries the Open dialog.
+// What is on: 1 folders, 2 Open and Save dialogs. 4 when this build carries the Open dialog.
 uint32_t vein_default_state(void) {
     wchar_t *exe = read_text(SETTINGS, L"Exe");
     uint32_t on = state(exe);
     free(exe);
     return on;
+}
+
+// Notes what is there before it is taken over. What is already ours was noted back then.
+static LSTATUS remember_all(uint32_t which, const wchar_t *exe) {
+    LSTATUS s = ERROR_SUCCESS;
+    for (size_t i = 0; s == ERROR_SUCCESS && i < ENTRIES; i++) {
+        const Entry *e = &k_entries[i];
+        if (e->which == which && !is_ours(&k_entries[e->owner], exe)) s = remember(e);
+    }
+    return s;
 }
 
 static LSTATUS turn_on(uint32_t which, const wchar_t *exe) {
@@ -246,11 +261,7 @@ uint32_t vein_default_set(uint32_t which, uint32_t on) {
     LSTATUS s = ERROR_SUCCESS;
     uint32_t was = state(old);
     if (on) {
-        for (size_t i = 0; s == ERROR_SUCCESS && i < ENTRIES; i++) {
-            // What is already ours was noted when it was taken over.
-            const Entry *e = &k_entries[i];
-            if (e->which == which && !is_ours(&k_entries[e->owner], old)) s = remember(e);
-        }
+        s = remember_all(which, old);
         if (s == ERROR_SUCCESS) {
             s = turn_on(which, exe);
             if (s != ERROR_SUCCESS) turn_off(which, exe);
@@ -273,7 +284,8 @@ void vein_default_refresh(void) {
     if (old && exe[0] && (same || !PathFileExistsW(old))) {
         uint32_t on = state(old);
         if ((on & FOLDERS) && !same) turn_on(FOLDERS, exe);
-        if ((on & DIALOGS) && (on & BUILT_IN)) turn_on(DIALOGS, exe);
+        // Save dialogs came later than Open dialogs, so an update may have more to take over.
+        if ((on & DIALOGS) && (on & BUILT_IN) && remember_all(DIALOGS, old) == ERROR_SUCCESS) turn_on(DIALOGS, exe);
     }
     free(old);
 }

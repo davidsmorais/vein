@@ -138,6 +138,8 @@ pub enum Ask {
     Clash { sources: Vec<str>, dest: str, moving: bool, count: u64 }
     Erase { paths: Vec<str> }
     Settings
+    /// Saving over a file that is already there, asked by a picker.
+    Over { path: str }
 }
 
 /// The pages of the settings panel.

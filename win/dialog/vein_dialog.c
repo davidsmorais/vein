@@ -1,11 +1,12 @@
-// Stands in for the Windows Open dialog inside other programs. Windows loads this DLL when a program
-// asks for CLSID_FileOpenDialog and the user has turned VeinExplorer on for Open dialogs.
+// Stands in for the Windows Open and Save dialogs inside other programs. Windows loads this DLL when a
+// program asks for CLSID_FileOpenDialog or CLSID_FileSaveDialog and the user has turned that on.
 //
 // Every object here wraps the real dialog and passes all settings on to it, so whenever
 // VeinExplorer can't do the job (custom controls, a missing or crashed program) the real one opens.
 #include <windows.h>
 #include <shlobj.h>
 #include <shlwapi.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -66,13 +67,16 @@ static void swap_str(wchar_t **slot, const wchar_t *w) {
 typedef struct Dialog {
     IFileOpenDialogVtbl *v;
     LONG refs;
+    // For a Save dialog this is really an IFileSaveDialog. The two are the same up to `SetFilter`,
+    // and only the Open or Save table below calls what comes after.
     IFileOpenDialog *real;
+    bool save;
     // Controls or interfaces only the real dialog can show were asked for.
     bool custom;
     // The results below are the ones to answer with; otherwise the real dialog's are.
     bool ours;
     IShellItemArray *items;
-    wchar_t *title, *ok, *folder, *fallback;
+    wchar_t *title, *ok, *folder, *fallback, *ext;
     wchar_t **filters; // name, pattern, name, pattern
     UINT filter_count, filter;
     IFileDialogEvents *sinks[MAX_SINKS];
@@ -107,7 +111,7 @@ static void drop_items(Dialog *d) {
 static HRESULT STDMETHODCALLTYPE d_qi(IFileOpenDialog *self, REFIID id, void **out) {
     SELF;
     if (!out) return E_POINTER;
-    if (IsEqualIID(id, &IID_IUnknown) || IsEqualIID(id, &IID_IModalWindow) || IsEqualIID(id, &IID_IFileDialog) || IsEqualIID(id, &IID_IFileOpenDialog)) {
+    if (IsEqualIID(id, &IID_IUnknown) || IsEqualIID(id, &IID_IModalWindow) || IsEqualIID(id, &IID_IFileDialog) || IsEqualIID(id, d->save ? &IID_IFileSaveDialog : &IID_IFileOpenDialog)) {
         *out = self;
         InterlockedIncrement(&d->refs);
         return S_OK;
@@ -130,6 +134,7 @@ static ULONG STDMETHODCALLTYPE d_release(IFileOpenDialog *self) {
     free(d->ok);
     free(d->folder);
     free(d->fallback);
+    free(d->ext);
     free(d);
     InterlockedDecrement(&g_objects);
     return 0;
@@ -164,9 +169,10 @@ static bool request(Dialog *d, HWND owner, FILEOPENDIALOGOPTIONS opts, Text *t) 
     wchar_t *folder = start_folder(d);
     PWSTR name = NULL;
     IFileOpenDialog_GetFileName(d->real, &name);
-    bool ok = text_wide(t, L"1") && text_num(t, (uint64_t)(uintptr_t)owner) && text_num(t, opts) &&
+    // Version 2 is a Save dialog, and adds the extension. A program that only knows 1 refuses it.
+    bool ok = text_wide(t, d->save ? L"2" : L"1") && text_num(t, (uint64_t)(uintptr_t)owner) && text_num(t, opts) &&
               text_wide(t, d->title) && text_wide(t, d->ok) && text_wide(t, folder) && text_wide(t, name) &&
-              text_num(t, d->filter ? d->filter - 1 : 0);
+              text_num(t, d->filter ? d->filter - 1 : 0) && (!d->save || text_wide(t, d->ext));
     for (UINT i = 0; ok && i < d->filter_count * 2; i++) ok = text_wide(t, d->filters[i]);
     CoTaskMemFree(name);
     free(folder);
@@ -270,6 +276,13 @@ static bool run_picker(Dialog *d, HWND owner, const Text *ask, Text *answer, DWO
     return ok;
 }
 
+// Finds a file. One that is about to be saved may not be there yet, so that one is only described.
+static bool find_item(const Dialog *d, const wchar_t *path, PIDLIST_ABSOLUTE *id) {
+    if (SUCCEEDED(SHParseDisplayName(path, NULL, id, 0, NULL))) return true;
+    *id = d->save ? SHSimpleIDListFromPath(path) : NULL;
+    return *id != NULL;
+}
+
 // Turns the picker's answer, the filter's number and then the paths, into shell items.
 static bool take_answer(Dialog *d, const Text *t) {
     PIDLIST_ABSOLUTE *ids = NULL;
@@ -293,7 +306,7 @@ static bool take_answer(Dialog *d, const Text *t) {
                 if (!more) { free(w); ok = false; break; }
                 ids = more;
             }
-            ok = SUCCEEDED(SHParseDisplayName(w, NULL, &ids[count], 0, NULL));
+            ok = find_item(d, w, &ids[count]);
             if (ok) count++;
             if (ok && count == 1) {
                 // Next time this program asks, it starts here. Downloads and screenshots don't count:
@@ -340,6 +353,17 @@ static HRESULT STDMETHODCALLTYPE d_show(IFileOpenDialog *self, HWND owner) {
         // Asked for by the user, or the picker failed.
         if (!got) { hr = IFileOpenDialog_Show(d->real, owner); break; }
         if (accepted(d)) break;
+        if (d->save) {
+            // Ask again with what was chosen, so that only the problem has to be changed.
+            PWSTR name = NULL;
+            IShellItem *dir = NULL;
+            if (SUCCEEDED(IFileOpenDialog_GetFileName(self, &name))) IFileOpenDialog_SetFileName(d->real, name);
+            if (SUCCEEDED(IFileOpenDialog_GetFolder(self, &dir))) {
+                IFileOpenDialog_SetFolder(self, dir);
+                IShellItem_Release(dir);
+            }
+            CoTaskMemFree(name);
+        }
         drop_items(d);
     }
     d_release(self);
@@ -436,7 +460,7 @@ static HRESULT STDMETHODCALLTYPE d_set_ok(IFileOpenDialog *self, LPCWSTR w) { SE
 static HRESULT STDMETHODCALLTYPE d_set_name_label(IFileOpenDialog *self, LPCWSTR w) { SELF; return IFileOpenDialog_SetFileNameLabel(d->real, w); }
 static HRESULT STDMETHODCALLTYPE d_result(IFileOpenDialog *self, IShellItem **out) { SELF; return d->ours ? first_item(d, out) : IFileOpenDialog_GetResult(d->real, out); }
 static HRESULT STDMETHODCALLTYPE d_add_place(IFileOpenDialog *self, IShellItem *it, FDAP where) { SELF; return IFileOpenDialog_AddPlace(d->real, it, where); }
-static HRESULT STDMETHODCALLTYPE d_set_ext(IFileOpenDialog *self, LPCWSTR w) { SELF; return IFileOpenDialog_SetDefaultExtension(d->real, w); }
+static HRESULT STDMETHODCALLTYPE d_set_ext(IFileOpenDialog *self, LPCWSTR w) { SELF; swap_str(&d->ext, w); return IFileOpenDialog_SetDefaultExtension(d->real, w); }
 static HRESULT STDMETHODCALLTYPE d_close(IFileOpenDialog *self, HRESULT hr) {
     SELF;
     if (!d->child) return IFileOpenDialog_Close(d->real, hr);
@@ -468,16 +492,45 @@ static IFileOpenDialogVtbl g_vtbl = {
     .GetResults = d_results, .GetSelectedItems = d_selected,
 };
 
+// ---------------------------------------------------------------- what only a Save dialog has
+
+#define REAL_SAVE ((IFileSaveDialog *)((Dialog *)self)->real)
+
+static HRESULT STDMETHODCALLTYPE s_save_as(IFileSaveDialog *self, IShellItem *it) {
+    SELF;
+    HRESULT hr = IFileSaveDialog_SetSaveAsItem(REAL_SAVE, it);
+    wchar_t *w = SUCCEEDED(hr) ? item_path(it) : NULL;
+    if (w) {
+        IFileOpenDialog_SetFileName(d->real, PathFindFileNameW(w));
+        PathRemoveFileSpecW(w);
+        swap_str(&d->folder, w);
+    }
+    free(w);
+    return hr;
+}
+static HRESULT STDMETHODCALLTYPE s_set_props(IFileSaveDialog *self, IPropertyStore *p) { return IFileSaveDialog_SetProperties(REAL_SAVE, p); }
+static HRESULT STDMETHODCALLTYPE s_collect(IFileSaveDialog *self, IPropertyDescriptionList *l, BOOL all) { return IFileSaveDialog_SetCollectedProperties(REAL_SAVE, l, all); }
+static HRESULT STDMETHODCALLTYPE s_props(IFileSaveDialog *self, IPropertyStore **p) { return IFileSaveDialog_GetProperties(REAL_SAVE, p); }
+static HRESULT STDMETHODCALLTYPE s_apply(IFileSaveDialog *self, IShellItem *it, IPropertyStore *p, HWND w, IFileOperationProgressSink *k) { return IFileSaveDialog_ApplyProperties(REAL_SAVE, it, p, w, k); }
+
+// The first part is the Open dialog's, slot for slot.
+#define SHARED offsetof(IFileSaveDialogVtbl, SetSaveAsItem)
+_Static_assert(SHARED == offsetof(IFileOpenDialogVtbl, GetResults), "the two dialogs differ");
+static IFileSaveDialogVtbl g_save_vtbl = {
+    .SetSaveAsItem = s_save_as, .SetProperties = s_set_props, .SetCollectedProperties = s_collect,
+    .GetProperties = s_props, .ApplyProperties = s_apply,
+};
+
 // ---------------------------------------------------------------- making one
 
 typedef HRESULT(STDAPICALLTYPE *GetClassFn)(REFCLSID, REFIID, void **);
 
 // Windows' own factory, straight from its DLL. Asking COM would lead back here.
-static HRESULT real_factory(IClassFactory **out) {
+static HRESULT real_factory(REFCLSID cls, IClassFactory **out) {
     static HMODULE lib;
     if (!lib) lib = LoadLibraryExW(L"comdlg32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
     GetClassFn get = lib ? (GetClassFn)(void *)GetProcAddress(lib, "DllGetClassObject") : NULL;
-    return get ? get(&CLSID_FileOpenDialog, &IID_IClassFactory, (void **)out) : E_FAIL;
+    return get ? get(cls, &IID_IClassFactory, (void **)out) : E_FAIL;
 }
 
 static HRESULT STDMETHODCALLTYPE f_qi(IClassFactory *f, REFIID id, void **out) {
@@ -491,12 +544,13 @@ static HRESULT STDMETHODCALLTYPE f_lock(IClassFactory *f, BOOL on) {
     if (on) InterlockedIncrement(&g_objects); else InterlockedDecrement(&g_objects);
     return S_OK;
 }
+extern IClassFactory g_save_factory;
 static HRESULT STDMETHODCALLTYPE f_make(IClassFactory *f, IUnknown *outer, REFIID id, void **out) {
-    (void)f;
+    bool save = f == &g_save_factory;
     if (!out) return E_POINTER;
     *out = NULL;
     IClassFactory *real = NULL;
-    HRESULT hr = real_factory(&real);
+    HRESULT hr = real_factory(save ? &CLSID_FileSaveDialog : &CLSID_FileOpenDialog, &real);
     if (FAILED(hr)) return hr;
     if (outer) {
         hr = IClassFactory_CreateInstance(real, outer, id, out);
@@ -504,10 +558,11 @@ static HRESULT STDMETHODCALLTYPE f_make(IClassFactory *f, IUnknown *outer, REFII
         return hr;
     }
     Dialog *d = calloc(1, sizeof *d);
-    hr = d ? IClassFactory_CreateInstance(real, NULL, &IID_IFileOpenDialog, (void **)&d->real) : E_OUTOFMEMORY;
+    hr = d ? IClassFactory_CreateInstance(real, NULL, save ? &IID_IFileSaveDialog : &IID_IFileOpenDialog, (void **)&d->real) : E_OUTOFMEMORY;
     IClassFactory_Release(real);
     if (FAILED(hr)) { free(d); return hr; }
-    d->v = &g_vtbl;
+    d->v = save ? (IFileOpenDialogVtbl *)&g_save_vtbl : &g_vtbl;
+    d->save = save;
     d->refs = 1;
     InterlockedIncrement(&g_objects);
     hr = d_qi((IFileOpenDialog *)d, id, out);
@@ -517,17 +572,22 @@ static HRESULT STDMETHODCALLTYPE f_make(IClassFactory *f, IUnknown *outer, REFII
 
 static IClassFactoryVtbl g_factory_vtbl = {f_qi, f_ref, f_ref, f_make, f_lock};
 static IClassFactory g_factory = {&g_factory_vtbl};
+IClassFactory g_save_factory = {&g_factory_vtbl};
 
 STDAPI DllGetClassObject(REFCLSID cls, REFIID id, void **out) {
     if (!out) return E_POINTER;
     *out = NULL;
-    return IsEqualCLSID(cls, &CLSID_FileOpenDialog) ? f_qi(&g_factory, id, out) : CLASS_E_CLASSNOTAVAILABLE;
+    if (IsEqualCLSID(cls, &CLSID_FileOpenDialog)) return f_qi(&g_factory, id, out);
+    return IsEqualCLSID(cls, &CLSID_FileSaveDialog) ? f_qi(&g_save_factory, id, out) : CLASS_E_CLASSNOTAVAILABLE;
 }
 
 STDAPI DllCanUnloadNow(void) { return g_objects ? S_FALSE : S_OK; }
 
 BOOL WINAPI DllMain(HINSTANCE self, DWORD why, LPVOID reserved) {
     (void)reserved;
-    if (why == DLL_PROCESS_ATTACH) DisableThreadLibraryCalls(self);
+    if (why == DLL_PROCESS_ATTACH) {
+        DisableThreadLibraryCalls(self);
+        memcpy(&g_save_vtbl, &g_vtbl, SHARED);
+    }
     return TRUE;
 }

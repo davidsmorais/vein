@@ -12,6 +12,18 @@ fn request(opts: u64, name: str, filters: [str]) -> Vec<u8> {
     out
 }
 
+/// The same for a Save dialog, with the program's own extension.
+fn save_request(opts: u64, name: str, ext: str, filters: [str]) -> Vec<u8> {
+    let parts: Vec<str> = ["2", "42", "$opts", "", "", "C:\\t", name.clone(), "0", ext.clone()]
+    for f in filters { parts.push(f.clone()) }
+    let out: Vec<u8> = []
+    for p in parts {
+        for b in std.bytes.of_str(p) { out.push(b) }
+        out.push(0)
+    }
+    out
+}
+
 /// A picker on `C:\t` with a folder, a picture and a text file.
 fn picker(opts: u64) -> vein.App {
     let k = vein.parse_pick(request(opts, "", ["All", "*.*", "Images", "*.png;*.jpg"])) ?? vein.Pick {}
@@ -149,5 +161,60 @@ test "cancel and the Windows dialog button end it with their own codes" {
         let b = picker(0)
         send(mut b, .Do(.PickWindows))
         assert ended(b) == "2 "
+    }
+}
+
+fn saver(name: str, ext: str) -> vein.Pick { vein.parse_pick(save_request(2, name, ext, ["PNG", "*.png", "JPEG", "*.jpg;*.jpeg", "All", "*.*"])) ?? vein.Pick {} }
+
+test "a save request is read, and names get the extension of the file type" {
+    let k = saver("cat", "png")
+    assert k.save && k.careful && k.title == "Save as" && k.ok == "Save"
+    assert k.field.value == "cat" && k.offered == "cat" && k.filters.len() == 3
+    assert k.full_name("cat") == "cat.png"
+    assert k.full_name("cat v1.2") == "cat v1.2.png"
+    assert k.full_name("cat.JPG") == "cat.JPG"
+    k.filter = 1
+    assert k.full_name("cat") == "cat.jpg"
+    k.filter = 2
+    assert k.full_name("cat") == "cat.png"
+    // A program that gave no extension gets exactly what was typed.
+    assert saver("cat", "").full_name("cat") == "cat"
+}
+
+test "saving names a new file, and asks before writing over one" {
+    provide { std.sys.Host, vein.Nat } {
+        let t = (try std.r#test.TempDir.with_prefix("vein-save")).ok() ?? return
+        let dir = vein.tidy_path(t.path())
+        let old = vein.join(dir, "old.png")
+        let _ = try std.sys.write_text(old, "x")
+        let a = picker(0)
+        a.pick = .Some(saver("new", "png"))
+        a.panes[0].tabs[0].path = dir.clone()
+        send(mut a, .Do(.Open))
+        assert ended(a) == "0 ${vein.join(dir, "new.png")}"
+        a.pick = .Some(saver("old", "png"))
+        send(mut a, .Do(.Open))
+        assert ended(a) == "none" && a.ask is .Over { .. }
+        send(mut a, .Do(.Escape))
+        assert ended(a) == "none" && a.ask is .Nothing
+        send(mut a, .Do(.Open))
+        send(mut a, .OverYes)
+        assert ended(a) == "0 $old"
+        a.pick = .Some(saver("", "png"))
+        a.pick_type(vein.join(vein.join(dir, "nowhere"), "x.png"))
+        send(mut a, .Do(.Open))
+        assert ended(a) == "none"
+        let _ = try t.close()
+    }
+}
+
+test "choosing another file type changes the name's extension when saving" {
+    provide { std.sys.Host, vein.Nat } {
+        let a = picker(0)
+        a.pick = .Some(saver("cat.png", "png"))
+        send(mut a, .Do(.PickFilter { ix: 1 }))
+        assert text_of(a) == "cat.jpg"
+        send(mut a, .Do(.PickFilter { ix: 2 }))
+        assert text_of(a) == "cat.jpg"
     }
 }

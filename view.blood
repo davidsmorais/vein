@@ -449,7 +449,7 @@ priv fn pick_bar(mut v: ui.View<Msg>, a: App) {
     let name_w = a.w - 28.0 - (if kinds > 0.0 { kinds + 8.0 } else { 0.0 })
     v.col("pick", ui.Box { style, h: px(PICK_H), gap: 8.0, pad: ui.Insets.xy(14.0, 11.0) }) { mut v =>
         v.row("top", ui.Box { h: px(34.0), align: .Center, gap: 8.0 }) { mut v =>
-            v.text_field("name", if k.folders { "Folder path" } else { "File name, path or image link" }, k.field, ui.FieldSpec { w: px(name_w), h: px(34.0), style: field }) { move ch => Msg.PickText { change: move ch } }
+            v.text_field("name", if k.folders { "Folder path" } else if k.save { "File name or path" } else { "File name, path or image link" }, k.field, ui.FieldSpec { w: px(name_w), h: px(34.0), style: field }) { move ch => Msg.PickText { change: move ch } }
             v.on_key(.Enter, ui.Mods {}, .Do(.Open))
             v.on_key(.Escape, ui.Mods {}, .Do(.Escape))
             v.on_key(.Char { ch: 'v' }, ui.Mods { cmd: true }, .Do(.Paste))
@@ -462,10 +462,10 @@ priv fn pick_bar(mut v: ui.View<Msg>, a: App) {
             }
         }
         v.row("low", ui.Box { h: px(34.0), align: .Center, gap: 8.0 }) { mut v =>
-            if !k.folders { push_button(mut v, c, "snip", "Screenshot", false, .Do(.PickSnip)) }
+            if !k.folders && !k.save { push_button(mut v, c, "snip", "Screenshot", false, .Do(.PickSnip)) }
             push_button(mut v, c, "windows", "Windows dialog", false, .Do(.PickWindows))
             v.row("hint", ui.Box { w: .Fill, h: .Fill, align: .Center, pad: ui.Insets.xy(4.0, 0.0) }) { mut v =>
-                let hint = if busy { k.busy.clone() } else if k.folders { "" } else { "Ctrl+V pastes a picture" }
+                let hint = if busy { k.busy.clone() } else if k.folders || k.save { "" } else { "Ctrl+V pastes a picture" }
                 line(mut v, "t", hint, 210.0, c.muted, face(12.5, false))
             }
             push_button(mut v, c, "no", "Cancel", false, .Do(.PickCancel))
@@ -592,6 +592,15 @@ priv fn dialog(mut v: ui.View<Msg>, a: App) {
                     v.spacer("s", px(1.0), px(6.0))
                     v.row("go", ui.Box { gap: 8.0 }) { mut v =>
                         push_button(mut v, c, "yes", "Delete permanently", true, .EraseYes)
+                        push_button(mut v, c, "no", "Cancel", false, .Do(.Escape))
+                    }
+                }
+                .Over { path } => {
+                    v.text("t", "Replace ${base_name(path)}?", title)
+                    v.text("b", "A file with that name is already in this folder. Saving writes over it.", text)
+                    v.spacer("s", px(1.0), px(6.0))
+                    v.row("go", ui.Box { gap: 8.0 }) { mut v =>
+                        push_button(mut v, c, "yes", "Replace", true, .OverYes)
                         push_button(mut v, c, "no", "Cancel", false, .Do(.Escape))
                     }
                 }
@@ -730,9 +739,9 @@ priv fn file_settings(mut v: ui.View<Msg>, a: App) {
         switch(mut v, c, (a.defaults & DEFAULT_FOLDERS) != 0, .DefaultFolders)
         line(mut v, "n", "Folders, drives and Win+E", 240.0, c.muted, face(12.5, false))
     }
-    setting(mut v, c, "dialogs", "Use for Open dialogs") { mut v =>
+    setting(mut v, c, "dialogs", "Use for file dialogs") { mut v =>
         switch(mut v, c, (a.defaults & DEFAULT_DIALOGS) != 0, .DefaultDialogs)
-        line(mut v, "n", "When a program asks for a file", 240.0, c.muted, face(12.5, false))
+        line(mut v, "n", "When a program opens or saves", 240.0, c.muted, face(12.5, false))
     }
 }
 
