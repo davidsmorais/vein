@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VeinExplorer: a file explorer that bleeds</title>
+<meta name="description" content="A blood-themed file explorer for Windows and Linux, with image previews, search, two panes and archives you can browse. Written in Blood.">
+<meta name="theme-color" content="#140a0c">
+<meta property="og:title" content="VeinExplorer: a file explorer that bleeds">
+<meta property="og:description" content="A blood-themed file explorer for Windows and Linux. Written in Blood.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://raw.githubusercontent.com/davidsmorais/vein/main/docs/main.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="site/icon.png">
+<link rel="preload" href="site/fonts/OpenMonoKinky-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site/style.css">
+<script src="site/blood.js" defer></script>
+<script src="site/page.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="mark" href="#top">Vein</a>
+  <nav aria-label="Page">
+    <a href="#features">Features</a>
+    <a href="#colours">Colours</a>
+    <a href="#keys">Keys</a>
+    <a href="https://github.com/davidsmorais/vein">GitHub</a>
+    <a class="go" href="#install">Install</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <canvas class="drop" data-drop aria-hidden="true"></canvas>
+  <div class="hero-text">
+    <h1>A file explorer that bleeds</h1>
+    <p>VeinExplorer browses, previews, searches and unpacks your files on Windows and Linux. It is one small program, written in <a href="https://github.com/anomalyco/blood">Blood</a>.</p>
+    <div class="actions">
+      <a class="button" href="https://github.com/davidsmorais/vein/releases/latest/download/VeinExplorer.exe">Download for Windows</a>
+      <a class="button second" href="#linux">Get it on Linux</a>
+    </div>
+  </div>
+</section>
+
+<figure class="shot wide">
+  <img src="docs/main.png" width="1772" height="1112" alt="VeinExplorer listing a folder of files, each with a droplet icon, over a dithered drop of blood">
+</figure>
+
+<section class="tree" id="features">
+  <canvas class="vessel" aria-hidden="true"></canvas>
+  <article class="branch">
+    <h2>See a picture without opening it</h2>
+    <p>Rest the pointer on an image and it comes up at up to 500 by 500, never stretched. PNG, JPEG, GIF, WebP, BMP and SVG all work.</p>
+    <img src="docs/preview.png" width="1772" height="1112" loading="lazy" alt="A large preview of a red moon floating over the file list">
+  </article>
+  <article class="branch">
+    <h2>Search every folder below</h2>
+    <p>Press Ctrl+F and the folder you are in filters as you type. Matches from every folder under it stream in after that.</p>
+    <img src="docs/search.png" width="1772" height="1112" loading="lazy" alt="Results for the word blood, found in several folders">
+  </article>
+  <article class="branch">
+    <h2>Walk straight into a zip</h2>
+    <p>Double-click a zip, 7z, rar, tarball or iso and browse it like a folder, including the archives inside it. Extract everything, or only what you selected.</p>
+    <ul class="path" aria-label="Example: a photo inside an archive inside another archive">
+      <li><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="b16" x1="0" y1="0" x2="0.35" y2="1"><stop stop-color="#e0263c"/><stop offset="1" stop-color="#6d0716"/></linearGradient><linearGradient id="g16" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity="0.6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><path d="M6 14 A5 5 0 0 1 11 9 H23 C26 9 27 10 29 12.500 L31 15 H53 A5 5 0 0 1 58 20 V30 H6 Z" fill="#6d0716"/><path d="M4 25 A5 5 0 0 1 9 20 H55 A5 5 0 0 1 60 25 V44 C60 48 57 48 56.500 51 C56 55 51 55 50.500 51 C50 48 45 48 44.500 51 V56 C44 61 38 61 37.500 56 V51 C37 48 31 48 30.500 51 C30 54 25 54 24.500 51 C24 48 19 48 18.500 52 V54 C18 59 12 59 11.500 54 V51 C11 48 4 49 4 44 Z" fill="url(#b16)"/><path d="M8 27 A3 3 0 0 1 11 24 H53 A3 3 0 0 1 56 27 V29 C40 33 22 33 8 38 Z" fill="url(#g16)"/></svg><span>Projects</span></li>
+      <li><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="b17" x1="0" y1="0" x2="0.35" y2="1"><stop stop-color="#b5522f"/><stop offset="1" stop-color="#54190a"/></linearGradient><linearGradient id="g17" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity="0.6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><path d="M32 2 C32 2 55 27 55 40 A23 23 0 0 1 9 40 C9 27 32 2 32 2 Z" fill="url(#b17)"/><path d="M31 9 C24 17 14 30 13.500 39 C13.300 43 15 43 16 39 C18 31 25 20 31 14 Z" fill="url(#g17)"/><path d="M32 28 V34 M32 38 V41" fill="none" stroke="#ffe8e4" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="26.500" y="43" width="11" height="10" rx="2.500" fill="#ffe8e4"/></svg><span>backup.zip</span></li>
+      <li><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="b18" x1="0" y1="0" x2="0.35" y2="1"><stop stop-color="#b5522f"/><stop offset="1" stop-color="#54190a"/></linearGradient><linearGradient id="g18" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity="0.6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><path d="M32 2 C32 2 55 27 55 40 A23 23 0 0 1 9 40 C9 27 32 2 32 2 Z" fill="url(#b18)"/><path d="M31 9 C24 17 14 30 13.500 39 C13.300 43 15 43 16 39 C18 31 25 20 31 14 Z" fill="url(#g18)"/><path d="M32 28 V34 M32 38 V41" fill="none" stroke="#ffe8e4" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="26.500" y="43" width="11" height="10" rx="2.500" fill="#ffe8e4"/></svg><span>photos.7z</span></li>
+      <li><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="b19" x1="0" y1="0" x2="0.35" y2="1"><stop stop-color="#ff4d5e"/><stop offset="1" stop-color="#8f0a1f"/></linearGradient><linearGradient id="g19" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity="0.6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><path d="M32 2 C32 2 55 27 55 40 A23 23 0 0 1 9 40 C9 27 32 2 32 2 Z" fill="url(#b19)"/><path d="M31 9 C24 17 14 30 13.500 39 C13.300 43 15 43 16 39 C18 31 25 20 31 14 Z" fill="url(#g19)"/><circle cx="25" cy="34" r="3.4" fill="#ffe8e4"/><path d="M19 51 L28 40 L33.500 46 L38 41 L45 51 Z" fill="#ffe8e4"/></svg><span>blood moon.jpg</span></li>
+    </ul>
+    <p class="small">Archives are read-only in here, and extracting never replaces a file you already have. It uses <code>bsdtar</code>, <code>tar</code> or 7-Zip from your system, and Windows already ships <code>tar</code>. Encrypted archives will not open.</p>
+  </article>
+  <article class="branch">
+    <h2>Keep two folders side by side</h2>
+    <p>Open as many tabs as you like, or split the window and drag between the halves. Files move within a drive and copy between drives. Hold Shift or Ctrl to choose for yourself.</p>
+    <img src="docs/panes.png" width="1772" height="1112" loading="lazy" alt="Two folders open next to each other in one window">
+  </article>
+</section>
+
+<section class="specimens">
+  <h2>Folders drip, files are drops</h2>
+  <p>Every kind of file gets its own droplet, with a colour and a symbol to find it by.</p>
+  <img src="docs/icons.png" width="1772" height="1112" loading="lazy" alt="The icon view: dripping folders, and droplets for archives, images, sheets, video, code and more">
+</section>
+
+<section class="colours" id="colours">
+  <div class="panel">
+    <h2>Choose your blood type</h2>
+    <p>These are the app's own themes and accents. Try one and this page changes with it.</p>
+    <fieldset><legend>Theme</legend>
+      <div class="themes">
+        <label><input type="radio" name="theme" value="dark" checked><span>Dark</span></label>
+        <label><input type="radio" name="theme" value="darker"><span>Darker</span></label>
+        <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+      </div>
+    </fieldset>
+    <fieldset><legend>Accent colour: <output id="accent-name">Blood</output></legend>
+      <div class="accents">
+        <label title="Blood"><input type="radio" name="accent" value="Blood" checked><span style="--c:#d4213d"></span></label>
+        <label title="Amber"><input type="radio" name="accent" value="Amber"><span style="--c:#d97a0b"></span></label>
+        <label title="Moss"><input type="radio" name="accent" value="Moss"><span style="--c:#3f8f3a"></span></label>
+        <label title="Teal"><input type="radio" name="accent" value="Teal"><span style="--c:#0f8f8a"></span></label>
+        <label title="Azure"><input type="radio" name="accent" value="Azure"><span style="--c:#2a6fdb"></span></label>
+        <label title="Violet"><input type="radio" name="accent" value="Violet"><span style="--c:#8250df"></span></label>
+      </div>
+    </fieldset>
+    <p class="small">On Windows the accent can also follow the system. On Omarchy the whole app can follow your current theme, live. The drop behind your files can flow, make way for your own picture, or be turned off.</p>
+  </div>
+  <img id="theme-shot" src="docs/main.png" width="1772" height="1112" loading="lazy" alt="VeinExplorer in the Dark theme">
+  <div class="extra">
+  <figure><img src="docs/settings.png" width="1770" height="1110" loading="lazy" alt="The settings panel, with theme, accent, background and icon colours"><figcaption>All of it lives behind the gear.</figcaption></figure>
+  <figure><img src="docs/background.png" width="1772" height="1112" loading="lazy" alt="A red moon as the window background, behind the file list"><figcaption>Your own picture can replace the drop.</figcaption></figure>
+  </div>
+</section>
+
+<section class="charge">
+  <h2>Put it in charge of your files</h2>
+  <div class="columns">
+    <div>
+      <h3>On Windows</h3>
+      <p>One switch opens folders, drives, Win+E and a browser's “Show in folder” in VeinExplorer. A second gives programs a small VeinExplorer window whenever they open or save a file. You can paste an image, a link or a screenshot straight into it.</p>
+      <p>Both switches only touch your own user, and turning one off brings back what you had. Turn them off before you delete the program.</p>
+    </div>
+    <div>
+      <h3>On Linux</h3>
+      <p>It is called Omavein here. <code>./tools/install.sh --set-default</code> makes it the file explorer for folders. On Omarchy, <a href="https://github.com/davidsmorais/omarchy-plugin-omavein">a plugin</a> puts a droplet in your bar that opens your places.</p>
+      <p>Dragging files to and from other programs does not work on Linux yet.</p>
+    </div>
+    <div>
+      <h3>On both</h3>
+      <p>Moves, copies, renames and new folders can be undone. Deleted files go to the Recycle Bin or Trash. Tabs, bookmarks and settings are still there next time, and folders refresh by themselves.</p>
+      <p>It tells you when a new version is out. The Windows one checks the download and installs it for you.</p>
+    </div>
+  </div>
+</section>
+
+<section class="keys" id="keys">
+  <h2>Hands on the keyboard</h2>
+  <dl>
+    <div><dt><kbd>Ctrl+T</kbd></dt><dd>New tab</dd></div>
+    <div><dt><kbd>Ctrl+W</kbd></dt><dd>Close tab</dd></div>
+    <div><dt><kbd>Ctrl+Tab</kbd></dt><dd>Next tab</dd></div>
+    <div><dt><kbd>Ctrl+F</kbd></dt><dd>Search</dd></div>
+    <div><dt><kbd>Ctrl+L</kbd></dt><dd>Type a path</dd></div>
+    <div><dt><kbd>Ctrl+B</kbd></dt><dd>Bookmark this folder</dd></div>
+    <div><dt><kbd>Ctrl+D</kbd></dt><dd>Two panes</dd></div>
+    <div><dt><kbd>F6</kbd></dt><dd>Switch pane</dd></div>
+    <div><dt><kbd>Ctrl+G</kbd></dt><dd>List or icons</dd></div>
+    <div><dt><kbd>Ctrl+H</kbd></dt><dd>Show hidden files</dd></div>
+    <div><dt><kbd>Ctrl+Shift+N</kbd></dt><dd>New folder</dd></div>
+    <div><dt><kbd>F2</kbd></dt><dd>Rename</dd></div>
+    <div><dt><kbd>Ctrl+Z</kbd></dt><dd>Undo</dd></div>
+    <div><dt><kbd>Ctrl+Shift+C</kbd></dt><dd>Copy as path</dd></div>
+    <div><dt><kbd>Alt+Enter</kbd></dt><dd>Properties</dd></div>
+  </dl>
+</section>
+
+<section class="install" id="install">
+  <h2>Open a vein</h2>
+  <div class="ways">
+    <div id="windows">
+      <h3>Windows 10 and 11</h3>
+      <p>Download one file, about 4 MB, and run it. Keep it wherever you like and pin it to the taskbar.</p>
+      <a class="button" href="https://github.com/davidsmorais/vein/releases/latest/download/VeinExplorer.exe">Download VeinExplorer.exe</a>
+      <p class="small">64-bit only. It is not code-signed, so Windows may warn you the first time.</p>
+    </div>
+    <div id="linux">
+      <h3>Linux</h3>
+      <p>Take the AppImage or the tarball from the <a href="https://github.com/davidsmorais/vein/releases/latest">latest release</a>, or build it on Arch or Omarchy:</p>
+      <pre><code id="cmd">git clone https://github.com/davidsmorais/vein.git
+cd vein
+./tools/install.sh
+omavein</code></pre>
+      <button class="button second" type="button" data-copy="cmd">Copy the commands</button>
+      <p class="small">Building needs Blood 0.0.25 and Clang 16 or newer. The script fetches wgpu-native and asks for sudo to install it.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <canvas class="word" data-word="VEIN" role="img" aria-label="Vein, in dripping letters"></canvas>
+  <p><a href="https://github.com/davidsmorais/vein">Source</a> <a href="https://github.com/davidsmorais/vein/blob/main/CHANGELOG.md">Changelog</a> <a href="https://github.com/davidsmorais/vein/issues">Report a bug</a> <a href="https://davidsmorais.github.io/trauma/">Trauma, for your meetings</a></p>
+  <p class="small">Set in <a href="https://openmono.com">OpenMono and OpenMono Kinky</a>, under the <a href="site/fonts/OFL.txt">SIL Open Font License</a>.</p>
+</footer>
+</body>
+</html>
