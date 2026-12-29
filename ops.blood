@@ -19,6 +19,8 @@ pub enum Job {
     Trash { paths: Vec<str> }
     Erase { paths: Vec<str> }
     Undo { label: str, steps: Vec<Step> }
+    /// Unpacks an archive into a folder. Empty `members` unpacks all of it.
+    Extract { archive: str, members: Vec<str>, dest: str }
 }
 
 pub struct Report {
@@ -250,7 +252,7 @@ priv fn delete_all(paths: [str], permanent: bool, mut r: Report) needs { Nat } {
     r.fail_with(left[0], code)
 }
 
-pub fn run_job(job: Job) -> Report needs { Nat } {
+pub fn run_job(job: Job) -> Report needs { Nat, std.sys.Process } {
     let r = Report {}
     match job {
         .Copy { sources, dest, clash } => {
@@ -270,6 +272,11 @@ pub fn run_job(job: Job) -> Report needs { Nat } {
         .Erase { paths } => {
             delete_all(paths, true, mut r)
             r.summary = "Permanently deleted ${plural(r.done, "item", "items")}"
+        }
+        .Extract { archive, members, dest } => {
+            extract_archive(archive.clone(), members.view_of(), dest.clone(), mut r)
+            r.summary = if r.done == 0 && r.failures.is_empty() { "Extracted to ${base_name(dest)}" } else { "Extracted ${plural(r.done, "item", "items")} to ${base_name(dest)}" }
+            r.label = "extraction to ${base_name(dest)}"
         }
         .Undo { label, steps } => {
             let made: Vec<str> = []

@@ -2,7 +2,7 @@
 namespace vein
 
 /// Goes with `version` in package.blood.
-pub const VERSION: str = "0.3.0"
+pub const VERSION: str = "0.4.0"
 
 /// Puts back the tabs of the last session, or opens the user's own folder.
 priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
@@ -64,7 +64,13 @@ priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
         i += 1
         if given.starts_with("-") { continue }
         let path = expand_tilde(tidy_path(given))
-        if (Nat.kind(path) & 2) != 0 {
+        if is_archive_name(path.clone()) && Nat.kind(path.clone()) != 0 {
+            let t = a.new_tab(archive_root(path))
+            if a.panes.is_empty() { a.panes.push(Pane { tabs: [move t] }) } else {
+                a.panes[0].tabs.push(move t)
+                a.panes[0].active = a.panes[0].tabs.len() - 1
+            }
+        } else if (Nat.kind(path) & 2) != 0 {
             let t = a.new_tab(path)
             if a.panes.is_empty() { a.panes.push(Pane { tabs: [move t] }) } else {
                 a.panes[0].tabs.push(move t)
@@ -317,7 +323,11 @@ pub fn main() -> u8 {
                 if changed { r.invalidate(ui.app.MAIN) }
                 if !std.os.windows() { Nat.watch(2, omarchy_theme_dir() ?? "") }
                 for p in 0..2 {
-                    let path = if p < a.panes.len() { a.tab(p).path.clone() } else { "" }
+                    // Watching inside an archive watches the folder holding the archive file.
+                    let path = if p < a.panes.len() {
+                        let here = a.tab(p).path.clone()
+                        if archive_split(here.clone()) is .Some((file, _)) { parent(file) ?? here } else { here }
+                    } else { "" }
                     let seq = if p < a.panes.len() { a.tab(p).find_seq } else { 0 }
                     if p == 0 { live0.store(seq, .Release) } else { live1.store(seq, .Release) }
                     if path != watched[p] {

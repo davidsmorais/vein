@@ -75,6 +75,8 @@ pub const ERR_NOT_SAME_DEVICE: u32 = 18
 pub const ERR_EXISTS: u32 = 17
 pub const ERR_CANCELLED: u32 = 1223
 pub const ERR_ABORTED: u32 = 1235
+/// No installed tool could read this archive, or it would not open.
+pub const ERR_ARCHIVE: u32 = 9001
 
 /// Takes ownership of a blob the C side allocated.
 pub fn take_blob(h: u64) -> Vec<u8> needs { Nat } {
@@ -165,6 +167,7 @@ pub fn error_text(code: u32) -> str {
         36 => "The name is too long."
         39 => "The folder is not empty."
         40 => "There is a loop of links."
+        9001 => "This archive can't be read. It may be damaged or encrypted, or need 7-Zip."
         1223 | 1235 => "Cancelled."
         1155 => "No app is set up to open this type of file."
         // `blood_err` in vein_win.c moves the Windows codes it has no match for up here.

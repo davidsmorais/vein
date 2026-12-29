@@ -66,10 +66,10 @@ priv fn tell(out: std.sync.Channel<Note>, move n: Note) needs { Nat } {
     Nat.wake()
 }
 
-pub fn list_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) needs { Nat } {
+pub fn list_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) needs { Nat, std.sys.Process } {
     while (try inbox.recv()).ok() is .Some(req) {
         match req {
-            .List { tab, seq, path, .. } => match move read_dir(path) {
+            .List { tab, seq, path, .. } => match if is_archive_path(path) { read_archive_dir(path) } else { read_dir(path) } {
                 .Ok(entries) => tell(out, .Listed { tab, seq, entries: move entries, error: 0 })
                 .Err(error) => tell(out, .Listed { tab, seq, entries: [], error })
             }
@@ -231,7 +231,7 @@ pub fn update_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) ne
     }
 }
 
-pub fn job_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) needs { Nat } {
+pub fn job_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) needs { Nat, std.sys.Process } {
     while (try inbox.recv()).ok() is .Some(req) {
         let .Run(job) = move req else { continue }
         Nat.progress_reset()

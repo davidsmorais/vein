@@ -471,3 +471,83 @@ test "an update is installed only when it may be" {
 test "the changelog starts with this version" {
     assert vein.releases()[0].version == vein.VERSION
 }
+
+/// A tab on `/t` holding one compressed folder, `photos.zip`.
+fn with_archive() -> vein.App {
+    let a = sample(2)
+    a.panes[0].tabs[0].entries.push(vein.Entry { name: "photos.zip", path: "/t/photos.zip", kind: .Archive, size: 99 })
+    a.panes[0].tabs[0].own = a.panes[0].tabs[0].entries.len()
+    a.panes[0].tabs[0].rebuild(false)
+    a
+}
+
+test "a compressed folder opens like a folder and up leaves it" {
+    provide { std.sys.Host, vein.Nat } {
+        let a = with_archive()
+        a.panes[0].tabs[0].pick_only("/t/photos.zip")
+        send(mut a, .Do(.Open))
+        assert a.tab(0).path == "/t/photos.zip::"
+        send(mut a, .Do(.Up))
+        assert a.tab(0).path == "/t"
+    }
+}
+
+test "extracting a compressed folder from outside makes a folder for it" {
+    provide { std.sys.Host, vein.Nat } {
+        let a = with_archive()
+        a.panes[0].tabs[0].pick_only("/t/photos.zip")
+        send(mut a, .Do(.ExtractHere))
+        assert a.reqs.len() == 1
+        match a.reqs[0].clone() {
+            .Run(.Extract { archive, dest, members }) => {
+                assert archive == "/t/photos.zip"
+                assert dest == "/t/photos"
+                assert members.is_empty()
+            }
+            _ => assert false
+        }
+        // Asking where to put it opens the dialog instead of starting anything.
+        let b = with_archive()
+        b.panes[0].tabs[0].pick_only("/t/photos.zip")
+        send(mut b, .Do(.ExtractTo))
+        assert b.reqs.is_empty()
+        match b.ask.clone() {
+            .Extract { archive, .. } => assert archive == "/t/photos.zip"
+            _ => assert false
+        }
+        send(mut b, .ExtractGo)
+        assert b.reqs.len() == 1
+        match b.reqs[0].clone() {
+            .Run(.Extract { dest, .. }) => assert dest == "/t"
+            _ => assert false
+        }
+    }
+}
+
+test "inside a compressed folder, extraction takes the selection and changes are refused" {
+    provide { std.sys.Host, vein.Nat } {
+        let a = with_archive()
+        a.panes[0].tabs[0].pick_only("/t/photos.zip")
+        send(mut a, .Do(.Open))
+        a.panes[0].tabs[0].entries = [vein.Entry { name: "inner.txt", path: "/t/photos.zip::inner.txt", kind: .Text, size: 4 }]
+        a.panes[0].tabs[0].own = 1
+        a.panes[0].tabs[0].rebuild(false)
+        a.panes[0].tabs[0].pick_only("/t/photos.zip::inner.txt")
+        a.reqs.clear()
+        // Deleting inside is refused, with nothing queued.
+        send(mut a, .Do(.Trash))
+        assert a.reqs.is_empty() && !a.toast.is_empty()
+        send(mut a, .Do(.ExtractHere))
+        assert a.reqs.len() == 1
+        match a.reqs[0].clone() {
+            .Run(.Extract { archive, dest, members }) => {
+                assert archive == "/t/photos.zip"
+                assert dest == "/t"
+                assert members == ["inner.txt"]
+            }
+            _ => assert false
+        }
+        send(mut a, .Do(.Open))
+        assert a.reqs.len() == 1
+    }
+}

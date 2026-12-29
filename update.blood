@@ -33,6 +33,8 @@ pub enum Msg {
     PathGo
     RenameText { change: ui.FieldChange }
     RenameGo
+    ExtractText { change: ui.FieldChange }
+    ExtractGo
     Answer { clash: Clash }
     Paint { theme: Theme }
     Tint { part: Part, color: Option<Accent> }
@@ -57,6 +59,7 @@ pub fn focus_find() -> ui.Id { ui.key("root").child("base").child("bar").child("
 pub fn focus_path() -> ui.Id { ui.key("root").child("base").child("bar").child("path") }
 pub fn focus_pick() -> ui.Id { ui.key("root").child("base").child("pick").child("top").child("name") }
 pub fn focus_rename() -> ui.Id { ui.key("root").child("rename").child("field") }
+pub fn focus_extract() -> ui.Id { ui.key("root").child("ask").child("card").child("dest") }
 
 // ---------------------------------------------------------------- tabs and folders
 
@@ -277,7 +280,7 @@ pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Nat } {
                 a.focus = p
                 a.begin_rename(path, mut c)
             }
-            if first && error == 0 { a.visited(a.panes[p].tabs[i].path.clone()) }
+            if first && error == 0 && !is_archive_path(a.panes[p].tabs[i].path.clone()) { a.visited(a.panes[p].tabs[i].path.clone()) }
             if first && error != 0 && error != ERR_NOT_FOUND { a.say("Can't open this folder: ${error_text(error)}", true, mut c) }
         }
         .Found { tab, seq, entries, done, capped } => {
@@ -435,6 +438,14 @@ priv fn App.open_row(mut a: App, ix: u64, mut c: ui.Cmds<Msg>) needs { Nat } {
         a.go(a.focus, path)
         return
     }
+    if is_archive_path(a.tab(a.focus).path.clone()) {
+        a.say("Extract ${a.tab(a.focus).at(ix).name.clone()} first, then it can be opened.", true, mut c)
+        return
+    }
+    if is_archive_name(a.tab(a.focus).at(ix).name.clone()) {
+        a.go(a.focus, archive_root(path))
+        return
+    }
     if a.pick is .Some(k) {
         if k.save { a.pick_save_to(path, mut c) } else { a.pick_end(PICK_DONE, [path]) }
         return
@@ -446,10 +457,93 @@ priv fn App.open_row(mut a: App, ix: u64, mut c: ui.Cmds<Msg>) needs { Nat } {
 /// What a command acts on: the sidebar item a menu was opened for, or the selection.
 priv fn App.subject(a: App) -> Vec<str> { a.tab(a.focus).chosen() }
 
+/// The one archive an extraction would act on, the members in play and the folder beside it.
+priv fn App.extract_one(a: App) -> Option<(str, Vec<str>, str)> {
+    let t = a.tab(a.focus)
+    if archive_split(t.path.clone()) is .Some((file, _)) {
+        let members: Vec<str> = []
+        for q in t.chosen() {
+            if archive_split(q.clone()) is .Some((f, inner)) && same_path(f.clone(), file.clone()) && !inner.is_empty() { members.push(move inner) }
+        }
+        return .Some((file.clone(), move members, parent(file.clone()) ?? "/"))
+    }
+    let archives: Vec<str> = []
+    for i in t.shown {
+        let e = t.entries[i].clone()
+        if !e.is_dir() && t.picked.contains(e.path.clone()) && is_archive_name(e.name.clone()) { archives.push(e.path.clone()) }
+    }
+    if archives.len() == 1 { return .Some((archives[0].clone(), [], t.path.clone())) }
+    .None
+}
+
+priv fn App.extract_here(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
+    if a.pick.is_some() { return }
+    let p = a.focus
+    let here = a.tab(p).path.clone()
+    if archive_split(here.clone()) is .Some((_, _)) {
+        let .Some((file, members, dest)) = a.extract_one() else { return }
+        let what = if members.is_empty() { base_name(file.clone()) } else { plural(members.len(), "item", "items") }
+        a.run(.Extract { archive: file, members: move members, dest: dest.clone() }, "Extracting $what to ${base_name(dest)}", mut c)
+        return
+    }
+    let archives: Vec<str> = []
+    for q in a.subject() {
+        if a.tab(p).index_of(q.clone()) is .Some(ix) {
+            if !a.tab(p).at(ix).is_dir() && is_archive_name(a.tab(p).at(ix).name.clone()) { archives.push(q.clone()) }
+        }
+    }
+    if archives.is_empty() {
+        a.say("Select a compressed folder first", true, mut c)
+        return
+    }
+    for file in archives {
+        let stem = split_name(base_name(file.clone()), false).0
+        let folder = join(here.clone(), free_name(stem, true) { n => exists(join(here.clone(), n)) })
+        a.run(.Extract { archive: file.clone(), members: [], dest: folder.clone() }, "Extracting ${base_name(file.clone())} to ${base_name(folder)}", mut c)
+    }
+}
+
+priv fn App.extract_to(mut a: App, mut c: ui.Cmds<Msg>) {
+    if a.pick.is_some() { return }
+    let .Some((file, members, dest)) = a.extract_one() else {
+        a.say("Select one compressed folder first", true, mut c)
+        return
+    }
+    let field = ui.TextField {}
+    field.set(dest)
+    a.ask = .Extract { archive: file, members: move members, field: move field }
+    a.look.state = .Off
+    c.focus(focus_extract())
+}
+
+priv fn App.finish_extract(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat, std.sys.Env } {
+    let .Extract { archive, members, field } = std.mem.replace(mut a.ask, .Nothing) else { return }
+    let dest = expand_tilde(tidy_path(field.value.clone()))
+    if dest.is_empty() {
+        a.say("Type where the files should go first", true, mut c)
+        return
+    }
+    let what = if members.is_empty() { base_name(archive.clone()) } else { plural(members.len(), "item", "items") }
+    a.run(.Extract { archive: move archive, members: move members, dest: dest.clone() }, "Extracting $what to ${base_name(dest)}", mut c)
+}
+
 pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Nat } {
     if a.pick.is_some() && a.pick_act(cmd, about, mut c) { return }
     let p = a.focus
     let here = a.tab(p).path.clone()
+    if is_archive_path(here.clone()) {
+        match cmd {
+            .Cut | .Copy | .Paste | .CopyPath | .Rename | .Trash | .Erase | .NewFolder | .OpenWith => {
+                a.say("Inside a compressed folder nothing can change. Extract the files first.", true, mut c)
+                return
+            }
+            .Pin | .Bookmark => {
+                a.say("Folders on disk are bookmarked, not places inside a compressed folder.", true, mut c)
+                return
+            }
+            _ => {}
+        }
+    }
     let picked = a.subject()
     match cmd {
         .Open => {
@@ -465,10 +559,17 @@ pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Na
             }
         }
         .OpenTab => if !about.is_empty() { a.open_tab(p, about) } else {
-            for q in picked { if a.tab(p).index_of(q) is .Some(ix) && a.tab(p).at(ix).is_dir() { a.open_tab(p, q) } }
+            for q in picked {
+                if a.tab(p).index_of(q.clone()) is .Some(ix) && a.tab(p).at(ix).is_dir() { a.open_tab(p, q.clone()) } else if a.tab(p).index_of(q.clone()) is .Some(jx) && is_archive_name(a.tab(p).at(jx).name.clone()) && !is_archive_path(a.tab(p).path.clone()) { a.open_tab(p, archive_root(q.clone())) }
+            }
         }
+        .ExtractHere => a.extract_here(mut c)
+        .ExtractTo => a.extract_to(mut c)
         .OpenWith => if picked.len() == 1 { let _ = Nat.open(picked[0], 1) }
-        .Props => { let _ = Nat.open(if !about.is_empty() { about.clone() } else if picked.is_empty() { here } else { picked[0].clone() }, 2) }
+        .Props => {
+            let target = if !about.is_empty() { about.clone() } else if picked.is_empty() { here } else { picked[0].clone() }
+            if archive_split(target.clone()) is .Some((file, _)) { let _ = Nat.open(file, 2) } else { let _ = Nat.open(target, 2) }
+        }
         .Cut | .Copy => if !picked.is_empty() {
             let cut = cmd is .Cut
             if Nat.clip_set(pack_paths(picked), if cut { 1 } else { 0 }) != 0 {
@@ -703,7 +804,11 @@ priv fn App.take_inbox(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
     if h == 0 { return }
     for given in unpack_paths(take_blob(h), 0) {
         let path = tidy_path(given)
-        if (Nat.kind(path) & 2) == 0 {
+        if is_archive_name(path.clone()) && !same_path(a.tab(a.focus).path.clone(), archive_root(path.clone())) {
+            a.open_tab(a.focus, archive_root(path))
+        } else if is_archive_path(path.clone()) {
+            a.open_tab(a.focus, path)
+        } else if (Nat.kind(path) & 2) == 0 {
             a.say("Can't open ${base_name(path)}: it is not there any more.", true, mut c)
         } else if !same_path(a.tab(a.focus).path, path) { a.open_tab(a.focus, path) }
     }
@@ -764,11 +869,37 @@ priv fn menu_for(a: App, spot: Spot) -> (Vec<MenuItem>, str) {
         ], row.path.clone())
     }
     let t = a.tab(a.focus)
+    if is_archive_path(t.path.clone()) {
+        if spot is .Row { ix, .. } {
+            let virt = t.at(ix).is_dir()
+            let items: Vec<MenuItem> = []
+            if virt { items.push(.Do { label: "Open", keys: "Enter", cmd: .Open, on: true }) }
+            items.push(.Do { label: "Extract here", keys: "", cmd: .ExtractHere, on: true })
+            items.push(.Do { label: "Extract to...", keys: "", cmd: .ExtractTo, on: true })
+            items.push(.Line)
+            items.push(.Do { label: "Properties", keys: "Alt+Enter", cmd: .Props, on: true })
+            return (move items, "")
+        }
+        return ([
+            .Do { label: "Extract all here", keys: "", cmd: .ExtractHere, on: true },
+            .Do { label: "Extract all to...", keys: "", cmd: .ExtractTo, on: true },
+            .Line,
+            .Do { label: "Select all", keys: "Ctrl+A", cmd: .SelectAll, on: true },
+            .Do { label: "Refresh", keys: "F5", cmd: .Refresh, on: true },
+            .Line,
+            .Do { label: "Properties", keys: "Alt+Enter", cmd: .Props, on: true },
+        ], "")
+    }
     if spot is .Row { ix, .. } {
         let one = t.picked.len() == 1
         let dir = t.at(ix).is_dir()
+        let archive = !dir && is_archive_name(t.at(ix).name.clone())
         let items: Vec<MenuItem> = [.Do { label: "Open", keys: "Enter", cmd: .Open, on: true }]
-        if dir { items.push(.Do { label: "Open in new tab", keys: "", cmd: .OpenTab, on: true }) } else { items.push(.Do { label: "Open with...", keys: "", cmd: .OpenWith, on: one }) }
+        if archive {
+            let stem = split_name(t.at(ix).name.clone(), false).0
+            items.push(.Do { label: "Extract to \"$stem\" folder", keys: "", cmd: .ExtractHere, on: true })
+            items.push(.Do { label: "Extract to...", keys: "", cmd: .ExtractTo, on: one })
+        } else if dir { items.push(.Do { label: "Open in new tab", keys: "", cmd: .OpenTab, on: true }) } else { items.push(.Do { label: "Open with...", keys: "", cmd: .OpenWith, on: one }) }
         items.push(.Line)
         items.push(.Do { label: "Cut", keys: "Ctrl+X", cmd: .Cut, on: true })
         items.push(.Do { label: "Copy", keys: "Ctrl+C", cmd: .Copy, on: true })
@@ -862,13 +993,13 @@ priv fn App.down(mut a: App, x: f32, y: f32, press: Press, clicks: u32, ctrl: bo
             }
             let path = a.tab(pane).at(ix).path.clone()
             let dir = a.tab(pane).at(ix).is_dir()
-            if press is .Left && dir && a.tab(pane).on_droplet(x - r.x, r) {
+            if press is .Left && dir && !is_archive_path(path.clone()) && a.tab(pane).on_droplet(x - r.x, r) {
                 a.toggle_pin(path)
                 return
             }
             let at = a.panes[pane].active
             match press {
-                .Middle => if dir { a.open_tab(pane, path) }
+                .Middle => if dir { a.open_tab(pane, path.clone()) } else if is_archive_name(base_name(path.clone())) && !is_archive_path(a.tab(pane).path.clone()) { a.open_tab(pane, archive_root(path.clone())) }
                 .Right => {
                     if !a.panes[pane].tabs[at].picked.contains(path) { a.panes[pane].tabs[at].pick_only(path) }
                     a.open_menu(spot, x, y)
@@ -884,7 +1015,7 @@ priv fn App.down(mut a: App, x: f32, y: f32, press: Press, clicks: u32, ctrl: bo
                     a.drag_pane = pane
                     // Pressing a selected item may start a drag of them all, so the selection
                     // only shrinks to this one when the button comes up without moving.
-                    a.drag = .Press { x, y, path: if on_item || had { path.clone() } else { "" }, keep: !had || ctrl || shift }
+                    a.drag = .Press { x, y, path: if (on_item || had) && !is_archive_path(a.tab(pane).path.clone()) { path.clone() } else { "" }, keep: !had || ctrl || shift }
                 }
             }
         }
@@ -1240,9 +1371,10 @@ priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
         .PathGo => {
             let .Some(typed) = std.mem.replace(mut a.typing, .None) else { return }
             let path = expand_tilde(tidy_path(typed))
+            let path = if archive_split(path.clone()) is .Some((file, inner)) { archive_join(file, inner.replace("\\", "/")) } else { path }
             let kind = if path.is_empty() { 0 } else { Nat.kind(path) }
             c.focus(focus_area())
-            if kind == 0 { a.say("Can't find $typed", true, mut c) } else if (kind & 2) != 0 { a.go(a.focus, path) } else if parent(path) is .Some(dir) {
+            if is_archive_path(path.clone()) { a.go(a.focus, path) } else if is_archive_name(path.clone()) && kind != 0 { a.go(a.focus, archive_root(path)) } else if kind == 0 { a.say("Can't find $typed", true, mut c) } else if (kind & 2) != 0 { a.go(a.focus, path) } else if parent(path) is .Some(dir) {
                 a.go(a.focus, dir)
                 a.panes[a.focus].tabs[a.panes[a.focus].active].expect = [path.clone()]
             }
@@ -1261,6 +1393,15 @@ priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
         }
         .RenameGo => {
             a.finish_rename(mut c)
+            c.focus(focus_area())
+        }
+        .ExtractText { change } => if std.mem.replace(mut a.ask, .Nothing) is .Extract { archive, members, field } {
+            let f = field.clone()
+            let _ = f.apply_change(change)
+            a.ask = .Extract { archive: archive.clone(), members: members.clone(), field: f }
+        }
+        .ExtractGo => {
+            a.finish_extract(mut c)
             c.focus(focus_area())
         }
         .Paint { theme } => {

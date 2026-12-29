@@ -1,0 +1,134 @@
+/// Listing, parsing and extracting archives, against the system archive tool when there is one.
+namespace vein.archive_tests
+
+test "archive paths split, join, climb and read in crumbs" {
+    assert vein.is_archive_name("Photos.ZIP")
+    assert vein.is_archive_name("a.tar.gz")
+    assert !vein.is_archive_name("notes.txt")
+    assert vein.archive_split("/t/a.zip::sub/x.txt") == .Some(("/t/a.zip", "sub/x.txt"))
+    assert vein.archive_split("/t/a.zip") is .None
+    assert vein.archive_split("/t/plain::x") is .None
+    assert (vein.parent("/t/a.zip::sub/x.txt") ?? "") == "/t/a.zip::sub"
+    assert (vein.parent("/t/a.zip::sub") ?? "") == "/t/a.zip::"
+    assert (vein.parent("/t/a.zip::") ?? "") == "/t"
+    assert vein.base_name("/t/a.zip::sub/x.txt") == "x.txt"
+    assert vein.base_name("/t/a.zip::") == "a.zip"
+    assert vein.join("/t/a.zip::sub", "x.txt") == "/t/a.zip::sub/x.txt"
+    assert vein.join("/t/a.zip::", "x.txt") == "/t/a.zip::x.txt"
+    assert vein.is_within("/t/a.zip::sub/x.txt", "/t/a.zip::sub")
+    assert vein.is_within("/t/a.zip::sub/x.txt", "/t")
+    assert !vein.is_within("/t/a.zip::sub/x.txt", "/t/a.zip::other")
+    assert !vein.is_within("/t/b.zip::x", "/t/a.zip::")
+    let c = vein.crumbs("/t/a.zip::sub/x.txt")
+    assert c.len() == 5
+    assert c[2].0 == "a.zip" && c[2].1 == "/t/a.zip::"
+    assert c[3].0 == "sub" && c[3].1 == "/t/a.zip::sub"
+    assert c[4].1 == "/t/a.zip::sub/x.txt"
+    assert vein.kind_of("a.7z") is .Archive
+    assert vein.kind_of("a.rar") is .Archive
+}
+
+test "member names are made safe" {
+    assert vein.sanitize_member("./sub/a.txt") == "sub/a.txt"
+    assert vein.sanitize_member("/sub/a.txt") == "sub/a.txt"
+    assert vein.sanitize_member("../escape.txt") == "escape.txt"
+    assert vein.sanitize_member("sub/../a.txt") == "sub/a.txt"
+    assert vein.sanitize_member("sub\\win.txt") == "sub/win.txt"
+    assert vein.sanitize_member("C:\\evil.txt") == "evil.txt"
+    assert vein.sanitize_member("./") == ""
+    assert vein.sanitize_member("") == ""
+}
+
+test "verbose tar listings parse, spaces and all" {
+    let text = "-rw-r--r--  0 david  david       5 Dec 29 00:14 ./top.txt\ndrwxr-xr-x  0 david  david       0 Dec 29 00:14 ./sub/\n-rw-r--r--  0 david  david       5 Dec 29 00:14 ./sub/a file.txt\n-rw-r--r--  0 1000   1000        5 Dec 29 00:11 ./zip.txt\n"
+    let m = vein.parse_verbose(text)
+    assert m.len() == 4
+    assert m[0].name == "top.txt" && m[0].size == 5 && !m[0].dir
+    assert m[1].name == "sub" && m[1].dir
+    assert m[2].name == "sub/a file.txt"
+    assert m[3].name == "zip.txt" && m[3].size == 5
+}
+
+test "7z listings parse and skip the archive itself" {
+    let text = "Path = a.zip\nType = zip\n\nPath = sub\nFolder = +\nSize = 0\n\nPath = sub/x.txt\nFolder = -\nSize = 42\n"
+    let m = vein.parse_7z(text)
+    assert m.len() == 2
+    assert m[0].name == "sub" && m[0].dir
+    assert m[1].name == "sub/x.txt" && m[1].size == 42 && !m[1].dir
+}
+
+test "folders are implied by the files under them" {
+    let members: Vec<vein.ArchiveMember> = [
+        vein.ArchiveMember { name: "top.txt", size: 3 },
+        vein.ArchiveMember { name: "sub/deep/x.txt", size: 9 },
+        vein.ArchiveMember { name: "sub/y.txt", size: 1 },
+        vein.ArchiveMember { name: ".hidden.txt", size: 2 },
+    ]
+    let root = vein.children_of(members.clone(), "/t/a.zip", "")
+    assert root.len() == 3
+    assert root[0].name == "top.txt" && root[0].path == "/t/a.zip::top.txt" && root[0].size == 3
+    assert root[1].name == "sub" && root[1].is_dir() && root[1].path == "/t/a.zip::sub"
+    assert root[2].hidden
+    let sub = vein.children_of(members, "/t/a.zip", "sub")
+    assert sub.len() == 2
+    assert sub[0].name == "deep" && sub[0].is_dir()
+    assert sub[1].name == "y.txt" && sub[1].path == "/t/a.zip::sub/y.txt"
+}
+
+priv fn read_it(p: str) -> str needs { std.sys.Fs } { std.sys.Fs.read_text(p) ?? "<missing>" }
+
+priv fn tool(prog: str, args: [str]) -> bool needs { std.sys.Process } {
+    let list: Vec<str> = []
+    for a in args { list.push(a.clone()) }
+    let cmd = std.sys.Command { program: prog.clone(), args: move list, cwd: "", stdout: std.sys.Stream.Capture, stderr: std.sys.Stream.Capture, timeout_ns: 0 }
+    match (try std.sys.Process.run_status(cmd)).ok() {
+        .Some(out) => out.status is .Code { code: 0 }
+        .None => false
+    }
+}
+
+test "a zip can be browsed and unpacked, selected parts and all" {
+    provide { std.sys.Host, vein.Nat } {
+        let t = std.r#test.TempDir.with_prefix("vein")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = vein.tidy_path(t.path())
+        let src = vein.join(root, "src")
+        let sub = vein.join(src, "sub")
+        std.sys.Fs.make_dir_all(sub.clone())?
+        std.sys.write_text(vein.join(src, "top.txt"), "top")?
+        std.sys.write_text(vein.join(sub, "a file.txt"), "a-file")?
+        let zip = vein.join(root, "photos.zip")
+        if !tool("bsdtar", ["-a", "-cf", zip.clone(), "-C", src.clone(), "."]) { return }
+        match vein.read_archive_dir(vein.archive_root(zip.clone())) {
+            .Ok(es) => assert es.len() == 2
+            .Err(_) => assert false
+        }
+        match vein.read_archive_dir(vein.archive_join(zip.clone(), "sub")) {
+            .Ok(es) => assert es.len() == 1 && es[0].name == "a file.txt" && es[0].size == 6
+            .Err(_) => assert false
+        }
+        // All of it, into a folder that is not there yet: undoable as one piece.
+        let dest = vein.join(root, "out")
+        let r = vein.run_job(.Extract { archive: zip.clone(), members: [], dest: dest.clone() })
+        assert r.failures.is_empty()
+        assert read_it(vein.join(dest, "top.txt")) == "top"
+        assert read_it(vein.join(vein.join(dest, "sub"), "a file.txt")) == "a-file"
+        assert r.done == 2
+        assert r.steps.len() == 1
+        // Again into the same place: refused, and what is there is untouched.
+        std.sys.write_text(vein.join(dest, "top.txt"), "changed")?
+        let again = vein.run_job(.Extract { archive: zip.clone(), members: [], dest: dest.clone() })
+        assert again.failures.len() == 1
+        assert read_it(vein.join(dest, "top.txt")) == "changed"
+        // One folder of it, chosen: only that folder arrives.
+        let dest2 = vein.join(root, "out2")
+        let part = vein.run_job(.Extract { archive: zip.clone(), members: ["sub"], dest: dest2.clone() })
+        assert part.failures.is_empty()
+        assert read_it(vein.join(vein.join(dest2, "sub"), "a file.txt")) == "a-file"
+        assert !vein.exists(vein.join(dest2, "top.txt"))
+        // Undoing the first extraction takes the folder it made.
+        let u = vein.run_job(.Undo { label: "extraction", steps: move r.steps })
+        assert u.failures.is_empty()
+        assert !vein.exists(dest)
+    }
+}

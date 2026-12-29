@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
+### Added
+
+- Compressed folders: zip, 7z, rar, tarballs, iso images and the like open and browse like ordinary folders, nested ones included. Right-click one to extract it to a folder of its own name, or choose where it goes. Inside, extract everything or just the selection, here or to a folder you pick. Nothing inside an archive can be changed, and an extraction stops rather than replace a file that is already there. Listing and extracting use an installed archive tool: `bsdtar`/`tar` (libarchive; `tar` ships with Windows) or 7-Zip.
+
 ## [0.3.0] - 2026-12-28
 
 ### Added
@@ -67,7 +73,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Drag files to and from other programs.
 - Ready-made `VeinExplorer.exe` download, with its SHA-256 checksum.
 
-[Unreleased]: https://github.com/davidsmorais/vein/compare/0.2.1...HEAD
+[Unreleased]: https://github.com/davidsmorais/vein/compare/0.4.0...HEAD
+[0.4.0]: https://github.com/davidsmorais/vein/compare/0.3.0...0.4.0
+[0.3.0]: https://github.com/davidsmorais/vein/compare/0.2.1...0.3.0
 [0.2.1]: https://github.com/davidsmorais/vein/compare/0.2.0...0.2.1
 [0.2.0]: https://github.com/davidsmorais/vein/compare/0.1.1...0.2.0
 [0.1.1]: https://github.com/davidsmorais/vein/compare/0.1.0...0.1.1

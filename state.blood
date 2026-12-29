@@ -69,6 +69,10 @@ pub enum Cmd {
     Paste
     CopyPath
     Rename
+    /// Unpack an archive to its quick destination, or the selection inside one.
+    ExtractHere
+    /// Ask where to unpack them, in a dialog.
+    ExtractTo
     Trash
     Erase
     NewFolder
@@ -149,6 +153,8 @@ pub enum Ask {
     WhatsNew
     /// Saving over a file that is already there, asked by a picker.
     Over { path: str }
+    /// Where an extraction should land. Empty `members` means the whole archive.
+    Extract { archive: str, members: Vec<str>, field: ui.TextField }
 }
 
 /// The pages of the settings panel.

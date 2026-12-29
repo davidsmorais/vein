@@ -13,6 +13,13 @@ pub struct Release {
 pub fn releases() -> Vec<Release> {
     [
         Release {
+            version: "0.4.0"
+            date: "2026-12-29"
+            added: [
+                "Compressed folders (zip, 7z, rar, tarballs and more) open and browse like folders. Extract all of one, or a selection, here or to a folder you pick. Nothing is replaced or written back."
+            ]
+        }
+        Release {
             version: "0.3.0"
             date: "2026-12-28"
             added: [

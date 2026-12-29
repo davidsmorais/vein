@@ -77,7 +77,57 @@ pub fn split_name(name: str, dir: bool) -> (str, str) {
     (name[0..at].clone(), name[at..name.len()].clone())
 }
 
+/// Whether an extension marks a file that can be browsed as a folder.
+pub fn is_archive_ext(ext: str) -> bool {
+    match ext {
+        "zip" | "7z" | "rar" | "tar" | "gz" | "tgz" | "bz2" | "tbz2" | "tbz" | "xz" | "txz" | "zst" | "tzst" | "lz4" | "iso" | "cab" | "jar" | "war" | "ear" | "apk" | "deb" | "rpm" | "br" | "dmg" | "arj" | "lzh" | "ace" | "zoo" => true
+        _ => false
+    }
+}
+
+pub fn is_archive_name(name: str) -> bool { is_archive_ext(extension(name)) }
+
+// ---------------------------------------------------------------- archives
+// Inside an archive a path reads `<archive>::<inner>`, with forward slashes in the inner
+// part on either system. The archive root is `<archive>::`.
+
+/// The archive file and the path inside it, for a path written as above.
+pub fn archive_split(p: str) -> Option<(str, str)> {
+    let found: u64 = 0
+    let has = false
+    for i in 0..p.len() {
+        if i + 1 < p.len() && p.byte(i) == ':' && p.byte(i + 1) == ':' {
+            let file = p[0..i].clone()
+            if is_archive_name(file.clone()) {
+                found = i
+                has = true
+            }
+        }
+    }
+    if has { .Some((p[0..found].clone(), p[found + 2..p.len()].clone())) } else { .None }
+}
+
+pub fn is_archive_path(p: str) -> bool { archive_split(p) is .Some(_) }
+
+/// The path of an archive's own top folder.
+pub fn archive_root(file: str) -> str { "$file::" }
+
+/// `<archive>::<inner>`, with any leading slash on `inner` dropped.
+pub fn archive_join(file: str, inner: str) -> str {
+    let inner = if inner.starts_with("/") { inner[1..inner.len()].clone() } else { inner.clone() }
+    "$file::$inner"
+}
+
+/// The inner path of a folder inside an archive, or empty outside one.
+pub fn archive_inner(p: str) -> str {
+    match archive_split(p) {
+        .Some((_, inner)) => inner
+        .None => ""
+    }
+}
+
 pub fn kind_of(name: str) -> Kind {
+    if is_archive_name(name) { return .Archive }
     match extension(name) {
         "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg" | "ico" | "tif" | "tiff" | "heic" | "avif" | "qoi" | "ppm" | "psd" | "raw" => .Image
         "mp4" | "mkv" | "mov" | "avi" | "webm" | "wmv" | "m4v" | "mpg" | "mpeg" => .Video
@@ -87,7 +137,6 @@ pub fn kind_of(name: str) -> Kind {
         "xls" | "xlsx" | "csv" | "tsv" | "ods" => .Sheet
         "ppt" | "pptx" | "odp" | "key" => .Slides
         "blood" | "rs" | "ts" | "tsx" | "js" | "jsx" | "mjs" | "py" | "rb" | "go" | "c" | "h" | "cpp" | "hpp" | "cs" | "java" | "kt" | "swift" | "php" | "html" | "css" | "scss" | "vue" | "lua" | "sh" | "ps1" | "gd" | "sql" | "wasm" => .Code
-        "zip" | "7z" | "rar" | "tar" | "gz" | "xz" | "bz2" | "zst" | "iso" | "cab" | "br" => .Archive
         "exe" | "msi" | "bat" | "cmd" | "com" | "appx" | "msix" | "lnk" | "url" | "desktop" | "appimage" => .App
         "ttf" | "otf" | "woff" | "woff2" | "fon" => .Font
         "db" | "sqlite" | "sqlite3" | "parquet" | "mdb" | "accdb" | "dat" | "bin" => .Data
@@ -204,6 +253,9 @@ priv fn slash_of(p: str) -> str { if is_drive_path(p) { "\\" } else { "/" } }
 
 /// `C:\a` + `b`, or `/a` + `b`; a root keeps its single slash.
 pub fn join(dir: str, name: str) -> str {
+    if archive_split(dir) is .Some((file, inner)) {
+        return archive_join(file, if inner.is_empty() { name.clone() } else { "$inner/$name" })
+    }
     let slash = slash_of(dir)
     if dir.ends_with(slash) { "$dir$name" } else { "$dir$slash$name" }
 }
@@ -212,6 +264,15 @@ pub fn is_root(p: str) -> bool { p == "/" || (p.len() <= 3 && is_drive_path(p) &
 
 /// The folder holding `p`; `.None` at `/`, at a drive root and at `\\server\share`.
 pub fn parent(p: str) -> Option<str> {
+    if archive_split(p) is .Some((file, inner)) {
+        if inner.is_empty() { return parent(file) }
+        let at = inner.len()
+        while at > 0 {
+            at -= 1
+            if inner.byte(at) == '/' { return .Some(archive_join(file, inner[0..at].clone())) }
+        }
+        return .Some(archive_root(file))
+    }
     if is_root(p) { return .None }
     let slash = slash_of(p).byte(0)
     let i = p.len()
@@ -228,6 +289,15 @@ pub fn parent(p: str) -> Option<str> {
 }
 
 pub fn base_name(p: str) -> str {
+    if archive_split(p) is .Some((file, inner)) {
+        if inner.is_empty() { return base_name(file) }
+        let at = inner.len()
+        while at > 0 {
+            at -= 1
+            if inner.byte(at) == '/' { return inner[at + 1..inner.len()].clone() }
+        }
+        return inner.clone()
+    }
     if is_root(p) { return p.clone() }
     let slash = slash_of(p).byte(0)
     let i = p.len()
@@ -255,6 +325,20 @@ pub fn tidy_path(typed: str) -> str {
 
 /// Each step of a path as (label, full path), outermost first.
 pub fn crumbs(p: str) -> Vec<(str, str)> {
+    if archive_split(p) is .Some((file, inner)) {
+        let out = crumbs(file)
+        // The archive file's own crumb opens the archive, not the file.
+        out[out.len() - 1] = (out[out.len() - 1].0.clone(), archive_root(file.clone()))
+        let at: u64 = 0
+        while at < inner.len() {
+            let step = at
+            while step < inner.len() && inner.byte(step) != '/' { step += 1 }
+            if step == at { break }
+            out.push((inner[at..step].clone(), archive_join(file.clone(), inner[0..step].clone())))
+            at = if step < inner.len() { step + 1 } else { step }
+        }
+        return out
+    }
     let out: Vec<(str, str)> = []
     let cur = p.clone()
     loop {
@@ -273,6 +357,14 @@ pub fn same_path(a: str, b: str) -> bool { if is_drive_path(a) { std.text.eq_fol
 /// Whether `p` is `dir` or sits somewhere below it.
 pub fn is_within(p: str, dir: str) -> bool {
     if same_path(p, dir) { return true }
+    if archive_split(p) is .Some((file, inner)) {
+        if archive_split(dir) is .Some((dfile, dinner)) {
+            if !same_path(file, dfile) { return false }
+            if dinner.is_empty() { return true }
+            return inner == dinner || inner.starts_with("$dinner/")
+        }
+        return is_within(file, dir)
+    }
     let (a, b) = if is_drive_path(p) { (std.text.lower(p), std.text.lower(dir)) } else { (p.clone(), dir.clone()) }
     let slash = slash_of(p)
     if !b.ends_with(slash) { b.push(slash) }

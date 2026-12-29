@@ -99,6 +99,12 @@ Press Ctrl+F or use the box in the top right corner. The current folder filters 
 
 ![Search results from several folders](docs/search.png)
 
+### 🗜️ Compressed folders
+
+Double-click a zip, 7z, rar, tarball, iso or similar file and browse inside it like a folder, nested compressed folders included. Extract from there — everything, or just what you selected — here beside the archive or into a folder you choose. Right-clicking a compressed folder outside one offers the same: extract it into a folder of its own name, or pick the destination. Archives are read-only inside VeinExplorer, and an extraction stops rather than replace a file that is already there.
+
+Listing and extracting run through an archive tool found on the system: `bsdtar` or `tar` (libarchive — Windows ships `tar` itself) or 7-Zip. Encrypted archives cannot be opened.
+
 ### 🩸 An icon for every kind of file
 
 Folders drip. Files are droplets, with their own colour and symbol for images, video, audio, documents, code, archives and more.
@@ -202,6 +208,7 @@ Deleting uses the Recycle Bin. Ctrl+Z does not bring deleted files back, so rest
 | File | Holds |
 |---|---|
 | `model.blood` | Entries, sorting, path helpers |
+| `archive.blood` | Browsing and extracting compressed folders |
 | `icons.blood`, `theme.blood` | Droplet icons, colours, the dithered drop |
 | `ops.blood` | Copy, move, delete, undo |
 | `worker.blood` | Background listing, search and image decoding |
