@@ -48,9 +48,9 @@ nav .go:hover { background: var(--hover); color: var(--on); }
 .button.second:hover { background: var(--dried); color: #fff; }
 
 .hero { position: relative; min-height: min(calc(100svh - 170px), 860px); padding: 0 var(--edge); display: flex; align-items: center; }
-.hero-text { position: relative; width: min(50%, 900px); padding: 48px 0 80px; }
+.hero-text { position: relative; width: min(58%, 900px); padding: 48px 0 80px; }
 .hero h1 { font-size: clamp(44px, 5.7vw, 104px); }
-.hero p { margin: 28px 0 36px; font-size: 20px; max-width: 46ch; }
+.hero p { margin: 28px 0 36px; font-size: 20px; max-width: 40ch; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .drop { position: absolute; right: var(--edge); top: 50%; transform: translateY(-46%); width: min(44vw, calc((100svh - 130px) * 0.86), 760px); height: auto; }
 
