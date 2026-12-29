@@ -518,7 +518,8 @@ test "extracting a compressed folder from outside makes a folder for it" {
         send(mut b, .ExtractGo)
         assert b.reqs.len() == 1
         match b.reqs[0].clone() {
-            .Run(.Extract { dest, .. }) => assert dest == "/t"
+            // The typed destination goes through tidy_path, so it leans the platform's way.
+            .Run(.Extract { dest, .. }) => assert dest == vein.expand_tilde(vein.tidy_path("/t"))
             _ => assert false
         }
     }
