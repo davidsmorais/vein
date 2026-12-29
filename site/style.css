@@ -54,6 +54,8 @@ nav .go:hover { background: var(--hover); color: var(--on); }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .drop { position: absolute; right: var(--edge); top: 50%; transform: translateY(-46%); width: min(44vw, calc((100svh - 130px) * 0.86), 760px); height: auto; }
 
+.film { position: relative; padding: 0 var(--edge) 96px; }
+.film video { display: block; width: 100%; max-width: 1560px; height: auto; aspect-ratio: 16 / 9; margin: 0 auto; }
 .shot { position: relative; padding: 0 var(--edge); }
 .shot img { width: 100%; max-width: 1560px; margin: 0 auto; }
 
