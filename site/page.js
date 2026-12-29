@@ -1,30 +1,34 @@
 (() => {
-  const { Field, BAYER, chance, paint, wordField, loop, redraw, reveal, copyButtons, still } = Blood;
+  const { Field, chance, paint, wordField, loop, redraw, reveal, copyButtons, still } = Blood;
   const root = document.documentElement, $ = s => document.querySelector(s);
 
-  // The app's drop: one shaded shape, 104 by 136 dots, with a wave running down it.
-  const dropCanvas = $("[data-drop]");
-  const art = document.createElement("canvas");
-  art.width = 104; art.height = 136;
-  const a = art.getContext("2d", { willReadFrequently: true });
-  const g = a.createLinearGradient(7, 30, 97, 133);
-  g.addColorStop(0, "#c8c8c8"); g.addColorStop(0.5, "#8a8a8a"); g.addColorStop(1, "#303030");
-  a.fillStyle = g;
-  a.fill(new Path2D("M52 4 C52 4 97 62 97 88 A45 45 0 0 1 7 88 C7 62 52 4 52 4 Z"));
-  a.fillStyle = "#fff";
-  a.fill(new Path2D("M24 74 C17 88 19 104 32 114 C26 100 25 88 30 76 Z"));
-  const tones = a.getImageData(0, 0, 104, 136).data;
-  loop(dropCanvas, frame => {
-    const f = new Field(104, 136);
-    for (let y = 0; y < 136; y++) for (let x = 0; x < 104; x++) {
-      const i = (y * 104 + x) * 4, tone = tones[i] * tones[i + 3] / 65025;
-      if (!tone) continue;
-      if (tone > 0.98) { f.put(x, y, 3); continue; }
-      const turn = (y + 5 * Math.sin(x / 14)) / 44 - (frame % 36) / 36;
-      f.put(x, y, 0.25 + tone * 2.7 * (1 + 0.3 * Math.sin(turn * 6.2831855)));
-    }
-    paint(dropCanvas, f);
-  }, 12);
+  // The logo, straight from the README, dithered. A wave runs down it and its drips let go.
+  const hero = $("[data-logo]"), LW = 128, LH = 150;
+  const TIPS = [[30, 114], [55, 105], [82, 118], [107, 106]];
+  const logo = new Image();
+  logo.onload = () => {
+    const art = document.createElement("canvas");
+    art.width = LW; art.height = LW;
+    const a = art.getContext("2d", { willReadFrequently: true });
+    a.drawImage(logo, 0, 0, LW, LW);
+    const px = a.getImageData(0, 0, LW, LW).data;
+    loop(hero, frame => {
+      const f = new Field(LW, LH);
+      TIPS.forEach(([x, y], i) => {
+        const span = 44 + i * 13, at = ((frame + i * 17) % span) / span;
+        if (at > 0.55) { const fall = (at - 0.55) / 0.45; f.ball(x, y + fall * fall * (LH - y + 6), 3, 3.1); }
+      });
+      for (let y = 0; y < LW; y++) for (let x = 0; x < LW; x++) {
+        const i = (y * LW + x) * 4;
+        if (px[i + 3] < 128) continue;
+        const red = px[i] / 255, shine = px[i + 1] / 255;
+        const turn = (y + 5 * Math.sin(x / 14)) / 44 - (frame % 36) / 36;
+        f.put(x, y, Math.max(0.7, 0.15 + red * 2.25 * (1 + 0.16 * Math.sin(turn * 6.2831855)) + shine * 1.7));
+      }
+      paint(hero, f);
+    }, 12);
+  };
+  logo.src = hero.dataset.logo;
 
   // The folder tree as a vein. Scrolling pushes the blood down it, and each heading gets a branch.
   const tree = $(".tree"), vessel = $(".vessel");
