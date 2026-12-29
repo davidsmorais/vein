@@ -6,6 +6,8 @@
 
 A blood-themed file explorer for Windows and Linux, written in [Blood](https://github.com/anomalyco/blood).
 
+**Website:** [veinexplorer.bloodpkgs.org](http://veinexplorer.bloodpkgs.org/)
+
 </div>
 
 ![VeinExplorer showing a folder, with the dithered blood drop behind the list](docs/main.png)
