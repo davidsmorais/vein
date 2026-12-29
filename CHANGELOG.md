@@ -7,9 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-29
+
 ### Added
 
 - "Make default" button in Settings > Files, on Windows: VeinExplorer becomes the default file manager in one go — folders, file dialogs when built in, and the `vein` command on the user `PATH`, so `vein .` works in PowerShell and cmd.
+
+### Fixed
+
+- On Windows, `vein --help` gives Windows usage instead of the Omarchy text.
 
 ## [0.4.0] - 2026-12-29
 
