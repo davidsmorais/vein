@@ -732,9 +732,36 @@ pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Na
         .StopJob => Nat.cancel()
         .DefaultFolders => a.make_default(DEFAULT_FOLDERS, mut c)
         .DefaultDialogs => a.make_default(DEFAULT_DIALOGS, mut c)
+        .DefaultManager => a.make_default_manager(mut c)
         // Only a picker has these, and it has dealt with them by now.
         .PickSnip | .PickCancel | .PickWindows | .PickFilters | .PickFilter { .. } => {}
     }
+}
+
+/// Makes VeinExplorer the default file manager in one go, or hands everything back: folders,
+/// Open and Save dialogs when this build carries them, and `vein` on the user's PATH so that
+/// `vein .` opens the folder the terminal is in. The switches below stay for picking one part.
+priv fn App.make_default_manager(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
+    let on = (a.defaults & DEFAULT_FOLDERS) == 0
+    let err: u32 = 0
+    if on {
+        err = Nat.default_set(DEFAULT_FOLDERS, 1)
+        if err == 0 && (a.defaults & DEFAULT_BUILT_IN) != 0 { err = Nat.default_set(DEFAULT_DIALOGS, 1) }
+        if err == 0 { err = Nat.cli_set(1) }
+    } else {
+        err = Nat.default_set(DEFAULT_FOLDERS, 0)
+        if (a.defaults & DEFAULT_DIALOGS) != 0 {
+            let e = Nat.default_set(DEFAULT_DIALOGS, 0)
+            if err == 0 { err = e }
+        }
+        let e = Nat.cli_set(0)
+        if err == 0 { err = e }
+    }
+    a.defaults = Nat.default_state()
+    if err == ERR_NOT_SUPPORTED { a.say("This build has no file dialog in it. Build it with tools/build.ps1.", true, mut c) }
+    else if err != 0 { a.say("Couldn't change the default: ${error_text(err)}", true, mut c) }
+    else if on { a.say("VeinExplorer is now your default file manager. Open a new terminal to use `vein .` there.", false, mut c) }
+    else { a.say("Windows Explorer is the default file manager again.", false, mut c) }
 }
 
 /// Flips one of the `DEFAULT_` switches.

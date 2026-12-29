@@ -106,6 +106,9 @@ pub enum Cmd {
     /// Turn VeinExplorer into the default for folders, and for Open dialogs.
     DefaultFolders
     DefaultDialogs
+    /// Make VeinExplorer the default file manager in one go: folders, dialogs when built in,
+    /// and the `vein` command on the user's PATH.
+    DefaultManager
     OpenRepo
     CheckUpdate
     InstallUpdate

@@ -756,6 +756,11 @@ priv fn file_settings(mut v: ui.View<Msg>, a: App) {
     setting(mut v, c, "hidden", "Show hidden files") { mut v => switch(mut v, c, a.hidden, .Hidden) }
     // On Linux `omavein` is made the default by tools/install.sh.
     if !std.os.windows() { return }
+    let manager = (a.defaults & DEFAULT_FOLDERS) != 0
+    setting(mut v, c, "manager", "Default file manager") { mut v =>
+        push_button(mut v, c, "make", if manager { "Remove" } else { "Make default" }, !manager, .Do(.DefaultManager))
+        line(mut v, "n", "Folders, dialogs and `vein`", 240.0, c.muted, face(12.5, false))
+    }
     setting(mut v, c, "folders", "Default for folders") { mut v =>
         switch(mut v, c, (a.defaults & DEFAULT_FOLDERS) != 0, .DefaultFolders)
         line(mut v, "n", "Folders, drives and Win+E", 240.0, c.muted, face(12.5, false))

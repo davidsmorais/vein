@@ -17,7 +17,7 @@
 #define SAVE L"{C0B4E2F3-BA21-4773-8DBA-335EC946EB8B}"   // the Save dialog
 #define WIN_E L"{52205FD8-5DFB-447D-801A-D0B52F2E83E1}"  // what Win+E opens
 
-enum { FOLDERS = 1, DIALOGS = 2, BUILT_IN = 4 };
+enum { FOLDERS = 1, DIALOGS = 2, BUILT_IN = 4, CLI_ON = 8 };
 // What a value holds: fixed text, this program with or without a folder, or a dialog DLL.
 typedef enum { TEXT, OPEN, START, DLL64, DLL32 } Holds;
 
@@ -190,6 +190,231 @@ static void forget(const Entry *e) {
     RegDeleteKeyValueW(HKEY_CURRENT_USER, BEFORE, name);
 }
 
+// ---------------------------------------------------------------- the `vein` command
+//
+// The program ships as VeinExplorer.exe, which no terminal looks for. A vein.cmd in
+// %LOCALAPPDATA%\VeinExplorer\bin, with that folder on the user's PATH, makes `vein .` work in
+// PowerShell and cmd. The shim calls the program by its real path, so a move or an update only
+// has to rewrite the shim (vein_default_refresh does), never a copy of the exe that goes stale.
+// App Paths is registered too, so the Run box and `Start-Process vein` find it as well.
+
+#define APP_PATHS L"Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\vein.exe"
+
+static bool cli_dir(wchar_t *out, size_t cap) {
+    PWSTR base = NULL;
+    if (FAILED(SHGetKnownFolderPath(&FOLDERID_LocalAppData, 0, NULL, &base))) return false;
+    int n = swprintf_s(out, cap, L"%ls\\VeinExplorer\\bin", base);
+    CoTaskMemFree(base);
+    return n > 0;
+}
+
+static bool cli_shim_path(wchar_t *out, size_t cap) {
+    wchar_t dir[MAX_PATH * 2];
+    return cli_dir(dir, MAX_PATH * 2) && swprintf_s(out, cap, L"%ls\\vein.cmd", dir) > 0;
+}
+
+static void cli_broadcast(void) {
+    // Tell running shells (and Explorer) that the user's PATH changed. Already-open terminals
+    // keep the PATH they started with; a new one picks it up.
+    SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0, (LPARAM)L"Environment", SMTO_ABORTIFHUNG, 5000, NULL);
+}
+
+// Whether one PATH entry names `dir`, whichever way round its %variables% are written.
+static bool path_entry_is(const wchar_t *entry, size_t len, const wchar_t *dir) {
+    wchar_t raw[1024], grown[1024];
+    if (len >= 1024) return false;
+    memcpy(raw, entry, len * sizeof(wchar_t));
+    raw[len] = 0;
+    const wchar_t *text = raw;
+    while (*text == L' ') text++;
+    size_t tl = wcslen(text);
+    while (tl && text[tl - 1] == L' ') tl--;
+    raw[len] = 0;
+    memcpy(grown, text, tl * sizeof(wchar_t));
+    grown[tl] = 0;
+    DWORD n = ExpandEnvironmentStringsW(grown, raw, 1024);
+    const wchar_t *have = n && n < 1024 ? raw : grown;
+    size_t hl = wcslen(have), dl = wcslen(dir);
+    while (hl > 1 && have[hl - 1] == L'\\') hl--;
+    while (dl > 1 && dir[dl - 1] == L'\\') dl--;
+    return hl == dl && _wcsnicmp(have, dir, hl) == 0;
+}
+
+static bool user_path_has(const wchar_t *dir) {
+    wchar_t *have = read_text(L"Environment", L"Path");
+    bool found = false;
+    if (have) {
+        for (const wchar_t *p = have;;) {
+            const wchar_t *semi = wcschr(p, L';');
+            size_t len = semi ? (size_t)(semi - p) : wcslen(p);
+            if (len && path_entry_is(p, len, dir)) { found = true; break; }
+            if (!semi) break;
+            p = semi + 1;
+        }
+    }
+    free(have);
+    return found;
+}
+
+static LSTATUS user_path_set(const wchar_t *text) {
+    return RegSetKeyValueW(HKEY_CURRENT_USER, L"Environment", L"Path", REG_EXPAND_SZ, text, (DWORD)((wcslen(text) + 1) * sizeof(wchar_t)));
+}
+
+static LSTATUS user_path_add(const wchar_t *dir) {
+    if (user_path_has(dir)) return ERROR_SUCCESS;
+    wchar_t *have = read_text(L"Environment", L"Path");
+    size_t cap = (have ? wcslen(have) : 0) + wcslen(dir) + 2;
+    wchar_t *want = calloc(cap, sizeof(wchar_t));
+    LSTATUS s = ERROR_OUTOFMEMORY;
+    if (want) {
+        // Ours goes first: the folder holds only vein.cmd, and cmd stops seeing the PATH at a
+        // malformed quote in some long-standing entry, which the end of the PATH would be past.
+        if (!have || !have[0]) wcscpy_s(want, cap, dir);
+        else {
+            wcscpy_s(want, cap, dir);
+            wcscat_s(want, cap, L";");
+            wcscat_s(want, cap, have);
+        }
+        s = user_path_set(want);
+    }
+    free(want);
+    free(have);
+    return s;
+}
+
+static LSTATUS user_path_remove(const wchar_t *dir) {
+    wchar_t *have = read_text(L"Environment", L"Path");
+    if (!have) return ERROR_SUCCESS;
+    LSTATUS s = ERROR_SUCCESS;
+    if (user_path_has(dir)) {
+        wchar_t *want = calloc(wcslen(have) + 1, sizeof(wchar_t));
+        s = ERROR_OUTOFMEMORY;
+        if (want) {
+            size_t used = 0;
+            for (const wchar_t *p = have;;) {
+                const wchar_t *semi = wcschr(p, L';');
+                size_t len = semi ? (size_t)(semi - p) : wcslen(p);
+                if (len && !path_entry_is(p, len, dir)) {
+                    if (used) want[used++] = L';';
+                    memcpy(want + used, p, len * sizeof(wchar_t));
+                    used += len;
+                }
+                if (!semi) break;
+                p = semi + 1;
+            }
+            want[used] = 0;
+            s = user_path_set(want);
+        }
+        free(want);
+    }
+    free(have);
+    return s;
+}
+
+static LSTATUS cli_write_shim(const wchar_t *exe) {
+    wchar_t dir[MAX_PATH * 2], shim[MAX_PATH * 2], text[MAX_PATH * 3 + 512];
+    if (!exe[0] || !cli_dir(dir, MAX_PATH * 2) || !cli_shim_path(shim, MAX_PATH * 2)) return ERROR_FILENAME_EXCED_RANGE;
+    SHCreateDirectoryExW(NULL, dir, NULL);
+    // `start` detaches: without it cmd (and PowerShell through it) waits for the window to close.
+    // --help and --version run in place instead, so their printing reaches the terminal; a
+    // detached program's output goes nowhere.
+    swprintf_s(text, MAX_PATH * 3 + 512,
+        L"@echo off\r\n"
+        L"if \"%%~1\"==\"\" goto launch\r\n"
+        L"for %%%%a in (%%*) do if /i \"%%%%a\"==\"--help\" goto run\r\n"
+        L"for %%%%a in (%%*) do if /i \"%%%%a\"==\"-h\" goto run\r\n"
+        L"for %%%%a in (%%*) do if /i \"%%%%a\"==\"--version\" goto run\r\n"
+        L"for %%%%a in (%%*) do if /i \"%%%%a\"==\"-V\" goto run\r\n"
+        L":launch\r\n"
+        L"start \"\" \"%ls\" %%*\r\n"
+        L"exit /b\r\n"
+        L":run\r\n"
+        L"\"%ls\" %%*\r\n", exe, exe);
+    int bytes = WideCharToMultiByte(CP_UTF8, 0, text, -1, NULL, 0, NULL, NULL);
+    char *utf8 = bytes ? malloc((size_t)bytes) : NULL;
+    if (!utf8) return ERROR_OUTOFMEMORY;
+    WideCharToMultiByte(CP_UTF8, 0, text, -1, utf8, bytes, NULL, NULL);
+    HANDLE f = CreateFileW(shim, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    LSTATUS s = f == INVALID_HANDLE_VALUE ? (LSTATUS)GetLastError() : ERROR_SUCCESS;
+    if (!s) {
+        DWORD wrote = 0;
+        if (!WriteFile(f, utf8, (DWORD)(bytes - 1), &wrote, NULL) || wrote != (DWORD)(bytes - 1)) s = (LSTATUS)GetLastError();
+        CloseHandle(f);
+        if (s) DeleteFileW(shim);
+    }
+    free(utf8);
+    return s;
+}
+
+// The shim is there, points at this program, and its folder is on the user's PATH.
+static bool cli_installed(const wchar_t *exe) {
+    wchar_t dir[MAX_PATH * 2], shim[MAX_PATH * 2];
+    if (!exe || !exe[0] || !cli_dir(dir, MAX_PATH * 2) || !cli_shim_path(shim, MAX_PATH * 2)) return false;
+    if (!user_path_has(dir)) return false;
+    HANDLE f = CreateFileW(shim, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    char bytes[16384];
+    DWORD got = 0;
+    BOOL ok = ReadFile(f, bytes, sizeof bytes - 1, &got, NULL);
+    CloseHandle(f);
+    if (!ok || !got) return false;
+    bytes[got] = 0;
+    int wn = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes, (int)got, NULL, 0);
+    if (wn <= 0) return false;
+    wchar_t *text = calloc((size_t)wn + 1, sizeof(wchar_t));
+    bool ours = false;
+    if (text) {
+        MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes, (int)got, text, wn);
+        ours = StrStrIW(text, exe) != NULL;
+    }
+    free(text);
+    return ours;
+}
+
+static LSTATUS cli_app_path(const wchar_t *exe, bool on) {
+    if (on) {
+        wchar_t dir[MAX_PATH];
+        wcscpy_s(dir, MAX_PATH, exe);
+        wchar_t *cut = wcsrchr(dir, L'\\');
+        LSTATUS s = write_text(APP_PATHS, NULL, exe);
+        if (!s && cut) {
+            *cut = 0;
+            s = write_text(APP_PATHS, L"Path", dir);
+        }
+        return s;
+    }
+    wchar_t *have = read_text(APP_PATHS, NULL);
+    bool ours = have && !_wcsicmp(have, exe);
+    free(have);
+    return ours ? RegDeleteKeyW(HKEY_CURRENT_USER, APP_PATHS) : ERROR_SUCCESS;
+}
+
+// Puts `vein` on the user's PATH, or takes it back off. Answers the coded Windows error, as
+// vein_default_set does.
+uint32_t vein_cli_set(uint32_t on) {
+    const wchar_t *exe = own_exe();
+    wchar_t dir[MAX_PATH * 2], shim[MAX_PATH * 2];
+    if (!exe[0] || !cli_dir(dir, MAX_PATH * 2) || !cli_shim_path(shim, MAX_PATH * 2)) return blood_err(ERROR_FILENAME_EXCED_RANGE);
+    LSTATUS s;
+    if (on) {
+        s = cli_write_shim(exe);
+        if (!s) s = user_path_add(dir);
+        if (!s) s = cli_app_path(exe, true);
+        if (s) {
+            DeleteFileW(shim);
+            user_path_remove(dir);
+            cli_app_path(exe, false);
+        }
+    } else {
+        DeleteFileW(shim);
+        s = user_path_remove(dir);
+        cli_app_path(exe, false);
+        RemoveDirectoryW(dir);
+    }
+    if (!s) cli_broadcast();
+    return blood_err((uint32_t)s);
+}
+
 // ---------------------------------------------------------------- the switches
 
 static bool available(const Entry *e) {
@@ -204,6 +429,7 @@ static uint32_t state(const wchar_t *exe) {
     if (exe && is_ours(&k_entries[0], exe)) on |= FOLDERS;
     if (exe && is_ours(&k_entries[13], exe)) on |= DIALOGS;
     if (resource(L"DIALOG64", &n)) on |= BUILT_IN;
+    if (cli_installed(own_exe())) on |= CLI_ON;
     return on;
 }
 
@@ -288,6 +514,9 @@ void vein_default_refresh(void) {
         if ((on & DIALOGS) && (on & BUILT_IN) && remember_all(DIALOGS, old) == ERROR_SUCCESS) turn_on(DIALOGS, exe);
     }
     free(old);
+    // The `vein` shim follows the program too, when it was put there.
+    wchar_t shim[MAX_PATH * 2];
+    if (exe[0] && cli_shim_path(shim, MAX_PATH * 2) && PathFileExistsW(shim)) cli_write_shim(exe);
 }
 
 // ---------------------------------------------------------------- places that are not on disk

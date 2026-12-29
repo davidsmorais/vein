@@ -57,6 +57,8 @@ taskbar jump list.
 
 Download `VeinExplorer.exe` from the [latest release](https://github.com/davidsmorais/vein/releases/latest) and run it, on Windows 10 or 11 (64-bit). For Linux, see above. It runs on its own, so you can move it anywhere and pin it to the taskbar. It is not code-signed, so Windows may warn you the first time.
 
+For the `vein` command in PowerShell or cmd, open **Settings > Files** and choose **Make default**: that adds VeinExplorer to your user `PATH` as `vein` (a small `vein.cmd` in `%LOCALAPPDATA%\VeinExplorer\bin` that starts the real program). Open a new terminal afterwards, then `vein .` opens the folder the terminal is in, and `vein subfolder` works too.
+
 ### Build it yourself on Windows
 
 It takes a couple of minutes.
@@ -156,7 +158,7 @@ If the folders are missing, turn on recent items in Windows under **Settings > P
 
 ### 🏠 Your default file app
 
-On Linux, `./tools/install.sh --set-default` does this for folders. On Windows, two switches under **Settings > Files** put VeinExplorer in place of Windows Explorer:
+On Linux, `./tools/install.sh --set-default` does this for folders. On Windows, the **Make default** button under **Settings > Files** does it all at once: folders, file dialogs and the `vein` command in a terminal (see above). The two switches under it still pick one part at a time:
 
 - **Default for folders:** folders, drives, Win+E and "Show in folder" in browsers open here. Control Panel and other places without a path still open in Explorer.
 - **Use for file dialogs:** programs that open or save a file, or ask for a folder, get a small VeinExplorer window. A browser's upload and Save as are examples.
@@ -171,7 +173,7 @@ Downloaded images and screenshots go to `%TEMP%\VeinExplorer\uploads` and are re
 
 Programs run as administrator, programs that add their own controls to the dialog and some very old ones keep the Windows dialog. "Show in folder" opens the folder but does not select the file.
 
-Both switches change the registry for your user only (`HKCU\Software\Classes`). Turning one off brings back whatever was set before, so do that before you delete VeinExplorer.
+The button and both switches change the registry for your user only (`HKCU\Software\Classes`). The button also puts `%LOCALAPPDATA%\VeinExplorer\bin` on your user `PATH` (`HKCU\Environment`), drops a `vein.cmd` there that starts VeinExplorer wherever it lives, and registers `vein.exe` under App Paths so the Run box finds it too; **Remove** takes all of that back off. Turning a switch off brings back whatever was set before, so do that before you delete VeinExplorer. Already-open terminals keep the `PATH` they started with — open a new one to use `vein`.
 
 ### And the rest
 

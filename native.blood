@@ -52,6 +52,7 @@ pub shareable extern service Nat {
     fn default_state() -> u32 = "vein_default_state"
     fn default_set(which: u32, on: u32) -> u32 = "vein_default_set"
     fn default_refresh() = "vein_default_refresh"
+    fn cli_set(on: u32) -> u32 = "vein_cli_set"
     fn elsewhere(place: [u8]) -> u32 = "vein_elsewhere"
     fn cwd() -> u64 = "vein_cwd"
     fn update_check() -> u64 = "vein_update_check"
@@ -67,6 +68,8 @@ pub const WAKE_HOTKEY: u32 = 77
 /// The bits of `Nat.default_state`, in step with `vein_default.c`.
 pub const DEFAULT_FOLDERS: u32 = 1
 pub const DEFAULT_DIALOGS: u32 = 2
+pub const DEFAULT_BUILT_IN: u32 = 4
+pub const DEFAULT_CLI: u32 = 8
 
 pub const ERR_NOT_SUPPORTED: u32 = 50
 pub const ERR_NOT_FOUND: u32 = 2
