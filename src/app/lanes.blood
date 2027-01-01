@@ -1,0 +1,90 @@
+/// The worker threads' inboxes: which lane does what, and handing queued work to it.
+namespace vein
+
+pub linear struct Lanes {
+    /// Each pane lists and searches on lanes of its own.
+    list0: std.sync.Channel<Req>
+    list1: std.sync.Channel<Req>
+    find0: std.sync.Channel<Req>
+    find1: std.sync.Channel<Req>
+    /// Subfolders for the tree, the columns and the path box.
+    peek: std.sync.Channel<Req>
+    look: std.sync.Channel<Req>
+    inspect: std.sync.Channel<Req>
+    jobs: std.sync.Channel<Req>
+    updates: std.sync.Channel<Req>
+    /// Asking the drives, opening files.
+    errands: std.sync.Channel<Req>
+    /// What the folders on show hold.
+    sizes: std.sync.Channel<Req>
+    notes: std.sync.Channel<Note>
+}
+
+fn Lanes.open() -> Lanes {
+    Lanes {
+        list0: std.sync.Channel.unbounded<Req>()
+        list1: std.sync.Channel.unbounded<Req>()
+        find0: std.sync.Channel.unbounded<Req>()
+        find1: std.sync.Channel.unbounded<Req>()
+        peek: std.sync.Channel.unbounded<Req>()
+        look: std.sync.Channel.unbounded<Req>()
+        inspect: std.sync.Channel.unbounded<Req>()
+        jobs: std.sync.Channel.unbounded<Req>()
+        updates: std.sync.Channel.unbounded<Req>()
+        errands: std.sync.Channel.unbounded<Req>()
+        sizes: std.sync.Channel.unbounded<Req>()
+        notes: std.sync.Channel.unbounded<Note>()
+    }
+}
+
+/// Lets every lane finish what it has and stop.
+fn Lanes.close(l: Lanes) {
+    l.list0.close()
+    l.list1.close()
+    l.find0.close()
+    l.find1.close()
+    l.peek.close()
+    l.look.close()
+    l.inspect.close()
+    l.jobs.close()
+    l.updates.close()
+    l.errands.close()
+    l.sizes.close()
+    l.notes.close()
+}
+
+fn Lanes.release(move l: Lanes) {
+    let Lanes { list0, list1, find0, find1, peek, look, inspect, jobs, updates, errands, sizes, notes } = move l
+    std.sync.Channel.release(move list0)
+    std.sync.Channel.release(move list1)
+    std.sync.Channel.release(move find0)
+    std.sync.Channel.release(move find1)
+    std.sync.Channel.release(move peek)
+    std.sync.Channel.release(move look)
+    std.sync.Channel.release(move inspect)
+    std.sync.Channel.release(move jobs)
+    std.sync.Channel.release(move updates)
+    std.sync.Channel.release(move errands)
+    std.sync.Channel.release(move sizes)
+    std.sync.Channel.release(move notes)
+}
+
+/// Hands queued work to the lane that does it.
+priv fn post(mut a: App, l: Lanes) needs { Nat } {
+    for r in std.mem.take(mut a.reqs) {
+        // A send only fails once the window is closing, when nobody needs the answer.
+        let _ = match r {
+            .List { pane, .. } => if pane == 0 { l.list0.send(r.clone()) } else { l.list1.send(r.clone()) }
+            .Find { pane, .. } => if pane == 0 { l.find0.send(r.clone()) } else { l.find1.send(r.clone()) }
+            .Peek { .. } => l.peek.send(r.clone())
+            .Look { .. } | .Fetch { .. } | .Shot { .. } | .Pick { .. } | .Backdrop { .. } | .Jump { .. } => l.look.send(r.clone())
+            .Inspect { .. } => l.inspect.send(r.clone())
+            .Run(_) => l.jobs.send(r.clone())
+            .Drives | .Open { .. } => l.errands.send(r.clone())
+            .Sizes { .. } => l.sizes.send(r.clone())
+            .Check | .Install { .. } => l.updates.send(r.clone())
+        }
+        // The folder being worked on may be one that nobody looks at any more.
+        if r is .Sizes { anew: true, .. } { Nat.size_stop() }
+    }
+}

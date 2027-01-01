@@ -1,0 +1,14 @@
+/// Bookmarked folders.
+namespace vein
+
+pub fn App.is_pinned(a: App, path: str) -> bool {
+    for f in a.favourites { if same_path(f, path) { return true } }
+    false
+}
+
+pub fn App.toggle_pin(mut a: App, path: str) {
+    if a.is_pinned(path) { a.favourites = [f.clone() for f in a.favourites if !same_path(f, path)] } else { a.favourites.push(path.clone()) }
+    // Bookmarking a folder again puts it back on the jump list.
+    a.unlisted = [q.clone() for q in a.unlisted if !same_path(q, path)]
+    a.dirty = true
+}

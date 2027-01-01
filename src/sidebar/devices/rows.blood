@@ -1,0 +1,37 @@
+/// The drives, and the tree of folders that opens below each.
+namespace vein
+
+/// Far more folders than anyone scrolls through; the list on the right shows them all.
+const BRANCH_MAX: u64 = 400
+
+priv fn device_rows(a: App, mut s: SideRows) {
+    if !s.head(a, .Devices) { return }
+    for d in a.drives {
+        let used = if d.total == 0 { 0.0 } else { 1.0 - d.free.to_f32() / d.total.to_f32() }
+        let open = has_path(a.branches, d.path)
+        s.add(SideRow { kind: .Drive { used, open }, label: d.name.clone(), path: d.path.clone() })
+        if open { branch_rows(a, d.path, 1, mut s) }
+    }
+}
+
+priv fn branch_rows(a: App, path: str, depth: u64, mut s: SideRows) {
+    let folders = a.subfolders(path)
+    for i in 0..std.num.min(folders.len(), BRANCH_MAX) {
+        let f = folders[i]
+        let open = has_path(a.branches, f.path)
+        s.add(SideRow { kind: .Branch { depth, open }, label: f.name.clone(), path: f.path.clone() })
+        if open { branch_rows(a, f.path, depth + 1, mut s) }
+    }
+}
+
+/// Where the arrow of a folder that deep in the tree starts.
+pub fn branch_left(depth: u64) -> f32 { 10.0 + std.num.min(depth, 12u64).to_f32() * 12.0 }
+
+/// Opens a folder of the tree in place, or closes it and all below it.
+fn App.toggle_branch(mut a: App, path: str) {
+    if has_path(a.branches, path) { a.branches = [b.clone() for b in a.branches if !is_within(b, path)] } else {
+        a.branches.push(path.clone())
+        a.peek(path)
+    }
+    a.fix_scroll()
+}

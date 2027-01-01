@@ -1,0 +1,42 @@
+/// Commands about tabs, panes and the way through folders.
+namespace vein
+
+fn App.act_on_tabs(mut a: App, cmd: Cmd) -> bool {
+    let p = a.focus
+    let (at, n) = (a.panes[p].active, a.panes[p].tabs.len())
+    match cmd {
+        .Back => a.travel(p, true)
+        .Forward => a.travel(p, false)
+        .Up => if a.above(a.tab(p).path) is .Some(up) { a.go(p, up) }
+        .NewTab => a.open_tab(p, HOME_PATH)
+
+        .CloseTab => a.close_tab(p, at)
+        .NextTab => a.show_tab(p, (at + 1) % n)
+        .PrevTab => a.show_tab(p, (at + n - 1) % n)
+        .Dual => a.toggle_dual()
+        .OtherPane => if a.panes.len() == 2 {
+            a.focus = 1 - p
+            a.typing = .None
+        }
+        _ => return false
+    }
+    true
+}
+
+/// One pane or two. The one with the keyboard stays.
+priv fn App.toggle_dual(mut a: App) {
+    let p = a.focus
+    if a.panes.len() == 2 {
+        let _ = try a.panes.remove(1 - p)
+        a.focus = 0
+        a.settle()
+    } else {
+        let t = a.new_tab(a.tab(p).path.clone())
+        t.view = a.tab(p).view
+        a.panes.push(Pane { tabs: [move t] })
+        a.focus = 1
+        a.settle()
+        a.reload(1)
+    }
+    a.fix_scroll()
+}

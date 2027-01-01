@@ -1,0 +1,29 @@
+/// The picture behind the lists.
+namespace vein
+
+pub struct Backdrop {
+    pub on: bool = true
+    /// The chosen picture; empty for the dithered drop.
+    pub path: str = ""
+    /// The chosen picture, decoded.
+    pub pixels: Option<Pixels> = .None
+    /// Whether the dithered drop flows.
+    pub animate: bool = false
+    /// The frame of the flow on show.
+    pub phase: u64 = 0
+    pub failed: bool = false
+    pub image: ui.ImageId = ui.ImageId.none()
+    /// Size on screen, in points.
+    pub w: f32 = 0.0
+    pub h: f32 = 0.0
+    /// What `image` was made for, so that it is only made again when that changes.
+    pub made: str = ""
+}
+
+/// Asks for the chosen picture unless it is already here. The drop needs no loading.
+pub fn App.load_backdrop(mut a: App) {
+    if a.backdrop.on && !a.backdrop.path.is_empty() && a.backdrop.pixels.is_none() { a.reqs.push(.Backdrop { path: a.backdrop.path.clone() }) }
+}
+
+/// Whether the drop is on show and set to flow.
+pub fn App.dripping(a: App) -> bool { a.backdrop.on && a.backdrop.animate && (a.backdrop.path.is_empty() || a.backdrop.failed) }

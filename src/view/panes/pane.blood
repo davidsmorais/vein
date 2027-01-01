@@ -1,0 +1,64 @@
+/// A pane: its tabs, its list and its footer.
+namespace vein
+
+priv fn tab_strip(mut v: ui.View<Msg>, a: App, p: u64) {
+    let c = a.palette()
+    let w = a.tab_width(p)
+    let style = v.style(ui.Style { bg: .Some(sheer(a, c.surface)), clip_children: true })
+    v.row("tabs",ui.Box { style, h: px(TABS_H) }) { mut v =>
+        for i in 0..a.panes[p].tabs.len() {
+            let t = a.panes[p].tabs[i]
+            let spot: Spot = .Tab { pane: p, ix: i }
+            let on = i == a.panes[p].active
+            let lit = on && p == a.focus
+            let one = v.style(ui.Style {
+                bg: .Some(if a.target.spot == spot { rgb(c.accent) } else if on { sheer(a, c.bg) } else if a.hover == spot { rgb(c.hover) } else { ui.Color.clear() })
+                radii: .Some(ui.CornerRadii { tl: 8.0, tr: 8.0, br: 0.0, bl: 0.0 })
+            })
+            let mark = v.style(ui.Style { bg: .Some(if lit { rgb(c.accent) } else { ui.Color.clear() }) })
+            let close = a.can_close(p)
+            v.col("t${t.id}", ui.Box { style: one, w: px(w), h: .Fill }) { mut v =>
+                v.rect("mark", ui.Box { style: mark, h: px(2.0) })
+                v.row("in", ui.Box { h: .Fill, align: .Center, gap: 7.0, pad: ui.Insets { left: 10.0, right: 6.0 } }) { mut v =>
+                    v.image("i", ui.Size { w: 16.0, h: 16.0 }, a.tab_icon(t))
+                    line(mut v, "n", a.tab_name(t), std.num.max(w - 40.0 - (if close { 22.0 } else { 0.0 }), 8.0), if on { c.text } else { c.muted }, face(12.5, on))
+                    if close { v.image("x", ui.Size { w: 12.0, h: 12.0 }, a.glyph(.Close)) }
+                }
+            }
+        }
+        v.row("plus", ui.Box { w: px(36.0), h: .Fill, align: .Center, justify: .Center }) { mut v => v.image("g", ui.Size { w: 14.0, h: 14.0 }, a.glyph(.Plus)) }
+    }
+}
+
+priv fn footer(mut v: ui.View<Msg>, a: App, p: u64, width: f32) {
+    let c = a.palette()
+    let t = a.tab(p)
+    let text = if t.at_home() { "" } else { a.items(t.shown.len()) }
+    // A search can hide selected files, and those are left alone, so they do not count.
+    let (picked, bytes, files): (u64, u64, bool) = (0, 0, false)
+    for i in t.shown { if t.picked.contains(t.entries[i].path) {
+        picked += 1
+        if !t.entries[i].is_dir() || t.entries[i].sized {
+            bytes += t.entries[i].size
+            files = true
+        }
+    } }
+    if picked > 0 {
+        text = a.f("{}, {} selected", [text, "$picked"])
+        if files { text = "$text (${size_text(bytes)})" }
+    }
+    if t.finding { text = a.f(if is_home(t.path) { "{}, searching this computer..." } else { "{}, searching subfolders..." }, [text]) } else if t.capped { text = a.f("{}. Showing the first {} matches", [text, "$MAX_HITS"]) }
+    let style = v.style(ui.Style { bg: .Some(sheer(a, c.surface)) })
+    v.row("foot",ui.Box { style, h: px(FOOT_H), align: .Center, pad: ui.Insets.xy(14.0, 0.0) }) { mut v => line(mut v, "t", text, width - 30.0, c.muted, face(12.0, false)) }
+}
+
+priv fn pane(mut v: ui.View<Msg>, a: App, p: u64) needs { std.sys.Clock } {
+    let r = a.pane_rect(p)
+    let style = v.style(ui.Style { clip_children: true })
+    v.col("pane$p", ui.Box { style, w: px(r.w), h: .Fill }) { mut v =>
+        if a.tabs_h() > 0.0 { tab_strip(mut v, a, p) }
+        if a.tab(p).headed() { header(mut v, a, p, r.w) }
+        if a.tab(p).columned() { columns(mut v, a, p) } else { listing(mut v, a, p) }
+        footer(mut v, a, p, r.w)
+    }
+}

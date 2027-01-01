@@ -1,0 +1,28 @@
+/// How wide the sidebar is, and the sizes inside it.
+namespace vein
+
+/// The sidebar's width until the user drags it, and how far it can be dragged.
+pub const SIDE_W: f32 = 236.0
+
+pub const SIDE_MIN: f32 = 150.0
+pub const SIDE_MAX: f32 = 420.0
+
+/// How close to the sidebar's edge the pointer takes hold of it.
+pub const SIDE_GRIP: f32 = 4.0
+
+pub const SIDE_ROW: f32 = 30.0
+
+/// Air above the first row.
+pub const SIDE_TOP: f32 = 6.0
+
+/// The arrow that opens a folder of the tree.
+pub const ARROW_W: f32 = 18.0
+
+/// The width it takes now: nothing while it is hidden. A picker always shows it.
+pub fn App.side(a: App) -> f32 { if a.side_hidden && a.pick.is_none() { 0.0 } else { std.num.max(std.num.min(a.side_w, a.w - 400.0), SIDE_MIN) } }
+
+pub fn App.resize_side(mut a: App, w: f32) {
+    a.side_w = std.num.clamp(w, SIDE_MIN, std.num.clamp(a.w - 400.0, SIDE_MIN, SIDE_MAX))
+    a.dirty = true
+    a.fix_scroll()
+}

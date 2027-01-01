@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0-alpha.1] - 2026-12-31
+
+### Added
+
+- Menus have icons and submenus: View, Sort by and New, which also creates files. New entries open a terminal or Windows Explorer in the folder, and copy its path.
+- On Windows, Show more options brings the entries other programs add to the Windows menu, with their icons and submenus. Pin the ones you use to the first menu, or press Shift while right-clicking for the classic Windows menu.
+- Toolbar buttons for New, Paste, Sort and View, a Large icons view, and a button that hides the sidebar.
+- The sidebar has quick access as tiles, a folder tree inside each drive, the Recycle Bin, and tabs down the side if you want them there. Its sections fold.
+- A shelf in the sidebar: collect files from several folders, then copy or move them all to one.
+- On Windows, the Recycle Bin opens like a folder, to restore files or delete them for good.
+- On Windows, folders show how much they hold, worked out in the background, and lists sort by it. Settings > Files turns it off.
+- A panel with details of what is selected: a picture or the first lines, size, dates and place (Alt+P).
+- A Home page with quick access, the drives with their free space, and the folders opened lately. New tabs start there, and Up leads there from the top of a drive.
+- The arrows in the path box open the folders beside each step, and its house leads to the Home page.
+- A columns view: the folders on the way side by side, and what the selected one holds (Ctrl+4). The arrow keys go from column to column.
+- Search the whole computer from the Home page (Ctrl+Shift+F). On Windows the names are kept in memory for a while, so the next searches are immediate.
+- Redo with Ctrl+Y. On Windows, undo also brings back what was sent to the Recycle Bin.
+- The window in Spanish. Settings > Appearance has the language.
+
+### Changed
+
+- On Windows, the toolbar is also the title bar, which leaves more room for files. Drag the window by any empty part of it.
+- Copying many files and sending folders to the Recycle Bin are faster on Windows.
+- The first folder shows sooner when the window opens, and opening a file no longer holds up the window.
+
+### Fixed
+
+- A drive that is asleep or gone no longer leaves the sidebar empty and folders loading for ever. One slow folder also no longer holds up the ones you open after it.
+- Updates understand tags that start with `v`, and alpha and beta versions. Versions up to 0.4.1 don't, so from those the next one has to be downloaded by hand.
+
 ## [0.4.1] - 2026-12-29
 
 ### Added
@@ -83,7 +113,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Drag files to and from other programs.
 - Ready-made `VeinExplorer.exe` download, with its SHA-256 checksum.
 
-[Unreleased]: https://github.com/davidsmorais/vein/compare/0.4.0...HEAD
+[Unreleased]: https://github.com/davidsmorais/vein/compare/v0.5.0-alpha.1...HEAD
+[0.5.0-alpha.1]: https://github.com/davidsmorais/vein/compare/0.4.1...v0.5.0-alpha.1
+[0.4.1]: https://github.com/davidsmorais/vein/compare/0.4.0...0.4.1
 [0.4.0]: https://github.com/davidsmorais/vein/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/davidsmorais/vein/compare/0.2.1...0.3.0
 [0.2.1]: https://github.com/davidsmorais/vein/compare/0.2.0...0.2.1

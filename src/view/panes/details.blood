@@ -1,0 +1,75 @@
+/// A list with columns.
+namespace vein
+
+priv fn header(mut v: ui.View<Msg>, a: App, p: u64, width: f32) {
+    let c = a.palette()
+    let t = a.tab(p)
+    let (m, k, s) = column_widths(width)
+    let style = v.style(ui.Style { bg: .Some(paper(a)) })
+    v.row("head", ui.Box { style, h: px(HEAD_H), align: .Center, pad: ui.Insets { left: 40.0, right: 16.0 } }) { mut v =>
+        head_cell(mut v, a, t.sort, "Name", .Name, std.num.max(width - m - k - s - 60.0, 40.0), p)
+        if m > 0.0 { head_cell(mut v, a, t.sort, "Modified", .Modified, m, p) }
+        if k > 0.0 { if t.searching() { line(mut v, "in", a.t("In folder"), k, c.muted, face(12.0, true)) } else { head_cell(mut v, a, t.sort, "Type", .Type, k, p) } }
+        head_cell(mut v, a, t.sort, "Size", .Size, s, p)
+    }
+}
+
+priv fn head_cell(mut v: ui.View<Msg>, a: App, sort: Sort, label: str, by: SortBy, width: f32, p: u64) {
+    let c = a.palette()
+    let on = sort.by == by
+    let style = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), color: .Some(rgb(if on { c.text } else { c.muted })), hover_color: .Some(rgb(c.text)), font: face(12.0, true), pad: ui.Insets.zero() })
+    let text = if on { "${a.t(label)} ${if sort.desc { "▾" } else { "▴" }}" } else { a.t(label) }
+    v.button_box(label, text, px(width), .Hug, style, Msg.SortBy { pane: p, by })
+}
+
+/// A time in the local zone, written as `format` says.
+priv fn stamp(ns: i64, format: str) -> str needs { std.sys.Clock } {
+    let t = std.time.Timestamp { ns }
+    let d = std.time.local(t) catch { _ => std.time.utc(t) }
+    std.time.format_civil(d, format)
+}
+
+priv fn when_text(ns: i64, lang: Lang) -> str needs { std.sys.Clock } {
+    if ns <= 0 { return "" }
+    let now = std.sys.Clock.wall().ns
+    friendly_date(stamp(ns, "%Y-%m-%d %H:%M"), stamp(now, "%Y-%m-%d"), stamp(now - 86_400_000_000_000, "%Y-%m-%d"), lang)
+}
+
+priv fn row_style(a: App, t: Tab, e: Entry, spot: Spot) -> ui.Style {
+    let c = a.palette()
+    let picked = t.picked.contains(e.path)
+    ui.Style {
+        bg: .Some(if picked { rgb(c.picked) } else if a.hover == spot && a.drag is .Idle { rgb(c.hover) } else { ui.Color.clear() })
+        border_w: 1.0
+        border: .Some(if a.target.spot == spot { rgb(c.accent) } else if t.cursor == e.path && picked { rgb(c.edge) } else { ui.Color.clear() })
+        radius: 5.0
+        opacity: if e.hidden || a.cut.contains(e.path) { 0.5 } else { 1.0 }
+    }
+}
+
+priv fn details_row(mut v: ui.View<Msg>, a: App, p: u64, ix: u64, width: f32) needs { std.sys.Clock } {
+    let c = a.palette()
+    let t = a.tab(p)
+    let e = t.at(ix)
+    let (m, k, s) = column_widths(width)
+    let style = v.style(row_style(a, t, e, .Row { pane: p, ix }))
+    let font = face(13.0, false)
+    v.row_ix(ix, ui.Box { h: px(ROW_H), pad: ui.Insets { left: 6.0, right: 14.0 } }) { mut v =>
+        v.row("in", ui.Box { style, h: .Fill, align: .Center, pad: ui.Insets { left: 6.0, right: 2.0 } }) { mut v =>
+            v.image("i", ui.Size { w: 20.0, h: 20.0 }, a.icon(e.kind))
+            v.spacer("g", px(8.0), px(1.0))
+            let room = std.num.max(width - m - k - s - 60.0, 40.0)
+            line(mut v, "n", e.name, if e.is_dir() { room - 26.0 } else { room }, c.text, font)
+            if e.is_dir() && !is_archive_path(e.path.clone()) {
+                let pinned = a.is_pinned(e.path)
+                v.row("pin", ui.Box { w: px(26.0), h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                    if pinned || a.hover == (Spot.Row { pane: p, ix }) { v.image("d", ui.Size { w: 15.0, h: 15.0 }, a.glyph(if pinned { .DropFull } else { .Drop })) }
+                }
+            }
+            if m > 0.0 { line(mut v, "m", when_text(e.modified, a.lang), m, c.muted, font) }
+            if k > 0.0 { line(mut v, "k", if t.searching() { base_name(parent(e.path) ?? "") } else { type_label(e, a.lang) }, k - 8.0, c.muted, font) }
+            if k > 0.0 { v.spacer("kg", px(8.0), px(1.0)) }
+            line(mut v, "s", if e.is_dir() && !e.sized { "" } else { size_text(e.size) }, s, c.muted, font)
+        }
+    }
+}

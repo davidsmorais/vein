@@ -1,0 +1,22 @@
+/// The search box.
+namespace vein
+
+priv fn search_box(mut v: ui.View<Msg>, a: App, width: f32) {
+    let c = a.palette()
+    let t = a.tab(a.focus)
+    let on = !t.needle.is_empty()
+    let font = face(13.5, false)
+    let style = v.style(ui.Style { bg: .Some(rgb(c.bg)), border_w: 1.0, border: .Some(rgb(if on { c.accent } else { c.line })), radius: 7.0, clip_children: true })
+    let field = v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(rgb(c.text)), font, pad: ui.Insets.xy(4.0, 7.0) })
+    v.row("search", ui.Box { style, w: px(width), h: px(34.0), align: .Center, pad: ui.Insets.xy(8.0, 0.0), gap: 2.0 }) { mut v =>
+        v.image("g", ui.Size { w: 16.0, h: 16.0 }, a.glyph(.Search))
+        v.field("find", "${a.t(if is_home(t.path) { "Search this computer" } else { "Search" })}  Ctrl+F", t.needle, ui.FieldSpec { w: px(width - (if on { 64.0 } else { 40.0 })), h: px(32.0), style: field }) { move s => Msg.Needle { text: move s } }
+        v.on_key(.Enter, ui.Mods {}, .FocusList)
+        v.on_key(.Down, ui.Mods {}, .FocusList)
+        v.on_key(.Escape, ui.Mods {}, .Do(.Escape))
+        if on {
+            v.row("clear", ui.Box { w: px(24.0), h: px(24.0), align: .Center, justify: .Center }) { mut v => v.image("x", ui.Size { w: 14.0, h: 14.0 }, a.glyph(.Close)) }
+            v.on_click(Msg.Needle { text: "" })
+        }
+    }
+}

@@ -1,0 +1,67 @@
+/// Quick access: the user's own folders and the bookmarked ones, as a grid of coloured tiles.
+namespace vein
+
+const TILE_ROW: f32 = 40.0
+const TILE_GAP: f32 = 6.0
+
+/// Narrower than this, tiles go one below the other.
+const TILE_ROOM: f32 = 200.0
+
+priv fn quick_rows(a: App, mut s: SideRows) {
+    if !s.head(a, .Quick) { return }
+    let across: u64 = if s.width >= TILE_ROOM { 2 } else { 1 }
+    let w = (s.width - 20.0 - TILE_GAP * (across - 1).to_f32()) / across.to_f32()
+    let tiles = quick_tiles(a)
+    for i in 0..tiles.len() {
+        let tile = tiles[i].clone()
+        tile.at = ui.Rect.new(10.0 + (i % across).to_f32() * (w + TILE_GAP), s.y + (i / across).to_f32() * (TILE_ROW + TILE_GAP), w, TILE_ROW)
+        s.rows.push(move tile)
+    }
+    s.y += ((tiles.len() + across - 1) / across).to_f32() * (TILE_ROW + TILE_GAP)
+}
+
+priv fn quick_tiles(a: App) -> Vec<SideRow> {
+    let out: Vec<SideRow> = []
+    if a.pick.is_none() { out.push(SideRow { kind: .Tile { glyph: .Home, color: 0xd4213d }, label: a.t("Home"), path: HOME_PATH.clone() }) }
+    for p in a.places {
+        let (glyph, color) = place_look(p.name)
+        // The user's own folder goes by its name, as Home is the page.
+        let label = if p.name == "Home" { base_name(p.path) } else { a.t(p.name) }
+        out.push(SideRow { kind: .Tile { glyph, color }, label, path: p.path.clone(), pinned: a.is_pinned(p.path) })
+    }
+    for f in a.favourites {
+        if a.is_place(f) { continue }
+        out.push(SideRow { kind: .Tile { glyph: .Folder, color: color_of(f) }, label: base_name(f), path: f.clone(), pinned: true })
+    }
+    out
+}
+
+priv fn App.is_place(a: App, path: str) -> bool {
+    for p in a.places { if same_path(p.path, path) { return true } }
+    false
+}
+
+/// The symbol and the colour of a folder that every user has, by its English name.
+priv fn place_look(name: str) -> (Glyph, u32) {
+    match name {
+        "Home" => (.Person, 0x7a8a35)
+        "Desktop" => (.Large, 0x3b82c4)
+        "Downloads" => (.Download, 0x2f9e6e)
+        "Documents" => (.Document, 0xc98a1b)
+        "Pictures" => (.Picture, 0x8b5cc7)
+        "Music" => (.Music, 0xd1497f)
+        "Videos" => (.Video, 0xd2622a)
+        _ => (.Folder, color_of(name))
+    }
+}
+
+/// Every symbol `place_look` may give.
+pub fn place_glyphs() -> Vec<Glyph> { [.Home, .Person, .Large, .Download, .Document, .Picture, .Music, .Video, .Folder] }
+
+/// A colour for any other folder, always the same one for the same folder.
+priv fn color_of(path: str) -> u32 {
+    let colors: [u32; 8] = [0x3b82c4, 0x2f9e6e, 0xc98a1b, 0x8b5cc7, 0xd1497f, 0xd2622a, 0x2a9aa8, 0x7a8a35]
+    let sum: u64 = 7
+    for b in std.bytes.of_str(std.text.lower(path)) { sum = (sum * 31 + b.to_u64()) % 1000003 }
+    colors[sum % 8]
+}

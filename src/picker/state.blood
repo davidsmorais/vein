@@ -1,0 +1,70 @@
+/// The small window other programs get in place of the Windows Open and Save dialogs.
+namespace vein
+
+/// How the picker ends, in step with `win/dialog/vein_dialog.c`.
+pub const PICK_DONE: u32 = 0
+
+pub const PICK_CANCELLED: u32 = 1
+
+/// The user would rather have the Windows dialog.
+pub const PICK_WINDOWS: u32 = 2
+
+/// The picker was started without a request it can read.
+pub const PICK_FAILED: u32 = 3
+
+/// Height of the strip along the bottom with the name, the file types and the buttons.
+pub const PICK_H: f32 = 98.0
+
+/// How the picker ended: the code and the chosen paths.
+pub struct Picked {
+    pub code: u32
+    pub paths: Vec<str> = []
+}
+
+pub struct Pick {
+    /// The window of the program that asked.
+    pub owner: u64 = 0
+    pub folders: bool = false
+    /// It names a file to write, which need not exist yet.
+    pub save: bool = false
+    /// Ask before writing over a file.
+    pub careful: bool = false
+    /// Added to a name without one when the file type does not say, without its dot. Empty adds nothing.
+    pub ext: str = ""
+    /// The name the program came up with.
+    pub offered: str = ""
+    pub many: bool = false
+    pub hidden: bool = false
+    pub title: str = ""
+    pub ok: str = ""
+    pub start: str = ""
+    pub filters: Vec<Filter> = []
+    pub filter: u64 = 0
+    /// The name box. It follows the selection until the user types in it.
+    pub field: ui.TextField = ui.TextField {}
+    pub typed: bool = false
+    /// The selection `field` was last filled from.
+    pub seen: str = ""
+    /// What is being waited for, or empty.
+    pub busy: str = ""
+    /// The name box has had the keyboard once.
+    pub begun: bool = false
+    /// The window has been put over its owner and can be shown.
+    pub placed: bool = false
+    pub end: Option<Picked> = .None
+}
+
+/// The space the picker's strip takes from the lists.
+pub fn App.floor(a: App) -> f32 { if a.pick.is_some() { PICK_H } else { 0.0 } }
+
+/// Changes the picker, if this window is one.
+fn App.picking(mut a: App, change: |mut Pick| -> ()) {
+    let .Some(k) = std.mem.replace(mut a.pick, .None) else { return }
+    change(mut k)
+    a.pick = .Some(move k)
+}
+
+pub fn App.pick_end(mut a: App, code: u32, paths: [str]) {
+    let list = [q.clone() for q in paths]
+    a.picking() { mut k => k.end = .Some(Picked { code, paths: list.clone() }) }
+}

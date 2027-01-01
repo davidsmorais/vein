@@ -1,0 +1,53 @@
+/// Work that needs the window itself: textures, its size and the clipboard.
+namespace vein
+
+/// Makes the picture behind the lists again when the theme, the window or the choice changed.
+priv fn hang_backdrop(mut a: App, mut sh: ui.Window) -> bool needs { ui.WindowHost } {
+    let (w, h) = (a.w - a.side() - a.inspector_w(), a.h - BAR_H - a.floor())
+    if !a.backdrop.on || w < 1.0 || h < 1.0 { return false }
+    // The drop takes most of the height, in whole pixels per dot.
+    let cell = std.num.max((h * a.scale * 0.8 / DROP_ROWS.to_f32()).to_u64(), 1u64)
+    let own = !a.backdrop.path.is_empty() && !a.backdrop.failed
+    if own && a.backdrop.pixels.is_none() { return false }
+    let phase: Option<u64> = if a.dripping() { .Some(a.backdrop.phase) } else { .None }
+    let frame = if phase is .Some(n) { "$n" } else { "" }
+    let want = if own { "${a.backdrop.path} $w $h" } else { "${a.palette().drop} $cell ${a.scale} $frame" }
+    if want == a.backdrop.made { return false }
+    let p = if a.backdrop.pixels is .Some(full) { cropped(full, w, h) } else { drop_frame(cell, a.palette().drop, phase) }
+    a.backdrop.w = if own { w } else { p.w.to_f32() / a.scale }
+    a.backdrop.h = if own { h } else { p.h.to_f32() / a.scale }
+    a.backdrop.image = if a.backdrop.image.is_none() { sh.upload_image(p.rgba, p.w, p.h) } else { sh.replace_image(a.backdrop.image, p.rgba, p.w, p.h) }
+    a.backdrop.made = move want
+    true
+}
+
+/// Work that needs the window itself: textures, its size, and the clipboard. Answers whether
+/// something changed that the next frame has to show.
+priv fn housekeep(mut a: App, mut sh: ui.Window, info: ui.WindowInfo) -> bool needs { ui.WindowHost } {
+    let changed = hang_pictures(mut a, mut sh, std.num.max(info.scale, 0.5))
+    let (w, h) = (info.w, info.h)
+    if w > 0.0 && h > 0.0 && (w != a.w || h != a.h) {
+        a.w = w
+        a.h = h
+        a.fix_scroll()
+        changed = true
+    }
+    if hang_backdrop(mut a, mut sh) { changed = true }
+    if std.mem.replace(mut a.look.fresh, .None) is .Some(p) {
+        if !a.look.image.is_none() { sh.release_image(a.look.image) }
+        a.look.image = sh.upload_image(p.rgba, p.w, p.h)
+        changed = true
+    }
+    if std.mem.replace(mut a.inspector.fresh, .None) is .Some(p) {
+        if !a.inspector.image.is_none() { sh.release_image(a.inspector.image) }
+        a.inspector.image = sh.upload_image(p.rgba, p.w, p.h)
+        changed = true
+    }
+    if std.mem.replace(mut a.shell.fresh, .None) is .Some(all) {
+        for id in a.shell.pictures { sh.release_image(id) }
+        a.shell.pictures = [sh.upload_image(readable(p, a.palette().text), p.w, p.h) for p in all]
+        changed = true
+    }
+    if std.mem.replace(mut a.clip_text, .None) is .Some(text) { let _ = ui.engine.host_clipboard_write(sh.host_handle(), text) }
+    changed
+}

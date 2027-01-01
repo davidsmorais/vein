@@ -1,0 +1,85 @@
+/// An open menu and its submenus. `Menu` knows where everything is, for drawing and for the pointer alike.
+namespace vein
+
+priv fn menu(mut v: ui.View<Msg>, a: App) {
+    let .Some(m) = a.menu else { return }
+    let hold = v.style(ui.Style { overlay: true, blocks_input: true })
+    v.stack("menu", ui.Box { style: hold, w: .Fill, h: .Fill }) { mut v =>
+        menu_keys(mut v)
+        for k in 0..m.cards.len() { menu_card(mut v, a, m, k) }
+    }
+    v.on_input() { move e => menu_input(m, move e) }
+}
+
+priv fn menu_keys(mut v: ui.View<Msg>) {
+    overlay_keys(mut v)
+    let none = ui.Mods {}
+    let ways: [(ui.KeyIn, Way); 6] = [(.Up, .Up), (.Down, .Down), (.Left, .Left), (.Right, .Right), (.Home, .Home), (.End, .End)]
+    for (k, way) in ways { v.key(k, none, .MenuStep { way }) }
+    v.key(.Enter, none, .MenuEnter)
+}
+
+priv fn menu_input(m: Menu, move e: ui.InputEvent) -> ui.Reply<Msg> {
+    let (x, y) = (e.x + e.rect.x, e.y + e.rect.y)
+    match e.kind {
+        .Move => {
+            let at = m.spot_at(x, y)
+            if at == m.at || (at.is_none() && m.cards.len() > 1) { .Pass } else { .Send(.MenuOver { at }) }
+        }
+        // A press anywhere else closes the menu.
+        .Down { .. } => if m.spot_at(x, y) is .Some(at) { .Send(if m.on_pin(at, x) { .MenuPin { at } } else { .MenuChoose { at } }) } else if m.card_at(x, y).is_some() { .Take } else { .Send(.Do(.Escape)) }
+        .Wheel { dy, .. } => .Send(.MenuWheel { x, y, dy })
+        _ => .Pass
+    }
+}
+
+priv fn menu_card(mut v: ui.View<Msg>, a: App, m: Menu, card: u64) {
+    let c = a.palette()
+    let k = m.cards[card]
+    let style = v.style(ui.Style { bg: .Some(rgb(c.raised)), border_w: 1.0, border: .Some(rgb(c.picked)), radius: 9.0, shadow_blur: 20.0, shadow_dy: 6.0, shadow_alpha: 0.55, clip_children: true })
+    let rule = fill(mut v, c.line, 0.0)
+    let (first, end) = k.on_show()
+    at(mut v, "card$card", k.x, k.y) { mut v =>
+        v.stack("in", ui.Box { style, w: px(MENU_W), h: px(k.h) }) { mut v =>
+            v.list("rows", ui.Box { w: .Fill, h: .Fill }, ui.ListAt { first, end, anchor: first, top: k.row_top(first) - k.y, sticky: .None, count: k.items.len() }) { mut v =>
+                for i in first..end {
+                    if k.items[i] is .Line {
+                        v.col_ix(i, ui.Box { h: px(MENU_RULE), justify: .Center, pad: ui.Insets.xy(6.0, 0.0) }) { mut v => v.rect("r", ui.Box { style: rule, h: px(1.0) }) }
+                    } else {
+                        v.col_ix(i, ui.Box { h: px(MENU_ROW), pad: ui.Insets.xy(5.0, 0.0) }) { mut v => menu_row(mut v, a, k.items[i], m.lit(card, i)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Lit while the pointer is on it, or while its submenu is open.
+fn Menu.lit(m: Menu, card: u64, ix: u64) -> bool {
+    let .Some(at) = m.at else { return false }
+    if at.card == card { return at.ix == ix }
+    if at.card < card || card + 1 >= m.cards.len() || !(m.cards[card].items[ix] is .More { .. }) { return false }
+    std.f32.abs(m.cards[card].row_top(ix) - MENU_PAD - m.cards[card + 1].y) < 1.0
+}
+
+priv fn menu_row(mut v: ui.View<Msg>, a: App, item: MenuItem, lit: bool) {
+    let c = a.palette()
+    let (act, more): (Act, bool) = match item {
+        .Do(act) => (act.clone(), false)
+        .More { label, glyph, picture, .. } => (Act { label: label.clone(), deed: .Shell(0), glyph, picture }, true)
+        .Line => return
+    }
+    let (keys, on) = (act.keys.clone(), act.on)
+    // Entries of Windows can be pinned; the pin shows on those that are, and under the pointer.
+    let pinned = !act.pin.is_empty() && a.shell.has_pin(act.pin)
+    let mark: Option<Glyph> = if more { .Some(.More) } else if act.ticked { .Some(.Check) } else if pinned { .Some(.Pinned) } else if lit && !act.pin.is_empty() { .Some(.Pin) } else { .None }
+    let font = face(13.0, false)
+    let small = ui.Font.aligned(11.5, ui.FACE_REGULAR, .Right)
+    let style = v.style(ui.Style { bg: .Some(if lit && on { rgb(c.picked) } else { ui.Color.clear() }), radius: 5.0, opacity: if on { 1.0 } else { 0.4 } })
+    v.row("in", ui.Box { style, h: .Fill, align: .Center, gap: 9.0, pad: ui.Insets.xy(8.0, 0.0) }) { mut v =>
+        if act.glyph is .Some(g) { v.image("g", ui.Size { w: 16.0, h: 16.0 }, a.glyph(g)) } else if act.picture > 0 { v.image("g", ui.Size { w: 16.0, h: 16.0 }, a.shell.picture(act.picture)) } else { v.spacer("g", px(16.0), px(1.0)) }
+        let end: f32 = if mark.is_some() || !act.pin.is_empty() { 16.0 } else if keys.is_empty() { 0.0 } else { v.measure_text(keys, small) + 4.0 }
+        line(mut v, "n", act.label, MENU_W - 26.0 - 25.0 - (if end > 0.0 { end + 9.0 } else { 0.0 }), c.text, font)
+        if mark is .Some(g) { v.image("m", ui.Size { w: 14.0, h: 14.0 }, a.glyph(g)) } else if end > 0.0 && act.pin.is_empty() { line(mut v, "k", keys, end, c.muted, small) }
+    }
+}

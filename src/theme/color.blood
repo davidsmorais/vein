@@ -1,0 +1,104 @@
+/// Mixing, turning and measuring colours.
+namespace vein
+
+/// `b` laid over `a`, `percent` strong.
+pub fn mix(a: u32, b: u32, percent: u32) -> u32 {
+    let out: u32 = 0
+    for shift in [16u32, 8u32, 0u32] {
+        let (x, y) = ((a >> shift) & 255, (b >> shift) & 255)
+        out |= ((x * (100 - percent) + y * percent) / 100) << shift
+    }
+    out
+}
+
+/// The red that the themes and icons are drawn in.
+const BLOOD: u32 = 0xd4213d
+
+fn high(c: u32) -> u32 { std.num.max(std.num.max((c >> 16) & 255, (c >> 8) & 255), c & 255) }
+
+fn low(c: u32) -> u32 { std.num.min(std.num.min((c >> 16) & 255, (c >> 8) & 255), c & 255) }
+
+/// Where a colour sits on the colour wheel, with 256 steps to each sixth. Greys count as red.
+fn hue(c: u32) -> u32 {
+    let (r, g, b) = ((c >> 16) & 255, (c >> 8) & 255, c & 255)
+    let (top, d) = (high(c), high(c) - low(c))
+    if d == 0 { return 0 }
+    if top == r { (1536 + g * 256 / d - b * 256 / d) % 1536 } else if top == g { 512 + b * 256 / d - r * 256 / d } else { 1024 + r * 256 / d - g * 256 / d }
+}
+
+/// `c` turned round the colour wheel as far as `to` is from the usual red, keeping its lightness.
+/// A greyish `to` also greys it, however dark it is.
+pub fn retint(c: u32, to: u32) -> u32 {
+    let d = high(c) - low(c)
+    if d == 0 { return c }
+    let h = (hue(c) + 1536 + hue(to) - hue(BLOOD)) % 1536
+    let chroma = if high(to) == 0 { 0u32 } else { d * std.num.min((high(to) - low(to)) * 200 / high(to), 100u32) / 100 }
+    let floor = low(c) + (d - chroma) / 2
+    let top = floor + chroma
+    let rise = chroma * (h % 256) / 256
+    let (r, g, b): (u32, u32, u32) = match h / 256 {
+        0 => (top, floor + rise, floor)
+        1 => (top - rise, top, floor)
+        2 => (floor, top, floor + rise)
+        3 => (floor, top - rise, top)
+        4 => (floor + rise, floor, top)
+        _ => (top, floor, top - rise)
+    }
+    (r << 16) | (g << 8) | b
+}
+
+/// `retint` for every pixel of a drawn icon.
+pub fn retint_pixels(move rgba: Vec<u8>, to: u32) -> Vec<u8> {
+    for i in 0..rgba.len() / 4 {
+        let at = i * 4
+        let c = retint((rgba[at].to_u32() << 16) | (rgba[at + 1].to_u32() << 8) | rgba[at + 2].to_u32(), to)
+        rgba[at] = ((c >> 16) & 255).to_u8()
+        rgba[at + 1] = ((c >> 8) & 255).to_u8()
+        rgba[at + 2] = (c & 255).to_u8()
+    }
+    rgba
+}
+
+/// How bright a colour looks, from 0 to 255.
+fn luma(c: u32) -> u32 { (((c >> 16) & 255) * 299 + ((c >> 8) & 255) * 587 + (c & 255) * 114) / 1000 }
+
+/// Windows allows any accent, including ones that would vanish into the background. Those are
+/// lightened on a dark theme, or darkened on the light one, until they stand out.
+fn legible(c: u32, light: bool) -> u32 {
+    let out = c
+    while if light { luma(out) > 170 } else { luma(out) < 80 } { out = mix(out, if light { 0x000000 } else { 0xffffff }, 10) }
+    out
+}
+
+/// 0 (black) to 1 (white), perceived.
+pub fn luminance(c: u32) -> f32 {
+    let r = ((c >> 16) & 255).to_f32() / 255.0
+    let g = ((c >> 8) & 255).to_f32() / 255.0
+    let b = (c & 255).to_f32() / 255.0
+    0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/// `a` blended toward `b` by `t` (0 keeps `a`, 1 gives `b`).
+priv fn mix_chan(x: u32, y: u32, t: f32) -> u32 { (x.to_f32() * (1.0 - t) + y.to_f32() * t).to_u64().to_u32() }
+
+pub fn blend(a: u32, b: u32, t: f32) -> u32 {
+    let r = mix_chan((a >> 16) & 255, (b >> 16) & 255, t)
+    let g = mix_chan((a >> 8) & 255, (b >> 8) & 255, t)
+    let bl = mix_chan(a & 255, b & 255, t)
+    (r << 16) | (g << 8) | bl
+}
+
+/// `#rrggbb` to a colour, or `.None` for anything else.
+pub fn hex_color(s: str) -> Option<u32> {
+    let t = s.trim()
+    let t = if t.starts_with("\"") && t.ends_with("\"") && t.len() >= 2 { t[1..t.len() - 1].clone() } else { t }
+    let t = if t.starts_with("#") { t[1..t.len()].clone() } else { t }
+    if t.len() != 6 { return .None }
+    let v: u32 = 0
+    for i in 0..6 {
+        let b = t.byte(i)
+        let d = if b >= '0' && b <= '9' { (b - '0').to_u32() } else if b >= 'a' && b <= 'f' { (b - 'a' + 10).to_u32() } else if b >= 'A' && b <= 'F' { (b - 'A' + 10).to_u32() } else { return .None }
+        v = (v << 4) | d
+    }
+    .Some(v)
+}

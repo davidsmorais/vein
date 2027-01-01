@@ -1,0 +1,17 @@
+/// Drawing a tile of quick access.
+namespace vein
+
+priv fn quick_tile(mut v: ui.View<Msg>, a: App, r: SideRow, ix: u64, glyph: Glyph, color: u32) {
+    let c = a.palette()
+    let here = same_path(r.path, a.tab(a.focus).path)
+    let over = a.hover == (Spot.Side { ix })
+    let style = v.style(ui.Style {
+        bg: .Some(if a.target.spot == (Spot.Side { ix }) { rgb(c.accent) } else if here { rgb(c.picked) } else if over { rgb(c.line) } else { sheer(a, c.hover) })
+        radius: 8.0
+    })
+    let badge = v.style(ui.Style { bg: .Some(rgb(color)), radius: 6.0 })
+    v.row("in", ui.Box { style, w: px(r.at.w), h: .Fill, align: .Center, gap: 8.0, pad: ui.Insets.xy(8.0, 0.0) }) { mut v =>
+        v.row("b", ui.Box { style: badge, w: px(24.0), h: px(24.0), align: .Center, justify: .Center }) { mut v => v.image("g", ui.Size { w: 15.0, h: 15.0 }, a.mark(glyph)) }
+        line(mut v, "t", r.label, r.at.w - 46.0, c.text, face(12.5, false))
+    }
+}

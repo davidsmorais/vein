@@ -1,0 +1,189 @@
+/// Copy and move. Nothing is ever overwritten in place, replaced files go to the Recycle Bin or Trash, and the source of a move between drives is removed only after every byte of it has been copied.
+namespace vein
+
+/// Copies `src` to `dst`, which must not exist. True when everything arrived.
+priv fn copy_tree(src: str, dst: str, mut r: Report) -> bool needs { Nat } {
+    if stopped(mut r) { return false }
+    let k = Nat.kind(src)
+    if (k & 6) == 6 {
+        r.fail_with(src, ERR_LINK)
+        return false
+    }
+    if (k & 2) == 0 {
+        let code = Nat.copy_file(src, dst)
+        if code != 0 { r.fail_with(src, code) }
+        return code == 0
+    }
+    let h = Nat.copy_tree(src, dst)
+    if h == 0 { return copy_one_by_one(src, dst, mut r) }
+    r.take_failures(h) && !stopped(mut r)
+}
+
+/// The same for a folder, on systems without a faster way.
+priv fn copy_one_by_one(src: str, dst: str, mut r: Report) -> bool needs { Nat } {
+    let made = Nat.mkdir(dst)
+    if made != 0 {
+        r.fail_with(src, made)
+        return false
+    }
+    match read_dir(src) {
+        .Err(code) => {
+            r.fail_with(src, code)
+            false
+        }
+        .Ok(children) => {
+            let all = true
+            for c in children {
+                if !copy_tree(c.path, join(dst, c.name), mut r) { all = false }
+                if r.cancelled { return false }
+            }
+            all
+        }
+    }
+}
+
+/// Deletes a tree whose every file is known to exist elsewhere. Never follows links.
+priv fn remove_copied(src: str, mut r: Report) needs { Nat } {
+    let h = Nat.erase(pack_paths([src.clone()]))
+    if h != 0 {
+        let _ = r.take_failures(h)
+        return
+    }
+    if is_real_dir(src) && read_dir(src) is .Ok(children) { for c in children { remove_copied(c.path, mut r) } }
+    let code = Nat.remove(src)
+    if code != 0 { r.fail_with(src, code) }
+}
+
+/// Copies or moves a whole selection. Files that land on free names are copied many at a time; the
+/// rest goes one by one, because each may need a choice of its own.
+priv fn transfer_all(sources: [str], dest: str, moving: bool, clash: Clash, mut r: Report) needs { Nat } {
+    let pairs: Vec<str> = []
+    let names: Set<str> = Set.new()
+    let rest: Vec<str> = []
+    for s in sources {
+        let dst = join(dest, base_name(s))
+        let kind = if moving { 0u32 } else { Nat.kind(s) }
+        if kind != 0 && (kind & 2) == 0 && !exists(dst) && names.insert(std.text.lower(dst)) {
+            pairs.push(s.clone())
+            pairs.push(move dst)
+        } else { rest.push(s.clone()) }
+    }
+    let codes = if pairs.len() > 2 { take_blob(Nat.copy_files(pack_paths(pairs))) } else { [] }
+    for i in 0..pairs.len() / 2 {
+        let (from, to) = (pairs[2 * i].clone(), pairs[2 * i + 1].clone())
+        if (i + 1) * 4 > codes.len() {
+            transfer(from, dest, moving, clash, mut r)
+            continue
+        }
+        let code = read_le(codes, i * 4, 4).to_u32()
+        if code == 0 { note(from, to, false, mut r) } else { r.fail_with(from, code) }
+    }
+    for s in rest { transfer(s, dest, moving, clash, mut r) }
+}
+
+/// Puts `src` at `dst`, which must not exist. Falls back to copy and delete between drives.
+priv fn place(src: str, dst: str, moving: bool, mut r: Report) -> bool needs { Nat } {
+    if !moving { return copy_tree(src, dst, mut r) }
+    let code = Nat.move_path(src, dst)
+    if code == 0 { return true }
+    if code != ERR_NOT_SAME_DEVICE {
+        r.fail_with(src, code)
+        return false
+    }
+    if !copy_tree(src, dst, mut r) { return false }
+    remove_copied(src, mut r)
+    true
+}
+
+priv fn note(src: str, dst: str, moving: bool, mut r: Report) {
+    if moving { r.steps.push(.Moved { from: src.clone(), to: dst.clone() }) } else { r.steps.push(.Created(dst.clone())) }
+    r.landed.push(dst.clone())
+    r.done += 1
+}
+
+priv fn put(src: str, dst: str, moving: bool, mut r: Report) needs { Nat } {
+    if place(src, dst, moving, mut r) {
+        note(src, dst, moving, mut r)
+    } else if exists(dst) {
+        // A partial copy stays undoable; the originals were not touched.
+        r.steps.push(.Created(dst.clone()))
+    }
+}
+
+/// Lands the new version beside the old one first, so a failure at any point leaves one intact.
+priv fn replace(src: str, dst: str, moving: bool, mut r: Report) needs { Nat } {
+    let dir = parent(dst) ?? dst
+    let temp = join(dir, free_name("${base_name(dst)}.vein-part", true) { n => exists(join(dir, n)) })
+    if !place(src, temp, moving, mut r) {
+        if !moving || exists(src) { remove_copied_if_there(temp, mut r) }
+        return
+    }
+    let code = Nat.delete(pack_paths([dst.clone()]), 0)
+    if code != 0 {
+        r.fail_with(dst, code)
+        if moving { let _ = place(temp, src, true, mut r) } else { remove_copied_if_there(temp, mut r) }
+        return
+    }
+    let back = Nat.move_path(temp, dst)
+    if back != 0 {
+        r.fail_with(dst, back)
+        return
+    }
+    note(src, dst, moving, mut r)
+}
+
+priv fn remove_copied_if_there(p: str, mut r: Report) needs { Nat } { if exists(p) { remove_copied(p, mut r) } }
+
+priv fn transfer(src: str, dest: str, moving: bool, clash: Clash, mut r: Report) needs { Nat } {
+    if stopped(mut r) { return }
+    let k = Nat.kind(src)
+    if k == 0 {
+        r.fail_with(src, ERR_NOT_FOUND)
+        return
+    }
+    let dir = (k & 6) == 2
+    if dir && is_within(dest, src) {
+        r.failures.push("${base_name(src)}: ${say_in(r.lang, "A folder can't go inside itself.")}")
+        return
+    }
+    let name = base_name(src)
+    let dst = join(dest, name)
+    let same = same_path(src, dst)
+    if same && moving { return }
+    if !exists(dst) {
+        put(src, dst, moving, mut r)
+        return
+    }
+    let how: Clash = if same { .KeepBoth } else { clash }
+    match how {
+        .Skip => {}
+        .KeepBoth => {
+            let fresh = free_name(name, dir) { n => exists(join(dest, n)) }
+            put(src, join(dest, fresh), moving, mut r)
+        }
+        .Replace => {
+            if !(dir && is_real_dir(dst)) {
+                replace(src, dst, moving, mut r)
+                return
+            }
+            // Two folders merge, and the same choice applies to each file inside.
+            match read_dir(src) {
+                .Err(code) => r.fail_with(src, code)
+                .Ok(children) => {
+                    for c in children { transfer(c.path, dst, moving, clash, mut r) }
+                    if moving && !r.cancelled { let _ = Nat.remove(src) }
+                }
+            }
+        }
+    }
+}
+
+/// How many of `sources` would land on something that already exists in `dest`.
+pub fn clashes(sources: [str], dest: str) -> u64 needs { Nat } {
+    let n: u64 = 0
+    for s in sources {
+        let dst = join(dest, base_name(s))
+        if !same_path(s, dst) && exists(dst) { n += 1 }
+    }
+    n
+}

@@ -1,0 +1,12 @@
+/// The subfolders that the tree, the path box and the columns show beside the folder in a tab.
+namespace vein
+
+pub fn peek_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) needs { Nat } {
+    while (try inbox.recv()).ok() is .Some(req) {
+        let .Peek { path } = req else { continue }
+        match move read_dir(path) {
+            .Ok(entries) => tell(out, .Peeked { path: path.clone(), entries: move entries, error: 0 })
+            .Err(error) => tell(out, .Peeked { path: path.clone(), entries: [], error })
+        }
+    }
+}

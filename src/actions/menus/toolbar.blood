@@ -1,0 +1,31 @@
+/// The menus that both the toolbar and the background of a folder offer: New, Sort and View.
+namespace vein
+
+fn App.new_items(a: App) -> Vec<MenuItem> {
+    let items: Vec<MenuItem> = [a.entry("Folder", .NewFolder), .Line]
+    for i in 0..NEW_FILES { items.push(a.entry(new_file_at(i).label, .NewFile { kind: i })) }
+    items
+}
+
+fn App.sort_items(a: App) -> Vec<MenuItem> {
+    let s = a.tab(a.focus).sort
+    let by: [(str, SortBy); 4] = [("Name", .Name), ("Modified", .Modified), ("Type", .Type), ("Size", .Size)]
+    let items: Vec<MenuItem> = []
+    for (label, field) in by { items.push(a.choice(s.by == field, label, .SortOn { by: field })) }
+    items.push(.Line)
+    items.push(a.choice(!s.desc, "Ascending", .SortDown { desc: false }))
+    items.push(a.choice(s.desc, "Descending", .SortDown { desc: true }))
+    items
+}
+
+fn App.view_items(a: App) -> Vec<MenuItem> {
+    let items: Vec<MenuItem> = []
+    for i in 0..VIEWS { items.push(a.choice(a.tab(a.focus).view == view_at(i), view_at(i).name(), .View { view: view_at(i) })) }
+    items.push(.Line)
+    items.push(a.entry(if a.hidden { "Hide hidden files" } else { "Show hidden files" }, .Hidden))
+    items.push(a.entry(if a.side_hidden { "Show sidebar" } else { "Hide sidebar" }, .Sidebar))
+    items.push(a.entry(if a.panes.len() == 2 { "One pane" } else { "Two panes" }, .Dual))
+    items.push(a.entry(if a.inspector.on { "Hide details" } else { "Show details" }, .Inspector))
+    items.push(a.entry(if a.tabs_aside { "Tabs above the list" } else { "Tabs in the sidebar" }, .TabsAside))
+    items
+}

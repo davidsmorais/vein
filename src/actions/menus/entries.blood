@@ -1,0 +1,17 @@
+/// The pieces every menu is made of.
+namespace vein
+
+/// An entry for `cmd`, with the keys and the symbol that command always has.
+fn App.entry(a: App, label: str, cmd: Cmd) -> MenuItem { a.entry_if(true, label, cmd) }
+
+/// The same, greyed out unless `on`.
+fn App.entry_if(a: App, on: bool, label: str, cmd: Cmd) -> MenuItem {
+    .Do(Act { label: a.t(label), deed: .Do(cmd), keys: a.keys(cmd), glyph: cmd.glyph(), on })
+}
+
+/// One of several that exclude each other.
+fn App.choice(a: App, ticked: bool, label: str, cmd: Cmd) -> MenuItem {
+    .Do(Act { label: a.t(label), deed: .Do(cmd), keys: a.keys(cmd), glyph: cmd.glyph(), ticked })
+}
+
+fn App.submenu(a: App, label: str, glyph: Glyph, move items: Vec<MenuItem>) -> MenuItem { .More { label: a.t(label), glyph: .Some(glyph), picture: 0, items: move items, native: false } }

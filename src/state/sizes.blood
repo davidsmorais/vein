@@ -1,0 +1,83 @@
+/// What the folders in the lists hold, as far as it has been worked out.
+namespace vein
+
+pub struct Sizes {
+    pub on: bool = true
+    /// Kept for as long as the window is open. A size shows at once the next time, and is then worked out again.
+    pub known: Map<str, KnownSize> = Map.new()
+    /// The folder each pane had its sizes worked out for.
+    pub shown: Vec<str> = ["", ""]
+}
+
+pub struct KnownSize {
+    pub bytes: u64
+    /// When the folder had last changed at that time.
+    pub modified: i64
+}
+
+/// Past this many, all are forgotten.
+const MAX_KNOWN: u64 = 50_000
+
+/// Fills in the sizes that are known in the tab on show in `p`, and asks for the others. All of them
+/// are asked for when the folder has only just opened.
+fn App.size_folders(mut a: App, p: u64, opened: bool) {
+    if !a.sizes.on || a.pick.is_some() || is_bin(a.tab(p).path) || is_home(a.tab(p).path) || is_archive_path(a.tab(p).path.clone()) { return }
+    let anew = opened || a.sizes.shown[p] != a.tab(p).path
+    a.sizes.shown[p] = a.tab(p).path.clone()
+    a.fill_sizes(p, a.panes[p].active)
+    let t = a.tab(p)
+    let paths: Vec<str> = []
+    for i in t.shown {
+        let e = t.entries[i]
+        if !e.is_dir() || i >= t.own { continue }
+        let current = if a.sizes.known.get_view_str(e.path) is .Some(k) { k.modified == e.modified } else { false }
+        if anew || !current { paths.push(e.path.clone()) }
+    }
+    if anew || !paths.is_empty() { a.reqs.push(.Sizes { pane: p, paths: move paths, anew }) }
+}
+
+/// Copies what is known into the entries of a tab, and sorts them again if that is by size.
+priv fn App.fill_sizes(mut a: App, p: u64, ix: u64) {
+    let changed = false
+    for i in 0..a.panes[p].tabs[ix].own {
+        let e = a.panes[p].tabs[ix].entries[i]
+        if !e.is_dir() { continue }
+        let .Some(k) = a.sizes.known.get_view_str(e.path) else { continue }
+        let bytes = k.bytes
+        if e.sized && e.size == bytes { continue }
+        a.panes[p].tabs[ix].entries[i].size = bytes
+        a.panes[p].tabs[ix].entries[i].sized = true
+        changed = true
+    }
+    let hidden = a.hidden
+    if changed && a.panes[p].tabs[ix].sort.by == .Size { a.panes[p].tabs[ix].rebuild(hidden) }
+}
+
+/// Takes in sizes that were worked out.
+fn App.sized(mut a: App, sizes: [FolderSize]) {
+    if a.sizes.known.len() > MAX_KNOWN { a.sizes.known = Map.new() }
+    let times: Map<str, i64> = Map.new()
+    for p in a.panes { for e in p.current().entries { if e.is_dir() { times.insert(e.path.clone(), e.modified) } } }
+    for s in sizes {
+        let modified = times.get(s.path) ?? 0i64
+        a.sizes.known.insert(s.path.clone(), KnownSize { bytes: s.bytes, modified })
+    }
+    for p in 0..a.panes.len() { a.fill_sizes(p, a.panes[p].active) }
+}
+
+/// Turns the sizes on or off.
+fn App.toggle_sizes(mut a: App) {
+    a.sizes.on = !a.sizes.on
+    if a.sizes.on {
+        for p in 0..a.panes.len() { a.size_folders(p, true) }
+        return
+    }
+    for p in 0..a.panes.len() {
+        a.reqs.push(.Sizes { pane: p, paths: [], anew: true })
+        a.sizes.shown[p] = ""
+        for t in 0..a.panes[p].tabs.len() { a.edit(p, t) { mut t => for i in 0..t.own { if t.entries[i].is_dir() {
+            t.entries[i].size = 0
+            t.entries[i].sized = false
+        } } } }
+    }
+}

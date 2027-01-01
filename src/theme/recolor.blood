@@ -1,0 +1,32 @@
+/// A theme with chosen colours laid over it.
+namespace vein
+
+/// A theme with chosen colours. `ground` colours the surfaces, lines and text, which keep their
+/// lightness, so every choice stays readable. Blood keeps the hand-picked colours.
+pub fn themed(t: Theme, x: Accent, ground: Accent, system: u32) -> Palette { recolored(t.palette(), t, x, ground, system) }
+
+/// `t` only says how light `p` is.
+priv fn recolored(move p: Palette, t: Theme, x: Accent, ground: Accent, system: u32) -> Palette {
+    if x == .Blood && ground == .Blood { return p }
+    let light = t == .Light
+    if ground != .Blood {
+        let to = ground.color(system)
+        p.bg = retint(p.bg, to)
+        p.surface = retint(p.surface, to)
+        p.raised = retint(p.raised, to)
+        p.line = retint(p.line, to)
+        p.text = retint(p.text, to)
+        p.muted = retint(p.muted, to)
+        p.hover = retint(p.hover, to)
+        p.drop = mix(p.bg, shade(t, ground, system), if light { 16 } else { 22 })
+    }
+    let c = shade(t, x, system)
+    if x != .Blood {
+        p.accent = c
+        p.accent_hover = mix(c, if light { 0x000000 } else { 0xffffff }, 15)
+        p.on_accent = if luma(c) > 150 { 0x140a0c } else { 0xffffff }
+    }
+    p.picked = mix(p.bg, c, if light { 26 } else { 38 })
+    p.edge = mix(p.bg, c, 65)
+    p
+}

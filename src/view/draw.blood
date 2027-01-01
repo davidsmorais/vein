@@ -1,0 +1,40 @@
+/// Draws the window from `App`. Positions come from `src/layout`, which is also what clicks are tested against, so the two always agree.
+namespace vein
+
+pub fn draw(a: App, mut v: ui.View<Msg>) needs { std.sys.Clock } {
+    let c = a.palette()
+    // The very first frame comes before the icons are uploaded. It already listens for answers: one
+    // that nobody hears would keep the next ones from being announced.
+    if !a.pictures.ready() {
+        v.key(.Hotkey { id: WAKE_HOTKEY }, ui.Mods {}, .Wake)
+        return
+    }
+    // A see-through background is painted once per area, never twice over itself.
+    let see = a.bg_opacity < 100
+    let style = v.style(ui.Style { bg: .Some(if see { ui.Color.clear() } else { rgb(c.bg) }), color: .Some(rgb(c.text)) })
+    v.stack("root", ui.Box { style, w: .Fill, h: .Fill }) { mut v =>
+        if see {
+            let under = v.style(ui.Style { bg: .Some(sheer(a, c.bg)) })
+            at(mut v, "under", a.side(), BAR_H) { mut v => v.rect("r", ui.Box { style: under, w: .Fill, h: .Fill }) }
+        }
+        backdrop(mut v, a)
+        v.col("base", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            bar(mut v, a)
+            v.row("area", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                sidebar(mut v, a)
+                for p in 0..a.panes.len() { pane(mut v, a, p) }
+                inspector(mut v, a)
+            }
+            v.on_input() { move e => react(a, move e) }
+            pick_bar(mut v, a)
+        }
+        rename_field(mut v, a)
+        notice(mut v, a)
+        preview(mut v, a)
+        drag_badge(mut v, a)
+        tooltip(mut v, a)
+        menu(mut v, a)
+        dialog(mut v, a)
+        keys(mut v, a)
+    }
+}

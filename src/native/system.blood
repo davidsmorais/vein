@@ -1,0 +1,37 @@
+/// What differs from one system to the other: folders and names.
+namespace vein
+
+/// `~`, `.` and bare relative paths become absolute, so `omavein .` and `omavein subdir` work from the CLI.
+/// The process's working directory from the OS, not the `PWD` shell variable,
+/// which is not always exported (launchers, `nohup`, some tmux setups).
+pub fn current_dir() -> str needs { Nat } {
+    let raw = take_blob(Nat.cwd())
+    if raw.is_empty() { "" } else { utf8(raw.view_of()[0..raw.len() - 1]) }
+}
+
+/// The user's own folder.
+pub fn home_dir() -> str needs { std.sys.Env } { if std.os.windows() { std.sys.Env.var("USERPROFILE") ?? "C:\\" } else { std.sys.Env.var("HOME") ?? "/" } }
+
+/// What this program is called here.
+pub fn app_name() -> str { if std.os.windows() { "VeinExplorer" } else { "Omavein" } }
+
+/// What the file explorer that comes with the system is called.
+pub fn system_explorer() -> str { if std.os.windows() { "Windows Explorer" } else { "file manager" } }
+
+/// Where deleted files go.
+pub fn bin_name() -> str { if std.os.windows() { "Recycle Bin" } else { "Trash" } }
+
+/// `path` comes from `tidy_path`, so on Windows its slashes already lean the Windows way.
+pub fn expand_tilde(path: str) -> str needs { std.sys.Env, Nat } {
+    let home = home_dir()
+    if path == "~" { return home }
+    if path.starts_with("~/") || path.starts_with("~\\") { return join(home, path[2..path.len()].clone()) }
+    if path.starts_with("/") || is_drive_path(path) { return path.clone() }
+    let cwd = current_dir()
+    let cwd = if cwd.is_empty() { std.sys.Env.var("PWD") ?? home } else { cwd }
+    if path == "." { return cwd }
+    // `\\x` is on the drive in use.
+    if std.os.windows() && path.starts_with("\\") && cwd.len() >= 2 { return "${cwd[0..2]}$path" }
+    if path.starts_with("./") || path.starts_with(".\\") { return join(cwd, path[2..path.len()].clone()) }
+    join(cwd, path)
+}

@@ -1,0 +1,7 @@
+/// The Recycle Bin, at the end of the sidebar.
+namespace vein
+
+priv fn bin_row(a: App, mut s: SideRows) {
+    s.y += 6.0
+    s.add(SideRow { kind: .Bin, label: a.t(bin_name()), path: BIN_PATH.clone() })
+}

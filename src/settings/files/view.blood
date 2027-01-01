@@ -1,0 +1,24 @@
+/// Settings, Files: previews, hidden files and what Windows uses this program for.
+namespace vein
+
+priv fn file_settings(mut v: ui.View<Msg>, a: App) {
+    let c = a.palette()
+    setting(mut v, a, "looks", "Preview images on hover") { mut v => switch(mut v, a, a.previews, .Previews) }
+    setting(mut v, a, "sizes", "Show folder sizes") { mut v => switch(mut v, a, a.sizes.on, .FolderSizes) }
+    setting(mut v, a, "hidden", "Show hidden files") { mut v => switch(mut v, a, a.hidden, .Hidden) }
+    // On Linux `omavein` is made the default by tools/install.sh.
+    if !std.os.windows() { return }
+    let manager = (a.defaults & DEFAULT_FOLDERS) != 0
+    setting(mut v, a, "manager", "Default file manager") { mut v =>
+        push_button(mut v, a, "make", if manager { "Remove" } else { "Make default" }, !manager, .Do(.DefaultManager))
+        line(mut v, "n", a.t("Folders, dialogs and `vein`"), 240.0, c.muted, face(12.5, false))
+    }
+    setting(mut v, a, "folders", "Default for folders") { mut v =>
+        switch(mut v, a, (a.defaults & DEFAULT_FOLDERS) != 0, .DefaultFolders)
+        line(mut v, "n", a.t("Folders, drives and Win+E"), 240.0, c.muted, face(12.5, false))
+    }
+    setting(mut v, a, "dialogs", "Use for file dialogs") { mut v =>
+        switch(mut v, a, (a.defaults & DEFAULT_DIALOGS) != 0, .DefaultDialogs)
+        line(mut v, "n", a.t("When a program opens or saves"), 240.0, c.muted, face(12.5, false))
+    }
+}

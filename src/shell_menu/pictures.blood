@@ -1,0 +1,19 @@
+/// The small pictures that other programs give their entries.
+namespace vein
+
+/// The brightest that a picture drawn in black may get.
+const INK: u8 = 90
+
+/// A picture drawn only in black, as many are, takes the colour of the text, so that it also shows on a
+/// dark menu. Others are left as they are.
+pub fn readable(p: Pixels, text: u32) -> Vec<u8> {
+    let out = p.rgba.clone()
+    let n = out.len() / 4
+    for i in 0..n { if out[i * 4 + 3] > 40 && (out[i * 4] > INK || out[i * 4 + 1] > INK || out[i * 4 + 2] > INK) { return out } }
+    for i in 0..n {
+        out[i * 4] = ((text >> 16) & 255).to_u8()
+        out[i * 4 + 1] = ((text >> 8) & 255).to_u8()
+        out[i * 4 + 2] = (text & 255).to_u8()
+    }
+    out
+}

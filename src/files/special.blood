@@ -1,0 +1,31 @@
+/// Places that are not folders on a disk: the Home page, the Recycle Bin and the shelf.
+namespace vein
+
+pub const BIN_PATH: str = "bin:"
+
+/// The page a new tab starts with.
+pub const HOME_PATH: str = "home:"
+
+/// Where files land that are dropped on the shelf. Nothing ever opens it.
+pub const SHELF_PATH: str = "shelf:"
+
+pub fn is_bin(path: str) -> bool { path == BIN_PATH }
+
+pub fn is_home(path: str) -> bool { path == HOME_PATH }
+
+/// Whether the tab shows the Home page. A search from there shows a list instead.
+pub fn Tab.at_home(t: Tab) -> bool { is_home(t.path) && !t.searching() }
+
+/// What a tab or a drop target is called.
+pub fn App.place_name(a: App, path: str) -> str {
+    if is_bin(path) { a.t(bin_name()) } else if is_home(path) { a.t("Home") } else if path == SHELF_PATH { a.t(Section.Shelf.name()) } else { base_name(path) }
+}
+
+fn App.tab_name(a: App, t: Tab) -> str { if t.searching() { a.f("Search: {}", [t.needle.clone()]) } else { a.place_name(t.path) } }
+
+fn App.tab_icon(a: App, t: Tab) -> ui.ImageId {
+    if is_bin(t.path) { a.glyph(.Trash) } else if is_home(t.path) { a.glyph(.Home) } else { a.icon(if is_root(t.path) { .Drive } else { .Folder }) }
+}
+
+/// The name an entry of `t` is shown under. In the Recycle Bin the file itself has another one.
+fn App.name_in(a: App, t: Tab, path: str) -> str { if t.index_of(path) is .Some(ix) { t.at(ix).name.clone() } else { base_name(path) } }

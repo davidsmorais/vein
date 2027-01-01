@@ -1,0 +1,39 @@
+/// What changed in each version, in Spanish. Goes with releases.blood.
+namespace vein
+
+pub fn spanish_news(text: str) -> Option<str> {
+    let out = match text {
+        "Home page, details panel, columns view and a search of the whole computer." => "Página de inicio, panel de detalles, vista de columnas y búsqueda en todo el equipo."
+        "Sidebar with quick access tiles, a folder tree, the Recycle Bin, a shelf and vertical tabs." => "Barra lateral con acceso rápido en mosaico, árbol de carpetas, Papelera, estante y pestañas verticales."
+        "Menus with icons and submenus, and on Windows the entries other programs add. Pin the ones you use." => "Menús con iconos y submenús, y en Windows las opciones que añaden otros programas. Ancla las que uses."
+        "Folder sizes, on Windows, and redo with Ctrl+Y." => "Tamaño de las carpetas, en Windows, y rehacer con Ctrl+Y."
+        "The window in Spanish. Settings, Appearance has the language." => "La ventana en español. El idioma está en Ajustes, Apariencia."
+        "On Windows, the toolbar is also the title bar." => "En Windows, la barra de herramientas es también la barra de título."
+        "Copying many files and sending folders to the Recycle Bin are faster on Windows." => "Copiar muchos archivos y enviar carpetas a la Papelera es más rápido en Windows."
+        "A drive that is asleep or gone no longer keeps folders loading for ever." => "Una unidad dormida o desconectada ya no deja las carpetas cargando para siempre."
+        "Make default button in settings, on Windows: folders, file dialogs and the `vein` command in a terminal, all at once." => "Botón Activar en los ajustes, en Windows: carpetas, diálogos de archivos y el comando `vein` en una terminal, todo de una vez."
+        "On Windows, `vein --help` gives Windows usage instead of the Omarchy text." => "En Windows, `vein --help` explica el uso en Windows y no el de Omarchy."
+        "Compressed folders (zip, 7z, rar, tarballs and more) open and browse like folders. Extract all of one, or a selection, here or to a folder you pick. Nothing is replaced or written back." => "Las carpetas comprimidas (zip, 7z, rar, tar y más) se abren y se recorren como carpetas. Extrae todo o una selección, aquí o en la carpeta que elijas. No se reemplaza ni se modifica nada."
+        "About page in settings, with the version and a link to GitHub." => "Página Acerca de en los ajustes, con la versión y un enlace a GitHub."
+        "Updates: a newer version is looked for on opening. On Windows it installs itself and offers to restart; on Linux your package manager installs it." => "Actualizaciones: al abrir se busca una versión más nueva. En Windows se instala sola y ofrece reiniciar; en Linux la instala tu gestor de paquetes."
+        "Changelog page in settings, and this window the first time a new version runs." => "Página Cambios en los ajustes, y esta ventana la primera vez que se usa una versión nueva."
+        "Save dialogs on Windows, under Use for file dialogs." => "Diálogos de guardar en Windows, con Usar en los diálogos."
+        "Accent, background and icon colours." => "Colores de acento, de fondo y de los iconos."
+        "Window and background opacity, on Windows." => "Opacidad de la ventana y del fondo, en Windows."
+        "Resizable sidebar, and settings split into pages." => "Barra lateral de ancho ajustable, y ajustes divididos en páginas."
+        "The dithered blood drop can be animated." => "La gota de sangre punteada se puede animar."
+        "Toolbar tooltips with keyboard shortcuts." => "Los botones de la barra dicen su nombre y sus teclas."
+        "Default for folders and Open dialogs, on Windows." => "Predeterminado para carpetas y diálogos de abrir, en Windows."
+        "The Modified column reads Today, Yesterday or a short date." => "La columna Modificado dice Hoy, Ayer o una fecha corta."
+        "On Windows, settings, tabs and bookmarks load and save again." => "En Windows, los ajustes, las pestañas y los marcadores vuelven a cargarse y guardarse."
+        "On Windows, paths use backslashes, refused names are caught and drives show their letter." => "En Windows, las rutas usan barras invertidas, se avisa de los nombres no permitidos y las unidades muestran su letra."
+        "Omavein, the Linux (Omarchy/Arch) version." => "Omavein, la versión para Linux (Omarchy/Arch)."
+        "The Omarchy theme follows the system theme as it changes." => "El tema Omarchy sigue al del sistema cuando cambia."
+        "Trash, user folders, devices, folder watching and the file clipboard on Linux." => "Papelera, carpetas del usuario, dispositivos, vigilancia de carpetas y portapapeles de archivos en Linux."
+        "A blood-themed file explorer for Windows." => "Un explorador de archivos para Windows con la sangre como tema."
+        "Tabs, two panes, search, image previews, multi-select, undo and bookmarks." => "Pestañas, dos paneles, búsqueda, vistas previas de imágenes, selección múltiple, deshacer y marcadores."
+        "Taskbar menu, three themes, a background image, and drag and drop." => "Menú en la barra de tareas, tres temas, una imagen de fondo, y arrastrar y soltar."
+        _ => return .None
+    }
+    .Some(out)
+}

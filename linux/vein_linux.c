@@ -1,4 +1,4 @@
-// POSIX/Linux glue for VeinExplorer, the counterpart of win/vein_win.c.
+// POSIX/Linux glue for VeinExplorer, the counterpart of the files in win/.
 // Same vein_* ABI, same blob/record formats, so native.blood is shared:
 // - listing records: u8 flags (1 dir, 2 hidden, 4 link), u64 size, i64 unix ns, u32 name len, name
 // - places/drives:   NUL separated pairs (drives: u64 total, u64 free, path NUL, label NUL)
@@ -146,6 +146,24 @@ uint64_t vein_list(const uint8_t *path, size_t n, uint32_t *err) {
     closedir(d);
     free(dir);
     return (uint64_t)(uintptr_t)b;
+}
+
+// Reading a folder in steps. Here it is all done in the first one.
+typedef struct Listing { uint64_t blob; uint32_t err; } Listing;
+
+uint64_t vein_list_begin(const uint8_t *path, size_t n) {
+    Listing *l = calloc(1, sizeof *l);
+    if (l) l->blob = vein_list(path, n, &l->err);
+    return (uint64_t)(uintptr_t)l;
+}
+uint32_t vein_list_wait(uint64_t h, uint32_t ms) { (void)h; (void)ms; return 1; }
+uint64_t vein_list_end(uint64_t h, uint32_t *err) {
+    Listing *l = (Listing *)(uintptr_t)h;
+    if (!l) { *err = ENOMEM; return 0; }
+    uint64_t blob = l->blob;
+    *err = l->err;
+    free(l);
+    return blob;
 }
 
 // 0 missing, otherwise 1 | 2 dir (stat, follows links) | 4 link (lstat).
@@ -513,7 +531,8 @@ static void spawn_detached(char *const argv[]) {
 }
 
 // Asks for one picture via zenity. Returns a blob with its path, or 0 when cancelled/unavailable.
-uint64_t vein_pick_image(void) {
+uint64_t vein_pick_image(const uint8_t *words, size_t n) {
+    (void)words; (void)n;
     char *const argv[] = {"zenity", "--file-selection", "--title=Choose a background image",
                           "--file-filter=Images | *.png *.jpg *.jpeg *.gif *.webp *.bmp *.svg *.qoi *.ppm", NULL};
     Blob *b = NULL;
@@ -546,6 +565,43 @@ uint32_t vein_open(const uint8_t *path, size_t n, uint32_t verb) {
     if (pid == 0) { setsid(); execvp(argv[0], argv); _exit(127); }
     if (pid < 0) err = (uint32_t)errno;
     free(dir); free(p);
+    return err;
+}
+
+// ---------------------------------------------------------------- other programs, new files
+
+// Starts a program in `dir` and leaves it to itself.
+static uint32_t launch_in(const char *dir, char *const argv[]) {
+    pid_t pid = fork();
+    if (pid < 0) return (uint32_t)errno;
+    if (pid == 0) {
+        setsid();
+        if (dir && chdir(dir) != 0) _exit(126);
+        execvp(argv[0], argv);
+        _exit(127);
+    }
+    return 0;
+}
+
+uint32_t vein_terminal(const uint8_t *dir, size_t n) {
+    char *d = dup_range(dir, n);
+    if (!d) return ENOMEM;
+    const char *own = getenv("TERMINAL");
+    char *const argv[] = {(char *)(own && *own ? own : "xdg-terminal-exec"), NULL};
+    uint32_t err = launch_in(d, argv);
+    free(d);
+    return err;
+}
+
+uint32_t vein_explorer(const uint8_t *path, size_t n) { return vein_open(path, n, 2); }
+
+uint32_t vein_new_file(const uint8_t *path, size_t n) {
+    char *p = dup_range(path, n);
+    if (!p) return ENOMEM;
+    int fd = open(p, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
+    uint32_t err = fd < 0 ? (uint32_t)errno : 0;
+    if (fd >= 0) close(fd);
+    free(p);
     return err;
 }
 
@@ -701,9 +757,10 @@ uint64_t vein_drop_take(void) { return 0; }
 void vein_drop_allow(uint32_t ok) { (void)ok; }
 
 // The Windows jump list has no Linux equivalent; favourites/recent live in Bookmarks in the sidebar.
-uint64_t vein_jump(const uint8_t *favs, size_t fn, const uint8_t *recent, size_t rn) { (void)favs; (void)fn; (void)recent; (void)rn; return 0; }
+uint64_t vein_jump(const uint8_t *favs, size_t fn, const uint8_t *recent, size_t rn, const uint8_t *words, size_t wn) { (void)words; (void)wn; (void)favs; (void)fn; (void)recent; (void)rn; return 0; }
 void vein_caption(uint32_t light, uint32_t back, uint32_t text, uint32_t see) { (void)light; (void)back; (void)text; (void)see; }
 void vein_opacity(uint32_t percent) { (void)percent; }
+void vein_title_bar(uint32_t height, const int32_t *controls, uint64_t n) { (void)height; (void)controls; (void)n; }
 uint32_t vein_accent(void) { return 0xd4213d; }
 
 // Standing in for the Open dialog and being the default for folders are done through the registry
@@ -953,3 +1010,41 @@ void vein_stop(void) {
     if (g_listen_fd >= 0) { close(g_listen_fd); g_listen_fd = -1; char *sp = socket_path(); if (sp) { unlink(sp); free(sp); } }
     if (g_ino_fd >= 0) { pthread_join(g_watch_thread, NULL); close(g_ino_fd); g_ino_fd = -1; }
 }
+
+// ---------------------------------------------------------------- not here yet
+
+// Zero says there is no faster way than file by file, which the Blood side then takes.
+uint64_t vein_copy_tree(const uint8_t *from, size_t fn, const uint8_t *to, size_t tn) { (void)from; (void)fn; (void)to; (void)tn; return 0; }
+uint64_t vein_copy_files(const uint8_t *pairs, size_t n) { (void)pairs; (void)n; return 0; }
+uint64_t vein_erase(const uint8_t *list, size_t n) { (void)list; (void)n; return 0; }
+uint64_t vein_read_head(const uint8_t *path, size_t n, uint32_t most) {
+    Blob *b = blob_new();
+    char *p = dup_range(path, n);
+    int fd = p ? open(p, O_RDONLY | O_CLOEXEC | O_NONBLOCK) : -1;
+    struct stat st;
+    uint8_t *buf = fd >= 0 && !fstat(fd, &st) && S_ISREG(st.st_mode) ? malloc(most) : NULL;
+    ssize_t got = buf ? read(fd, buf, most) : 0;
+    if (b && got > 0) blob_put(b, buf, (size_t)got);
+    free(buf);
+    if (fd >= 0) close(fd);
+    free(p);
+    return (uint64_t)(uintptr_t)b;
+}
+// There is no index here: a search of everything walks from `/`.
+uint64_t vein_index_open(void) { return 0; }
+void vein_index_close(uint64_t h) { (void)h; }
+void vein_index_forget(void) {}
+uint32_t vein_index_growing(uint64_t h) { (void)h; return 0; }
+uint64_t vein_index_find(uint64_t h, const uint8_t *needle, size_t n, uint32_t hidden, uint32_t most, uint64_t *at) { (void)h; (void)needle; (void)n; (void)hidden; (void)most; (void)at; return 0; }
+uint32_t vein_size_turn(void) { return 0; }
+void vein_size_stop(void) {}
+uint64_t vein_folder_size(const uint8_t *path, size_t n, uint32_t turn) { (void)path; (void)n; (void)turn; return UINT64_MAX; }
+uint64_t vein_bin_put(const uint8_t *list, size_t n) { (void)list; (void)n; return 0; }
+uint64_t vein_bin_list(void) { return 0; }
+uint32_t vein_bin_restore(const uint8_t *kept, size_t kn, const uint8_t *to, size_t tn) { (void)kept; (void)kn; (void)to; (void)tn; return ENOTSUP; }
+uint64_t vein_bin_erase(const uint8_t *list, size_t n) { (void)list; (void)n; return 0; }
+uint32_t vein_bin_empty(void) { return ENOTSUP; }
+void vein_shell_ask(const uint8_t *list, size_t n, uint32_t how) { (void)list; (void)n; (void)how; }
+uint64_t vein_shell_take(void) { return 0; }
+void vein_shell_run(uint32_t id) { (void)id; }
+void vein_shell_end(void) {}

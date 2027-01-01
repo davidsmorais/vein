@@ -1,0 +1,50 @@
+/// The small pictures the window draws with, kept on the graphics card, and which are still to come.
+namespace vein
+
+/// Which set a picture belongs to, and at what size it is shown.
+@derive(Copy, Eq)
+pub enum PictureSet {
+    /// Kinds of file, in lists.
+    Icon
+    /// The same in the icon views.
+    Tile
+    Poster
+    /// Symbols, in the colour of the text.
+    Glyph
+    /// Symbols in white, on coloured tiles.
+    Mark
+}
+
+pub struct Pictures {
+    pub icons: Vec<ui.ImageId> = []
+    pub tiles: Vec<ui.ImageId> = []
+    pub posters: Vec<ui.ImageId> = []
+    /// The symbols, in the order of `glyphs` and `marks`.
+    pub symbols: Vec<Glyph> = []
+    pub glyphs: Vec<ui.ImageId> = []
+    pub marks: Vec<ui.ImageId> = []
+    /// Still to be drawn, the most wanted last.
+    pub due: Vec<(PictureSet, u64)> = []
+    /// The colours and scale they are drawn for.
+    pub made_for: str = ""
+}
+
+pub fn Pictures.ready(p: Pictures) -> bool { !p.icons.is_empty() }
+
+pub fn App.icon(a: App, k: Kind) -> ui.ImageId { a.pictures.icons[k.index()] }
+
+/// The picture of a kind of file in one of the icon views.
+pub fn App.tile(a: App, k: Kind, view_kind: ViewKind) -> ui.ImageId {
+    if view_kind is .Large { a.pictures.posters[k.index()] } else { a.pictures.tiles[k.index()] }
+}
+
+/// The picture of a symbol, in the colour of the text.
+pub fn App.glyph(a: App, g: Glyph) -> ui.ImageId { a.pictures.symbol(a.pictures.glyphs, g) }
+
+/// The picture of a symbol, in white. Only those that `place_look` gives have one.
+pub fn App.mark(a: App, g: Glyph) -> ui.ImageId { a.pictures.symbol(a.pictures.marks, g) }
+
+priv fn Pictures.symbol(p: Pictures, set: [ui.ImageId], g: Glyph) -> ui.ImageId {
+    for i in 0..set.len() { if p.symbols[i] == g { return set[i] } }
+    ui.ImageId.none()
+}

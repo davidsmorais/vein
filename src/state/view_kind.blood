@@ -1,0 +1,53 @@
+/// The ways a folder can be shown.
+namespace vein
+
+@derive(Copy, Eq)
+pub enum ViewKind { Details, Icons, Large, Columns }
+
+pub const VIEWS: u64 = 4
+
+pub fn view_at(i: u64) -> ViewKind {
+    let all: [ViewKind; 4] = [.Details, .Icons, .Large, .Columns]
+    all[i]
+}
+
+pub fn ViewKind.name(k: ViewKind) -> str {
+    match k {
+        .Details => "Details"
+        .Icons => "Icons"
+        .Large => "Large icons"
+        .Columns => "Columns"
+    }
+}
+
+pub fn ViewKind.keys(k: ViewKind) -> str {
+    match k {
+        .Details => "Ctrl+1"
+        .Icons => "Ctrl+2"
+        .Large => "Ctrl+3"
+        .Columns => "Ctrl+4"
+    }
+}
+
+pub fn ViewKind.glyph(k: ViewKind) -> Glyph {
+    match k {
+        .Details => .List
+        .Icons => .Grid
+        .Large => .Large
+        .Columns => .Columns
+    }
+}
+
+/// The view a session was saved with. Sessions from before 0.5 only know whether it was the icons.
+pub fn view_named(name: str, grid: bool) -> ViewKind {
+    for i in 0..VIEWS { if view_at(i).name() == name { return view_at(i) } }
+    if grid { .Icons } else { .Details }
+}
+
+/// Whether entries are tiles side by side and not rows.
+pub fn Tab.tiled(t: Tab) -> bool { t.view is .Icons | .Large }
+
+/// The width and height of a tile, and of the picture in it.
+pub fn Tab.tile_size(t: Tab) -> (f32, f32) { if t.view is .Large { (152.0, 156.0) } else { (118.0, 116.0) } }
+
+pub fn Tab.tile_picture(t: Tab) -> f32 { if t.view is .Large { 104.0 } else { 56.0 } }

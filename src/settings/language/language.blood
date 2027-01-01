@@ -1,0 +1,58 @@
+/// The language of the window. The code speaks English, and `App.t` turns its texts into the language chosen in Settings.
+namespace vein
+
+@derive(Copy, Eq)
+pub enum Lang { English, Spanish }
+
+pub const LANGS: u64 = 2
+
+pub fn lang_at(i: u64) -> Lang { if i == 1 { .Spanish } else { .English } }
+
+pub fn Lang.index(l: Lang) -> u64 { if l is .Spanish { 1 } else { 0 } }
+
+/// Every language is listed under its own name, so it can be found from any other.
+pub fn Lang.name(l: Lang) -> str {
+    match l {
+        .English => "English"
+        .Spanish => "Español"
+    }
+}
+
+/// The language a session was saved with. Unknown names mean English.
+pub fn lang_named(name: str) -> Lang { if name == Lang.Spanish.name() { .Spanish } else { .English } }
+
+/// `text` in language `l`. A text without a translation stays in English.
+pub fn say_in(l: Lang, text: str) -> str {
+    match l {
+        .English => text.clone()
+        .Spanish => spanish(text) ?? text.clone()
+    }
+}
+
+/// A sentence with gaps: each `{}` of the translated `text` takes the next of `parts`.
+pub fn fill_in(l: Lang, text: str, parts: [str]) -> str {
+    let pieces = say_in(l, text).split("{}")
+    let out = ""
+    let i: u64 = 0
+    for piece in pieces {
+        if i > 0 && i <= parts.len() { out.push(parts[i - 1]) }
+        out.push(piece)
+        i += 1
+    }
+    out
+}
+
+/// `1 item` or `3 items`.
+pub fn count_in(l: Lang, n: u64, one: str, many: str) -> str { plural(n, say_in(l, one), say_in(l, many)) }
+
+pub fn App.t(a: App, text: str) -> str { say_in(a.lang, text) }
+
+pub fn App.f(a: App, text: str, parts: [str]) -> str { fill_in(a.lang, text, parts) }
+
+pub fn App.count(a: App, n: u64, one: str, many: str) -> str { count_in(a.lang, n, one, many) }
+
+/// The keys of a command, named as on a keyboard in that language.
+pub fn App.keys(a: App, c: Cmd) -> str { std.text.join([a.t(k) for k in c.keys().split("+")], "+") }
+
+/// `3 items`, the count most texts need.
+pub fn App.items(a: App, n: u64) -> str { a.count(n, "item", "items") }

@@ -1,0 +1,123 @@
+/// Commands about files and folders: opening, creating, renaming, deleting and bookmarking.
+namespace vein
+
+/// The most files that one Enter opens.
+const OPEN_AT_ONCE: u64 = 15
+
+fn App.act_on_files(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) -> bool needs { Nat } {
+    let here = a.tab(a.focus).path.clone()
+    let picked = a.subject()
+    match cmd {
+        .Open => a.open_picked(about, picked, mut c)
+        .OpenTab => a.open_in_tabs(about, picked)
+        .OpenWith => if picked.len() == 1 { let _ = Nat.open(picked[0], 1) }
+        .Reveal => if !picked.is_empty() { a.reveal(picked[0]) }
+        .Props => a.properties(about, picked)
+        .ClassicMenu => { let _ = a.classic_menu() }
+        .Terminal => a.launch(Nat.terminal(a.folder_for(about, picked)), "Couldn't open a terminal: {}", mut c)
+        .Explorer => a.launch(Nat.explorer(if !about.is_empty() { about.clone() } else if picked.is_empty() { here } else { picked[0].clone() }), "Couldn't open the folder: {}", mut c)
+        .ExtractHere => a.extract_here(mut c)
+        .ExtractTo => a.extract_to(mut c)
+        .Rename => if picked.len() == 1 { a.begin_rename(picked[0], mut c) } else if picked.len() > 1 { a.say(a.t("Select one item to rename"), true, mut c) }
+        .Trash => if !picked.is_empty() { a.trash(move picked, mut c) }
+        .Erase => a.act_erase()
+        .NewFolder => a.made(new_folder(here, a.lang), "new folder", "Couldn't create a folder: {}", mut c)
+        .NewFile { kind } => a.made(new_file(here, kind, a.lang), "new file", "Couldn't create a file: {}", mut c)
+        .Undo => match (try a.undo.pop()).ok() {
+            .Some(u) => a.run(.Undo { label: u.label.clone(), steps: u.steps.clone() }, a.f("Undoing {}", [u.label]), mut c)
+            .None => a.say(a.t("Nothing to undo"), false, mut c)
+        }
+        .Redo => match (try a.redo.pop()).ok() {
+            .Some(u) => a.run(.Redo { label: u.label.clone(), steps: u.steps.clone() }, a.f("Redoing {}", [u.label]), mut c)
+            .None => a.say(a.t("Nothing to redo"), false, mut c)
+        }
+        .Pin => for q in a.pinnable(about, picked) { if !a.is_pinned(q) { a.toggle_pin(q) } }
+        .Unpin => if a.is_pinned(about) { a.toggle_pin(about) }
+        .Bookmark => a.toggle_pin(here)
+        _ => return false
+    }
+    true
+}
+
+priv fn App.open_picked(mut a: App, about: str, picked: [str], mut c: ui.Cmds<Msg>) needs { Nat } {
+    if !about.is_empty() {
+        a.go(a.focus, about)
+        return
+    }
+    let t = a.tab(a.focus)
+    if picked.len() == 1 {
+        if t.index_of(picked[0]) is .Some(ix) { a.open_row(ix, mut c) }
+        return
+    }
+    let files = [t.entries[i].path.clone() for i in t.shown if !t.entries[i].is_dir() && t.picked.contains(t.entries[i].path)]
+    if files.len() > OPEN_AT_ONCE {
+        a.say(a.t("Select 15 files or fewer to open them together"), true, mut c)
+        return
+    }
+    for f in files { a.reqs.push(.Open { path: f.clone() }) }
+}
+
+/// Asks before deleting the selection for good.
+fn App.act_erase(mut a: App) {
+    let picked = a.subject()
+    if !picked.is_empty() { a.ask = .Erase { paths: move picked } }
+}
+
+/// Folders and archives open in a tab each; other files stay where they are.
+priv fn App.open_in_tabs(mut a: App, about: str, picked: [str]) {
+    let p = a.focus
+    if !about.is_empty() {
+        a.open_tab(p, about)
+        return
+    }
+    let nested = is_archive_path(a.tab(p).path)
+    let paths: Vec<str> = []
+    for q in picked {
+        let .Some(ix) = a.tab(p).index_of(q) else { continue }
+        let e = a.tab(p).at(ix)
+        if e.is_dir() { paths.push(q.clone()) } else if is_archive_name(e.name) && !nested { paths.push(archive_root(q)) }
+    }
+    for q in paths { a.open_tab(p, q) }
+}
+
+priv fn App.properties(a: App, about: str, picked: [str]) needs { Nat } {
+    let target = if !about.is_empty() { about.clone() } else if picked.is_empty() { a.tab(a.focus).path.clone() } else { picked[0].clone() }
+    if archive_split(target) is .Some((file, _)) { target = file.clone() }
+    let _ = Nat.open(target, 2)
+}
+
+/// The folder a command works in: the one it is about, the only one selected, or the one on show.
+priv fn App.folder_for(a: App, about: str, picked: [str]) -> str {
+    if !about.is_empty() { return about.clone() }
+    let t = a.tab(a.focus)
+    if picked.len() == 1 && t.index_of(picked[0]) is .Some(ix) && t.at(ix).is_dir() { return picked[0].clone() }
+    t.path.clone()
+}
+
+/// Says what went wrong when another program could not be started.
+priv fn App.launch(mut a: App, code: u32, problem: str, mut c: ui.Cmds<Msg>) {
+    if code != 0 { a.say(a.f(problem, [a.error(code)]), true, mut c) }
+}
+
+/// After something new was created: selects it and lets its name be typed.
+priv fn App.made(mut a: App, move got: Result<str, str>, label: str, problem: str, mut c: ui.Cmds<Msg>) {
+    match move got {
+        .Ok(path) => {
+            a.remember(.Done, UndoItem { label: a.t(label), steps: [.Created(path.clone())] })
+            a.panes[a.focus].tabs[a.panes[a.focus].active].expect = [path.clone()]
+            a.rename_after = path.clone()
+            a.reload(a.focus)
+        }
+        .Err(why) => a.say(a.f(problem, [a.t(why)]), true, mut c)
+    }
+}
+
+/// The folders to bookmark: the one a menu is about, those selected, or the one on show.
+priv fn App.pinnable(a: App, about: str, picked: [str]) -> Vec<str> {
+    if !about.is_empty() { return [about.clone()] }
+    let t = a.tab(a.focus)
+    if picked.is_empty() { return [t.path.clone()] }
+    let out: Vec<str> = []
+    for q in picked { if t.index_of(q) is .Some(ix) && t.at(ix).is_dir() { out.push(q.clone()) } }
+    out
+}

@@ -1,0 +1,92 @@
+/// Walking through folders.
+namespace vein
+
+/// Where Up leads from `path`: the folder around it, and from the top of a drive to the Home page.
+pub fn App.above(a: App, path: str) -> Option<str> {
+    if parent(path) is .Some(up) { return .Some(up) }
+    if is_home(path) || a.pick.is_some() { .None } else { .Some(HOME_PATH) }
+}
+
+/// Changes one tab in place.
+fn App.edit(mut a: App, p: u64, ix: u64, change: |mut Tab| -> ()) { change(mut a.panes[p].tabs[ix]) }
+
+/// Asks for a fresh listing of a pane's active tab.
+pub fn App.reload(mut a: App, p: u64) {
+    let seq = a.id()
+    a.panes[p].tabs[a.panes[p].active].seq = seq
+    let (tab, path) = (a.tab(p).id, a.tab(p).path.clone())
+    a.reqs.push(.List { pane: p, tab, seq, path: move path })
+    if a.tab(p).at_home() { a.reqs.push(.Drives) }
+}
+
+fn App.enter(mut a: App, p: u64, path: str) {
+    a.look.state = .Off
+    a.typing = .None
+    a.renaming = .None
+    let at = a.panes[p].active
+    a.edit(p, at) { mut t =>
+        t.path = path.clone()
+        // The folder around it stays in sight. Going deeper keeps the columns where they are.
+        t.first_column = std.num.min(t.first_column, std.num.max(crumbs(path).len(), 2) - 2)
+        t.entries = []
+        t.own = 0
+        t.shown = []
+        t.pick_none()
+        t.cursor = ""
+        t.anchor = ""
+        t.scroll = 0.0
+        t.needle = ""
+        t.find_seq = 0
+        t.finding = false
+        t.capped = false
+        t.loading = true
+        t.error = 0
+        t.expect = []
+    }
+    a.dirty = true
+    a.reload(p)
+}
+
+/// Opens `path` in pane `p`, remembering where it came from.
+pub fn App.go(mut a: App, p: u64, path: str) {
+    if same_path(a.tab(p).path, path) {
+        a.reload(p)
+        return
+    }
+    let from = a.tab(p).path.clone()
+    a.enter(p, path)
+    let ix = a.panes[p].active
+    // Coming back up selects the folder just left.
+    if is_within(from, path) && parent(from) is .Some(up) && same_path(up, path) { a.panes[p].tabs[ix].expect = [from.clone()] }
+    a.panes[p].tabs[ix].back.push(move from)
+    a.panes[p].tabs[ix].fwd = []
+}
+
+/// Opens the folder that holds `path` and selects it there.
+fn App.reveal(mut a: App, path: str) {
+    let .Some(dir) = parent(path) else { return }
+    a.go(a.focus, dir)
+    a.panes[a.focus].tabs[a.panes[a.focus].active].expect = [path.clone()]
+}
+
+fn App.travel(mut a: App, p: u64, back: bool) {
+    let ix = a.panes[p].active
+    let here = a.tab(p).path.clone()
+    let to = if back { a.panes[p].tabs[ix].back.pop() ?? "" } else { a.panes[p].tabs[ix].fwd.pop() ?? "" }
+    if to.is_empty() { return }
+    a.enter(p, to)
+    a.panes[p].tabs[ix].expect = [here.clone()]
+    if back { a.panes[p].tabs[ix].fwd.push(move here) } else { a.panes[p].tabs[ix].back.push(move here) }
+}
+
+/// Moves a folder that opened to the front of the recent ones.
+pub fn App.visited(mut a: App, path: str) {
+    // Looking for a file to upload says little about where someone works.
+    if a.pick.is_some() { return }
+    if is_bin(path) || is_home(path) { return }
+    if !a.recent.is_empty() && same_path(a.recent[0], path) { return }
+    let list: Vec<str> = [path.clone()]
+    for q in a.recent { if !same_path(q, path) && list.len() < MAX_RECENT { list.push(q.clone()) } }
+    a.recent = move list
+    a.dirty = true
+}

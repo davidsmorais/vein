@@ -1,0 +1,70 @@
+/// The path box: steps to click, or a field to type in.
+namespace vein
+
+/// The arrow between two steps, and the space it takes.
+const ARROW_ROOM: f32 = 18.0
+
+/// What a step takes besides its text.
+const STEP_PAD: f32 = 14.0
+
+priv fn path_bar(mut v: ui.View<Msg>, a: App, left: f32, width: f32) {
+    let c = a.palette()
+    if a.typing is .Some(typed) {
+        let style = v.style(ui.Style { bg: .Some(rgb(c.bg)), color: .Some(rgb(c.text)), border_w: 1.0, border: .Some(rgb(c.accent)), radius: 7.0, pad: ui.Insets.xy(10.0, 7.0), font: face(13.5, false) })
+        v.field("path", a.t("Folder path"), typed, ui.FieldSpec { w: px(width), h: px(34.0), style }) { move s => Msg.PathText { text: move s } }
+        v.on_key(.Enter, ui.Mods {}, .PathGo)
+        v.on_key(.Escape, ui.Mods {}, .Do(.Escape))
+        return
+    }
+    let font = face(13.5, false)
+    let here = a.tab(a.focus).path.clone()
+    let steps: Vec<(str, str)> = if is_bin(here) || is_home(here) { [(a.place_name(here), here.clone())] } else { crumbs(here) }
+    // The Home page comes before the first step. A picker has none, and a narrow box no room for it.
+    let lead: f32 = if a.pick.is_none() && width > 180.0 { 28.0 + ARROW_ROOM } else { 0.0 }
+    let room = width - lead
+    // Keep the innermost folders when there is no room for them all.
+    let first = steps.len() - 1
+    let used = std.num.min(v.measure_text(steps[first].0, font) + STEP_PAD + ARROW_ROOM, room - 40.0)
+    while first > 0 {
+        let w = v.measure_text(steps[first - 1].0, font) + STEP_PAD + ARROW_ROOM
+        if used + w > room - 60.0 { break }
+        used += w
+        first -= 1
+    }
+    let style = v.style(ui.Style { bg: .Some(rgb(c.bg)), hover_border: .Some(rgb(c.picked)), border_w: 1.0, border: .Some(rgb(c.line)), radius: 7.0 })
+    let step = v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(rgb(c.text)), hover_bg: .Some(rgb(c.line)), radius: 5.0, font, pad: ui.Insets.xy(7.0, 4.0) })
+    let sep = ink(mut v, c.accent, font)
+    v.row("crumbs", ui.Box { style, w: px(width), h: px(34.0), align: .Center, pad: ui.Insets.xy(4.0, 0.0) }) { mut v =>
+        if lead > 0.0 {
+            let button = v.style(ui.Style { hover_bg: .Some(rgb(c.line)), radius: 5.0 })
+            v.row("home", ui.Box { style: button, w: px(28.0), h: px(26.0), align: .Center, justify: .Center }) { mut v =>
+                v.image("g", ui.Size { w: 15.0, h: 15.0 }, a.glyph(.Home))
+                v.describe_image(a.t("Home"))
+            }
+            v.on_click(.Go { path: HOME_PATH })
+            step_arrow(mut v, a, "sep", HOME_PATH, left + 32.0)
+        }
+        let x = left + 4.0 + lead
+        if first > 0 {
+            v.text("more", "… ", sep)
+            x += v.measure_text("… ", font)
+        }
+        for i in first..steps.len() {
+            let label = elide(mut v, steps[i].0, font, room - 60.0)
+            v.button_box("c$i", label, .Hug, .Hug, step, Msg.Go { path: steps[i].1.clone() })
+            x += v.measure_text(label, font) + STEP_PAD
+            if is_bin(here) || is_home(here) { continue }
+            step_arrow(mut v, a, "sep$i", steps[i].1, x)
+            x += ARROW_ROOM
+        }
+    }
+    v.on_click(.Do(.EditPath))
+}
+
+/// Opens a menu with the folders in `path`. Compressed folders have no such menu.
+priv fn step_arrow(mut v: ui.View<Msg>, a: App, key: str, path: str, x: f32) {
+    let on = !is_archive_path(path)
+    let style = v.style(ui.Style { hover_bg: .Some(if on { rgb(a.palette().line) } else { ui.Color.clear() }), radius: 5.0 })
+    v.row(key, ui.Box { style, w: px(ARROW_ROOM), h: px(26.0), align: .Center, justify: .Center }) { mut v => v.image("a", ui.Size { w: 11.0, h: 11.0 }, a.glyph(.More)) }
+    v.on_click(if on { Msg.Steps { path: path.clone(), x } } else { Msg.Nothing })
+}

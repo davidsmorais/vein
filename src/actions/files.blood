@@ -1,0 +1,102 @@
+/// Commands on files: open, copy, move and rename.
+namespace vein
+
+fn App.run(mut a: App, move job: Job, label: str, mut c: ui.Cmds<Msg>) {
+    a.jobs += 1
+    a.job_label = label.clone()
+    a.reqs.push(.Run(move job))
+    c.after(std.time.millis(120), .Tick)
+}
+
+/// Copies or moves, stopping to ask first when names are already taken.
+pub fn App.transfer(mut a: App, sources: [str], dest: str, moving: bool, mut c: ui.Cmds<Msg>) needs { Nat } {
+    let list: Vec<str> = []
+    for s in sources {
+        // Moving something to where it already is does nothing.
+        if moving && parent(s) is .Some(dir) && same_path(dir, dest) { continue }
+        list.push(s.clone())
+    }
+    if list.is_empty() || dest.is_empty() { return }
+    let count = clashes(list, dest)
+    if count > 0 {
+        a.ask = .Clash { sources: move list, dest: dest.clone(), moving, count }
+        return
+    }
+    a.start_transfer(move list, dest, moving, .KeepBoth, mut c)
+}
+
+fn App.start_transfer(mut a: App, move list: Vec<str>, dest: str, moving: bool, clash: Clash, mut c: ui.Cmds<Msg>) {
+    let what = a.items(list.len())
+    let label = a.f(if moving { "Moving {} to {}" } else { "Copying {} to {}" }, [what, base_name(dest)])
+    if moving { a.run(.Move { sources: move list, dest: dest.clone(), clash }, label, mut c) } else { a.run(.Copy { sources: move list, dest: dest.clone(), clash }, label, mut c) }
+}
+
+/// Starts editing a name with everything but the extension selected.
+pub fn App.begin_rename(mut a: App, path: str, mut c: ui.Cmds<Msg>) {
+    let .Some(ix) = a.tab(a.focus).index_of(path) else { return }
+    let name = a.tab(a.focus).at(ix).name.clone()
+    let (stem, _) = split_name(name, a.tab(a.focus).at(ix).is_dir())
+    let field = ui.TextField {}
+    field.set(name)
+    field.select(0, stem.len())
+    a.look.state = .Off
+    a.renaming = .Some(Renaming { path: path.clone(), field: move field })
+    c.focus(focus_rename())
+}
+
+fn App.finish_rename(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
+    let .Some(r) = std.mem.replace(mut a.renaming, .None) else { return }
+    if r.field.value.trim() == base_name(r.path) { return }
+    match move rename(r.path, r.field.value) {
+        .Ok(step) => {
+            if step is .Moved { to, .. } { a.panes[a.focus].tabs[a.panes[a.focus].active].expect = [to.clone()] }
+            a.remember(.Done, UndoItem { label: a.t("rename"), steps: [move step] })
+            for p in 0..a.panes.len() { a.reload(p) }
+        }
+        .Err(why) => a.say(a.f("Couldn't rename: {}", [a.t(why)]), true, mut c)
+    }
+}
+
+fn App.open_row(mut a: App, ix: u64, mut c: ui.Cmds<Msg>) needs { Nat } {
+    let path = a.tab(a.focus).at(ix).path.clone()
+    if a.tab(a.focus).at(ix).is_dir() {
+        a.go(a.focus, path)
+        return
+    }
+    if is_archive_path(a.tab(a.focus).path.clone()) {
+        a.say(a.f("Extract {} first, then it can be opened.", [a.tab(a.focus).at(ix).name.clone()]), true, mut c)
+        return
+    }
+    if is_archive_name(a.tab(a.focus).at(ix).name.clone()) {
+        a.go(a.focus, archive_root(path))
+        return
+    }
+    if a.pick is .Some(k) {
+        if k.save { a.pick_save_to(path, mut c) } else { a.pick_end(PICK_DONE, [path]) }
+        return
+    }
+    a.reqs.push(.Open { path })
+
+}
+
+/// What a command acts on: the sidebar item a menu was opened for, or the selection.
+fn App.subject(a: App) -> Vec<str> { a.tab(a.focus).chosen() }
+
+/// Files were let go over `dest`: a folder, the shelf or the Recycle Bin.
+fn App.land(mut a: App, paths: [str], dest: str, moving: bool, mut c: ui.Cmds<Msg>) needs { Nat } {
+    if dest == SHELF_PATH {
+        a.shelve(paths)
+        a.say(a.f("{} on the shelf", [a.items(a.shelf.len())]), false, mut c)
+        return
+    }
+    if is_bin(dest) {
+        a.trash([p.clone() for p in paths], mut c)
+        return
+    }
+    a.transfer(paths, dest, moving, mut c)
+}
+
+fn App.trash(mut a: App, move paths: Vec<str>, mut c: ui.Cmds<Msg>) {
+    let label = a.f("Moving {} to the ${bin_name()}", [a.items(paths.len())])
+    a.run(.Trash { paths: move paths }, label, mut c)
+}

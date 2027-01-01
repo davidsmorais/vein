@@ -1,0 +1,61 @@
+/// Commands from the settings, and the ones about updates.
+namespace vein
+
+fn App.act_on_settings(mut a: App, cmd: Cmd, mut c: ui.Cmds<Msg>) -> bool needs { Nat } {
+    match cmd {
+        .Settings => {
+            a.look.state = .Off
+            a.ask = .Settings
+        }
+        .Previews => a.previews = !a.previews
+        .FolderSizes => a.toggle_sizes()
+        .Backdrop => {
+            a.backdrop.on = !a.backdrop.on
+            a.load_backdrop()
+        }
+        .PickBackdrop => a.reqs.push(.Pick { words: [a.t("Choose a background image"), a.t("Images")] })
+        .Animate => {
+            a.backdrop.animate = !a.backdrop.animate
+            a.backdrop.phase = 0
+        }
+        .DropBackdrop => {
+            a.backdrop.path = ""
+            a.backdrop.pixels = .None
+            a.backdrop.failed = false
+        }
+        .DefaultFolders => a.make_default(DEFAULT_FOLDERS, mut c)
+        .DefaultDialogs => a.make_default(DEFAULT_DIALOGS, mut c)
+        .DefaultManager => a.make_default_manager(mut c)
+        .StopJob => Nat.cancel()
+        _ => return a.act_on_updates(cmd, mut c)
+    }
+    a.dirty = true
+    true
+}
+
+priv fn App.act_on_updates(mut a: App, cmd: Cmd, mut c: ui.Cmds<Msg>) -> bool needs { Nat } {
+    match cmd {
+        .OpenRepo => { let _ = Nat.open(REPO_URL, 0) }
+        .CheckUpdate => if !(a.update is .Checking | .Installing { .. }) {
+            a.update = .Checking
+            a.reqs.push(.Check)
+        }
+        .InstallUpdate => if a.update is .Available { version } {
+            let v = version.clone()
+            a.install(move v)
+        }
+        .RestartUpdate => if a.jobs > 0 { a.say(a.t("Wait for the files to finish first"), true, mut c) } else if Nat.update_restart() != 0 {
+            a.say(a.t("Couldn't restart. The update is used the next time you open VeinExplorer."), true, mut c)
+        }
+        .AutoUpdate => {
+            a.auto_update = !a.auto_update
+            a.dirty = true
+        }
+        .ShowChangelog => {
+            a.settings_tab = .Changelog
+            a.ask = .Settings
+        }
+        _ => return false
+    }
+    true
+}

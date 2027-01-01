@@ -1,0 +1,76 @@
+/// What the window asks of the workers (`Req`) and what they answer (`Note`).
+namespace vein
+
+pub struct Place {
+    pub name: str
+    pub path: str
+    pub total: u64 = 0
+    pub free: u64 = 0
+}
+
+pub enum Req {
+    List { pane: u64, tab: u64, seq: u64, path: str }
+    Find { pane: u64, tab: u64, seq: u64, root: str, needle: str, hidden: bool }
+    Look { path: str, px: u64 }
+    /// A look inside a file for the panel at the right.
+    Inspect { path: str, px: u64 }
+    /// A folder that is shown beside the one in a tab.
+    Peek { path: str }
+    /// How much these folders hold: instead of what the pane asked before, or besides it.
+    Sizes { pane: u64, paths: Vec<str>, anew: bool }
+    Run(Job)
+    Drives
+    /// Opens a file with the program it belongs to.
+    Open { path: str }
+    /// Lets the user choose a background picture.
+    Pick { words: Vec<str> }
+    Backdrop { path: str }
+    /// Downloads a picture for the picker.
+    Fetch { url: str }
+    /// Saves a picture of the screen, or the one on the clipboard, for the picker.
+    Shot { snip: bool }
+    /// Rebuilds the menu behind the taskbar button.
+    Jump { favourites: Vec<str>, recent: Vec<str>, words: Vec<str> }
+    /// Asks GitHub for the newest version.
+    Check
+    Install { version: str }
+}
+
+/// A decoded, already scaled preview.
+pub struct Pixels {
+    pub w: u64
+    pub h: u64
+    pub rgba: Vec<u8>
+}
+
+pub enum Note {
+    Listed { tab: u64, seq: u64, entries: Vec<Entry>, error: u32 }
+    Found { tab: u64, seq: u64, entries: Vec<Entry>, done: bool, capped: bool }
+    Peeked { path: str, entries: Vec<Entry>, error: u32 }
+    Sized { sizes: Vec<FolderSize> }
+    Seen { path: str, full_w: u64, full_h: u64, image: Pixels }
+    Unseen { path: str }
+    Inspected { path: str, found: Glimpse }
+    Picked { path: str }
+    /// A picture for the picker, or why there is none. With `use_it` it is the final choice.
+    Brought { path: str, error: str, use_it: bool }
+    /// The user took this folder off the taskbar menu.
+    Unlisted { path: str }
+    Backdrop { path: str, image: Option<Pixels> }
+    Drives { drives: Vec<Place>, places: Vec<Place> }
+    /// A file that could not be opened.
+    Unopened { path: str, error: u32 }
+    Began { total: u64 }
+    Finished(Report)
+    /// The newest version, or why it is not known.
+    Checked { latest: str, error: str }
+    Installed { version: str, error: str }
+}
+
+pub const MAX_HITS: u64 = 5000
+
+/// Hands `n` to the window. A closed channel means the window is going away.
+priv fn tell(out: std.sync.Channel<Note>, move n: Note) needs { Nat } {
+    let _ = out.send(move n)
+    Nat.wake()
+}

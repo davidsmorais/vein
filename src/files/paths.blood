@@ -1,0 +1,133 @@
+/// Path helpers. They go by the path itself, so Windows and Linux paths both work on either system.
+namespace vein
+
+/// Whether `p` is written the Windows way: `C:\a` or `\\server\share`. The functions below go by the
+/// path itself, so both kinds work, and can be tested, on either system.
+pub fn is_drive_path(p: str) -> bool { p.starts_with("\\\\") || (p.len() >= 2 && p.byte(1) == ':' && (p.len() == 2 || p.byte(2) == '\\' || p.byte(2) == '/')) }
+
+priv fn slash_of(p: str) -> str { if is_drive_path(p) { "\\" } else { "/" } }
+
+/// `C:\a` + `b`, or `/a` + `b`; a root keeps its single slash.
+pub fn join(dir: str, name: str) -> str {
+    if archive_split(dir) is .Some((file, inner)) {
+        return archive_join(file, if inner.is_empty() { name.clone() } else { "$inner/$name" })
+    }
+    let slash = slash_of(dir)
+    if dir.ends_with(slash) { "$dir$name" } else { "$dir$slash$name" }
+}
+
+pub fn is_root(p: str) -> bool { p == "/" || (p.len() <= 3 && is_drive_path(p) && !p.starts_with("\\\\")) }
+
+/// The folder holding `p`; `.None` at `/`, at a drive root and at `\\server\share`.
+pub fn parent(p: str) -> Option<str> {
+    if archive_split(p) is .Some((file, inner)) {
+        if inner.is_empty() { return parent(file) }
+        let at = inner.len()
+        while at > 0 {
+            at -= 1
+            if inner.byte(at) == '/' { return .Some(archive_join(file, inner[0..at].clone())) }
+        }
+        return .Some(archive_root(file))
+    }
+    if is_root(p) { return .None }
+    let slash = slash_of(p).byte(0)
+    let i = p.len()
+    while i > 0 {
+        i -= 1
+        if p.byte(i) != slash { continue }
+        if slash == '/' { return .Some(if i == 0 { "/" } else { p[0..i].clone() }) }
+        if i == 2 && p.byte(1) == ':' { return .Some(p[0..3].clone()) }
+        let up = p[0..i].clone()
+        if up.starts_with("\\\\") && !up[2..up.len()].contains("\\") { return .None }
+        return if up.is_empty() { .None } else { .Some(move up) }
+    }
+    .None
+}
+
+pub fn base_name(p: str) -> str {
+    if archive_split(p) is .Some((file, inner)) {
+        if inner.is_empty() { return base_name(file) }
+        let at = inner.len()
+        while at > 0 {
+            at -= 1
+            if inner.byte(at) == '/' { return inner[at + 1..inner.len()].clone() }
+        }
+        return inner.clone()
+    }
+    if is_root(p) { return p.clone() }
+    let slash = slash_of(p).byte(0)
+    let i = p.len()
+    while i > 0 {
+        i -= 1
+        if p.byte(i) == slash { return p[i + 1..p.len()].clone() }
+    }
+    p.clone()
+}
+
+/// Turns typed text into a path: trims quotes and trailing slashes, takes either kind of slash, and
+/// completes `C:`.
+pub fn tidy_path(typed: str) -> str {
+    let s = typed.trim().replace("\"", "")
+    if std.os.windows() || is_drive_path(s) {
+        s = s.replace("/", "\\")
+        while s.len() > 3 && s.ends_with("\\") { s = s[0..s.len() - 1].clone() }
+        if s.len() == 2 && s.byte(1) == ':' { s.push("\\") }
+        return s
+    }
+    s = s.replace("\\", "/")
+    while s.len() > 1 && s.ends_with("/") { s = s[0..s.len() - 1].clone() }
+    s
+}
+
+/// Each step of a path as (label, full path), outermost first.
+pub fn crumbs(p: str) -> Vec<(str, str)> {
+    if archive_split(p) is .Some((file, inner)) {
+        let out = crumbs(file)
+        // The archive file's own crumb opens the archive, not the file.
+        out[out.len() - 1] = (out[out.len() - 1].0.clone(), archive_root(file.clone()))
+        let at: u64 = 0
+        while at < inner.len() {
+            let step = at
+            while step < inner.len() && inner.byte(step) != '/' { step += 1 }
+            if step == at { break }
+            out.push((inner[at..step].clone(), archive_join(file.clone(), inner[0..step].clone())))
+            at = if step < inner.len() { step + 1 } else { step }
+        }
+        return out
+    }
+    let out: Vec<(str, str)> = []
+    let cur = p.clone()
+    loop {
+        let label = if cur == "/" { "/" } else if is_root(cur) { cur[0..2].clone() } else { base_name(cur) }
+        out.push((move label, cur.clone()))
+        let .Some(up) = parent(cur) else { break }
+        cur = move up
+    }
+    out.reverse()
+    out
+}
+
+/// Case matters on Linux and not on Windows.
+pub fn same_path(a: str, b: str) -> bool { if is_drive_path(a) { std.text.eq_fold(a, b) } else { a == b } }
+
+/// Whether `p` is `dir` or sits somewhere below it.
+pub fn is_within(p: str, dir: str) -> bool {
+    if same_path(p, dir) { return true }
+    if archive_split(p) is .Some((file, inner)) {
+        if archive_split(dir) is .Some((dfile, dinner)) {
+            if !same_path(file, dfile) { return false }
+            if dinner.is_empty() { return true }
+            return inner == dinner || inner.starts_with("$dinner/")
+        }
+        return is_within(file, dir)
+    }
+    let (a, b) = if is_drive_path(p) { (std.text.lower(p), std.text.lower(dir)) } else { (p.clone(), dir.clone()) }
+    let slash = slash_of(p)
+    if !b.ends_with(slash) { b.push(slash) }
+    a.starts_with(b)
+}
+
+pub fn has_path(list: [str], path: str) -> bool {
+    for q in list { if same_path(q, path) { return true } }
+    false
+}

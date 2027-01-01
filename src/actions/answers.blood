@@ -1,0 +1,142 @@
+/// What the workers answered.
+namespace vein
+
+/// Shows `text` for a while, in the language of the window.
+pub fn App.say(mut a: App, text: str, bad: bool, mut c: ui.Cmds<Msg>) {
+    a.toast = a.t(text)
+    a.toast_bad = bad
+    a.toast_seq = a.id()
+    c.after(std.time.millis(if bad { 7000 } else { 4000 }), .ToastEnd { seq: a.toast_seq })
+}
+
+pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Nat } {
+    match move n {
+        .Listed { tab, seq, entries, error } => {
+            let .Some((p, i)) = a.find_tab(tab) else { return }
+            if a.panes[p].tabs[i].seq != seq { return }
+            let first = a.panes[p].tabs[i].loading
+            a.pick_begin(mut c)
+            let hidden = a.hidden
+            a.panes[p].tabs[i].receive(move entries, error, hidden)
+            if i == a.panes[p].active && error == 0 { a.size_folders(p, first) }
+            let expect = std.mem.take(mut a.panes[p].tabs[i].expect)
+            let r = a.list_rect(p)
+            a.panes[p].tabs[i].select_expected(expect, r)
+            if !a.rename_after.is_empty() && a.tab(p).index_of(a.rename_after) is .Some(_) {
+                let path = std.mem.take(mut a.rename_after)
+                a.focus = p
+                a.begin_rename(path, mut c)
+            }
+            if first && error == 0 && !is_archive_path(a.panes[p].tabs[i].path.clone()) { a.visited(a.panes[p].tabs[i].path.clone()) }
+            if first && error != 0 && error != ERR_NOT_FOUND { a.say(a.f("Can't open this folder: {}", [a.error(error)]), true, mut c) }
+        }
+        .Found { tab, seq, entries, done, capped } => {
+            let .Some((p, i)) = a.find_tab(tab) else { return }
+            let hidden = a.hidden
+            if a.panes[p].tabs[i].find_seq != seq { return }
+            a.edit(p, i) { mut t =>
+                for e in entries { t.entries.push(e.clone()) }
+                t.rebuild(hidden)
+                if done {
+                    t.finding = false
+                    t.capped = capped
+                }
+            }
+        }
+        .Peeked { path, entries, error } => {
+            a.peeked(path, move entries, error)
+            a.steps_known(path)
+        }
+        .Sized { sizes } => a.sized(sizes)
+        .Seen { path, full_w, full_h, image } => {
+            if a.look.path != path || a.look.state is .Off { return }
+            a.look.full_w = full_w
+            a.look.full_h = full_h
+            let k = std.num.min(LOOK / std.num.max(image.w, image.h).to_f32(), 1.0 / a.scale)
+            a.look.w = image.w.to_f32() * k
+            a.look.h = image.h.to_f32() * k
+            a.look.fresh = .Some(move image)
+            a.look.state = .Ready
+        }
+        .Unlisted { path } => {
+            a.recent = [q.clone() for q in a.recent if !same_path(q, path)]
+            if a.is_pinned(path) && !has_path(a.unlisted, path) { a.unlisted.push(path.clone()) }
+            a.dirty = true
+        }
+        .Picked { path } => {
+            a.backdrop.path = path.clone()
+            a.backdrop.on = true
+            a.backdrop.pixels = .None
+            a.backdrop.failed = false
+            a.load_backdrop()
+            a.dirty = true
+        }
+        .Brought { path, error, use_it } => a.brought(path, error, use_it, mut c)
+        .Backdrop { path, image } => {
+            if a.backdrop.path != path { return }
+            a.backdrop.failed = image.is_none()
+            if a.backdrop.failed { a.say(a.f("Can't open the background image {}", [base_name(path)]), true, mut c) }
+            a.backdrop.pixels = move image
+        }
+        .Unseen { path } => if a.look.path == path { a.look.state = .Off }
+        .Inspected { path, found } => a.inspected(path, move found)
+        .Unopened { path, error } => if error != ERR_CANCELLED { a.say(a.f("Couldn't open {}: {}", [base_name(path), a.error(error)]), true, mut c) }
+        .Drives { drives, places } => {
+            a.drives = move drives
+            a.places = move places
+        }
+        .Began { total } => {
+            a.job_total = total
+            a.job_done = 0
+        }
+        .Finished(r) => a.finished(move r, mut c)
+        .Checked { latest, error } => {
+            if !error.is_empty() { a.update = .Failed { error: error.clone() } } else if !newer(latest, VERSION) { a.update = .Current } else if a.auto_update && a.can_update {
+                let v = latest.clone()
+                a.install(move v)
+            } else {
+                a.update = .Available { version: latest.clone() }
+                a.say(a.f("{} is out. See Settings, About.", ["${app_name()} $latest"]), false, mut c)
+            }
+        }
+        .Installed { version, error } => if error.is_empty() {
+            a.update = .Ready { version: version.clone() }
+            a.say(a.f("{} is installed. Restart to finish.", ["${app_name()} $version"]), false, mut c)
+        } else {
+            a.update = .Failed { error: error.clone() }
+            a.say(error.clone(), true, mut c)
+        }
+    }
+}
+
+fn App.finished(mut a: App, move r: Report, mut c: ui.Cmds<Msg>) {
+    a.jobs = if a.jobs > 0 { a.jobs - 1 } else { 0 }
+    a.job_total = 0
+    // Whatever changed may lie deep inside the folders on show.
+    a.sizes.shown = ["", ""]
+    let text = r.summary.clone()
+    if r.cancelled { text = "${a.t("Stopped.")} $text" }
+    if !r.failures.is_empty() {
+        text = "$text. ${a.count(r.failures.len(), "problem", "problems")}: ${r.failures[0]}"
+    }
+    a.say(text, !r.failures.is_empty(), mut c)
+    if !r.steps.is_empty() { a.remember(r.turn, UndoItem { label: move r.label, steps: move r.steps }) }
+    for p in 0..a.panes.len() {
+        a.reload(p)
+        if !r.landed.is_empty() && parent(r.landed[0]) is .Some(dir) && same_path(dir, a.tab(p).path) {
+            a.panes[p].tabs[a.panes[p].active].expect = [q.clone() for q in r.landed]
+        }
+    }
+    a.reqs.push(.Drives)
+}
+
+/// Keeps what leads back from a job: for Undo, or for Redo when the job was an undo itself.
+pub fn App.remember(mut a: App, turn: Turn, move item: UndoItem) {
+    if turn is .Undone {
+        a.redo.push(move item)
+        return
+    }
+    // New work leaves nothing to redo.
+    if turn is .Done { a.redo = [] }
+    a.undo.push(move item)
+}

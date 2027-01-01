@@ -12,7 +12,7 @@ The changelog is read from main. Running this again replaces the files.
 Nothing is built on your machine. Needs the GitHub CLI (gh), signed in.
 
 .PARAMETER Tag
-The tag to release. It must already be on GitHub. Defaults to the version in package.blood.
+The tag to release. It must already be on GitHub. Defaults to v and the version in package.blood.
 
 .PARAMETER DryRun
 Run the checks and stop before starting the workflow.
@@ -21,7 +21,7 @@ Run the checks and stop before starting the workflow.
 ./tools/deploy.ps1
 
 .EXAMPLE
-./tools/deploy.ps1 -Tag 0.1.0 -DryRun
+./tools/deploy.ps1 -Tag v0.5.0 -DryRun
 #>
 param(
     [string]$Tag,
@@ -52,7 +52,7 @@ if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
 if (-not $Tag) {
     $manifest = Get-Content (Join-Path $PSScriptRoot '..' 'package.blood') -Raw
     if ($manifest -notmatch 'version:\s*"([^"]+)"') { throw 'package.blood has no version. Pass -Tag.' }
-    $Tag = $Matches[1]
+    $Tag = "v$($Matches[1])"
 }
 
 # The runner only sees what is on GitHub, so check there rather than in this checkout.

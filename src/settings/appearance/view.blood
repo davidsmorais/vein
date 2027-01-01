@@ -1,0 +1,53 @@
+/// Settings, Appearance: theme, colours and opacity.
+namespace vein
+
+/// One dot per colour, the Windows one with a light square in it. All but the accent can also be
+/// left to follow the accent.
+priv fn swatches(mut v: ui.View<Msg>, a: App, part: Part) {
+    let c = a.palette()
+    let chosen: Option<Accent> = match part {
+        .Accent => .Some(a.accent)
+        .Background => a.ground
+        .Icons => a.icon_color
+    }
+    if !(part is .Accent) {
+        push_button(mut v, a, "auto", "Auto", chosen.is_none(), .Tint { part, color: .None })
+        v.describe_radio(chosen.is_none())
+    }
+    for i in 0..accents() {
+        let x = accent_at(i)
+        let on = chosen == .Some(x)
+        let dot = v.style(ui.Style { bg: .Some(rgb(shade(a.theme, x, a.system_accent))), border_w: if on { 2.0 } else { 0.0 }, border: .Some(rgb(c.text)), radius: 12.0 })
+        let mark = fill(mut v, 0xffffff, 1.0)
+        v.row("a$i", ui.Box { style: dot, w: px(24.0), h: px(24.0), align: .Center, justify: .Center }) { mut v =>
+            if x == .Windows { v.rect("w", ui.Box { style: mark, w: px(8.0), h: px(8.0) }) }
+        }
+        v.describe_radio(on)
+        v.on_click(.Tint { part, color: .Some(x) })
+    }
+}
+
+priv fn appearance_settings(mut v: ui.View<Msg>, a: App) {
+    let c = a.palette()
+    setting(mut v, a, "lang", "Language") { mut v =>
+        for i in 0..LANGS {
+            let l = lang_at(i)
+            push_button(mut v, a, "l$i", l.name(), l == a.lang, .Speak { lang: l })
+            v.describe_radio(l == a.lang)
+        }
+    }
+    setting(mut v, a, "theme", "Theme") { mut v =>
+        for i in 0..themes() {
+            let t = theme_at(i)
+            push_button(mut v, a, "t$i", t.name(), t == a.theme, .Paint { theme: t })
+            v.describe_radio(t == a.theme)
+        }
+    }
+    setting(mut v, a, "accent", "Accent color") { mut v => swatches(mut v, a, .Accent) }
+    setting(mut v, a, "ground", "Background color") { mut v => swatches(mut v, a, .Background) }
+    setting(mut v, a, "icons", "Icon color") { mut v => swatches(mut v, a, .Icons) }
+    // Only Windows can fade the window or show what is behind it.
+    if !std.os.windows() { return }
+    setting(mut v, a, "solid", "Window opacity") { mut v => opacity_slider(mut v, c, "window", a.window_opacity, WINDOW_OPACITY_MIN, true) }
+    setting(mut v, a, "sheer", "Background opacity") { mut v => opacity_slider(mut v, c, "bg", a.bg_opacity, BG_OPACITY_MIN, false) }
+}

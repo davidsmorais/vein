@@ -1,0 +1,48 @@
+/// What Windows draws or watches on behalf of the window: its caption, its opacity, the cursor and the folders on show.
+namespace vein
+
+/// What was last told to the system, so that nothing is said twice.
+priv struct Told {
+    painted: str = ""
+    faded: u64 = 100
+    controls: Vec<i32> = []
+    cursor: ui.PointerCursor = .Default
+    watched: Vec<str> = ["", ""]
+}
+
+priv fn dress(a: App, mut told: Told) needs { Nat } {
+    let c = a.palette()
+    let see = a.bg_opacity < 100
+    let look = "${a.theme.name()} ${c.surface} $see"
+    if told.painted != look {
+        told.painted = move look
+        Nat.caption(if c.is_light() { 1 } else { 0 }, c.surface, c.text, if see { 1 } else { 0 })
+    }
+    if a.bar_is_title() {
+        let controls = a.bar_controls()
+        if controls != told.controls {
+            Nat.title_bar(BAR_H.to_u32(), controls)
+            told.controls = move controls
+        }
+    }
+    if told.faded != a.window_opacity {
+        told.faded = a.window_opacity
+        Nat.opacity(told.faded.to_u32())
+    }
+}
+
+/// The cursor for what is under the pointer.
+fn App.cursor(a: App) -> ui.PointerCursor { if a.drag is .Side || (a.drag is .Idle && a.hover == .Edge) { .ResizeEW } else { .Default } }
+
+/// Watches the folder of each pane. Inside an archive that is the folder holding the archive.
+priv fn watch_panes(a: App, mut told: Told) needs { Nat } {
+    for p in 0..2u64 {
+        let path = if p >= a.panes.len() { "" } else if archive_split(a.tab(p).path) is .Some((file, _)) { parent(file) ?? "" } else { a.tab(p).path.clone() }
+        if path == told.watched[p] { continue }
+        Nat.watch(p.to_u32(), path)
+        told.watched[p] = move path
+    }
+}
+
+/// The number of the search each pane still wants, for the lanes that search.
+fn App.live_search(a: App, p: u64) -> u64 { if p < a.panes.len() { a.tab(p).find_seq } else { 0 } }

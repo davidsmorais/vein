@@ -1,0 +1,177 @@
+/// Compressed folders, browsed in place and extracted on request with an installed tool: `bsdtar`, `tar` or 7-Zip. Nothing here ever writes into an archive.
+namespace vein
+
+/// The members as flat inner paths (7z with `-slt` reports files and folders the same way, so a
+/// folder is told by its Folder line alone; `parse_7z` keeps that in `dir` via the block flush).
+pub fn list_members(file: str) -> Result<Vec<ArchiveMember>, u32> needs { std.sys.Process } {
+    for prog in ["bsdtar", "tar", "7z"] {
+        let args: Vec<str> = if prog == "7z" { ["l", "-slt", "--", file.clone()] } else { ["-tvf", file.clone()] }
+        let .Some(out) = tool_out(prog.clone(), args.view_of()) else { continue }
+        if !(out.status is .Code { code: 0 }) { continue }
+        let members = if prog == "7z" { parse_7z(out.stdout.clone()) } else { parse_verbose(out.stdout.clone()) }
+        if !members.is_empty() { return .Ok(move members) }
+        if out.stdout.trim().is_empty() { return .Ok([]) }
+        if prog != "7z" {
+            let named = parse_names(out.stdout.clone())
+            if !named.is_empty() { return .Ok(move named) }
+        }
+    }
+    .Err(ERR_ARCHIVE)
+}
+
+/// The top level of `inner` inside an archive: its own entries, with folders implied by the files
+/// under them when the archive has no folder entries of its own.
+pub fn children_of(members: [ArchiveMember], file: str, inner: str) -> Vec<Entry> {
+    let out: Vec<Entry> = []
+    let seen: Vec<str> = []
+    let prefix = if inner.is_empty() { "" } else { "$inner/" }
+    for m in members {
+        if !m.name.starts_with(prefix) || m.name == inner { continue }
+        let rest = m.name[prefix.len()..m.name.len()].clone()
+        if rest.is_empty() { continue }
+        let at: u64 = 0
+        let cut = rest.len()
+        let folder = m.dir
+        while at < rest.len() {
+            if rest.byte(at) == '/' {
+                cut = at
+                folder = true
+                break
+            }
+            at += 1
+        }
+        let head = rest[0..cut].clone()
+        if head.is_empty() || seen.contains(head.clone()) { continue }
+        seen.push(head.clone())
+        let child = "$prefix$head"
+        out.push(Entry {
+            path: archive_join(file, child)
+            kind: if folder { .Folder } else { kind_of(head.clone()) }
+            name: head.clone()
+            size: if folder { 0 } else { m.size }
+            hidden: head.starts_with(".")
+        })
+    }
+    out
+}
+
+/// The entries of one folder inside an archive, or the reason it could not be read.
+pub fn read_archive_dir(path: str) -> Result<Vec<Entry>, u32> needs { std.sys.Process } {
+    let .Some((file, inner)) = archive_split(path) else { return .Err(ERR_ARCHIVE) }
+    match list_members(file.clone()) {
+        .Ok(members) => .Ok(children_of(members, file, inner)),
+        .Err(code) => .Err(code)
+    }
+}
+
+priv fn tool_out(prog: str, args: [str]) -> Option<std.sys.Output> needs { std.sys.Process } {
+    let list: Vec<str> = []
+    for a in args { list.push(a.clone()) }
+    let cmd = std.sys.Command { program: prog.clone(), args: move list, cwd: "", stdout: std.sys.Stream.Capture, stderr: std.sys.Stream.Capture, timeout_ns: 0 }
+    (try std.sys.Process.run_status(cmd)).ok()
+}
+
+priv fn ensure_dirs(dir: str) needs { Nat } {
+    if exists(dir) { return }
+    if parent(dir) is .Some(up) { ensure_dirs(up) }
+    let _ = Nat.mkdir(dir)
+}
+
+priv fn under(name: str, roots: [str]) -> bool {
+    for r in roots { if name == r || name.starts_with("$r/") { return true } }
+    roots.is_empty()
+}
+
+/// Extracts `members` of `file` (all of it when `members` is empty) into `dest`, which is created
+/// when missing. Stops with nothing written when a file would land on one that is already there.
+pub fn extract_archive(file: str, members: [str], dest: str, mut r: Report) needs { Nat, std.sys.Process } {
+    let all = match list_members(file.clone()) {
+        .Ok(got) => got
+        .Err(_) => {
+            r.failures.push("${base_name(file)}: ${error_text(ERR_ARCHIVE)}")
+            return
+        }
+    }
+    let roots: Vec<str> = []
+    for m in members {
+        let clean = sanitize_member(m.clone())
+        if !clean.is_empty() && !roots.contains(clean.clone()) { roots.push(move clean) }
+    }
+    let files: Vec<ArchiveMember> = []
+    let tops: Vec<str> = []
+    let matched = false
+    for m in all.view_of() {
+        if !under(m.name.clone(), roots.view_of()) { continue }
+        matched = true
+        if m.dir { continue }
+        files.push(m.clone())
+        let cut = m.name.find("/") ?? m.name.len()
+        let top = m.name[0..cut].clone()
+        if !tops.contains(top.clone()) { tops.push(move top) }
+    }
+    if !roots.is_empty() && !matched {
+        r.failures.push("${base_name(file)}: Nothing in there matched.")
+        return
+    }
+    for root in roots.view_of() {
+        let cut = root.find("/") ?? root.len()
+        let top = root[0..cut].clone()
+        if !tops.contains(top.clone()) { tops.push(move top) }
+    }
+    for f in files.view_of() {
+        if exists(join(dest, f.name.clone())) {
+            r.failures.push("${f.name}: Something with that name is already in ${base_name(dest)}. Nothing was extracted.")
+            return
+        }
+    }
+    let dest_there = exists(dest)
+    let top_there: Vec<bool> = []
+    for t in tops.view_of() { top_there.push(exists(join(dest, t.clone()))) }
+    ensure_dirs(dest)
+    if Nat.cancelled() != 0 {
+        r.cancelled = true
+        return
+    }
+    let done = false
+    for prog in ["bsdtar", "tar", "7z"] {
+        let args: Vec<str> = []
+        if prog == "7z" {
+            args.push("x")
+            args.push("-y")
+            args.push("-o$dest")
+            args.push(file.clone())
+            for root in roots.view_of() { args.push(root.clone()) }
+        } else {
+            args.push("-xvf")
+            args.push(file.clone())
+            args.push("-C")
+            args.push(dest.clone())
+            if !roots.is_empty() {
+                args.push("--")
+                for root in roots.view_of() { args.push(root.clone()) }
+            }
+        }
+        let .Some(out) = tool_out(prog.clone(), args.view_of()) else { continue }
+        if out.status is .Code { code: 0 } {
+            done = true
+            break
+        }
+    }
+    if !done {
+        r.failures.push("${base_name(file)}: ${error_text(ERR_ARCHIVE)}")
+        if !dest_there && exists(dest) { r.steps.push(.Created(dest.clone())) }
+        return
+    }
+    r.done = files.len()
+    if !dest_there {
+        r.steps.push(.Created(dest.clone()))
+    } else {
+        for i in 0..tops.len() {
+            if !top_there[i] { r.steps.push(.Created(join(dest, tops[i].clone()))) }
+        }
+    }
+    for t in tops.view_of() {
+        let landed = join(dest, t.clone())
+        if exists(landed) { r.landed.push(move landed) }
+    }
+}

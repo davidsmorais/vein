@@ -1,0 +1,52 @@
+/// Filling and emptying the shelf.
+namespace vein
+
+/// Puts files on the shelf, leaving out those that are already there.
+fn App.shelve(mut a: App, paths: [str]) needs { Nat } {
+    for q in paths {
+        if has_path(a.shelf, q) || is_archive_path(q) || is_bin(q) { continue }
+        a.shelf.push(q.clone())
+        if (Nat.kind(q) & 2) != 0 { a.shelf_dirs.push(q.clone()) }
+    }
+    a.folded = [f.clone() for f in a.folded if f != Section.Shelf.name()]
+    a.dirty = true
+    a.fix_scroll()
+}
+
+fn App.unshelve(mut a: App, path: str) {
+    a.shelf = [q.clone() for q in a.shelf if !same_path(q, path)]
+    a.dirty = true
+    a.fix_scroll()
+}
+
+/// Copies or moves everything on the shelf to the folder on show. Moving also clears the shelf.
+fn App.empty_shelf_here(mut a: App, moving: bool, mut c: ui.Cmds<Msg>) needs { Nat } {
+    let here = a.tab(a.focus).path.clone()
+    let there: Vec<str> = []
+    for q in a.shelf { if exists(q) { there.push(q.clone()) } }
+    if there.is_empty() {
+        a.say(a.t("There is nothing on the shelf"), false, mut c)
+        return
+    }
+    a.transfer(there, here, moving, mut c)
+    if moving { a.clear_shelf() }
+}
+
+fn App.clear_shelf(mut a: App) {
+    a.shelf = []
+    a.shelf_dirs = []
+    a.dirty = true
+    a.fix_scroll()
+}
+
+/// A press on something that is on the shelf. A drag takes the whole shelf along.
+fn App.press_kept(mut a: App, path: str, on_close: bool, spot: Spot, x: f32, y: f32, press: Press, shift: bool) needs { Nat } {
+    match press {
+        .Left => if on_close { a.unshelve(path) } else {
+            a.drag_pane = a.focus
+            a.drag = .Lift { x, y, paths: a.shelf.clone() }
+        }
+        .Middle => a.unshelve(path)
+        .Right => a.open_menu(spot, x, y, shift)
+    }
+}

@@ -1,0 +1,27 @@
+/// What is in the name box, as paths.
+namespace vein
+
+pub fn is_link(text: str) -> bool {
+    let t = std.text.lower(text.trim())
+    t.starts_with("https://") || t.starts_with("http://")
+}
+
+/// The paths meant by what is in the name box: one, or several in quotes. Names without a folder
+/// belong to `dir`.
+pub fn named_paths(text: str, dir: str) -> Vec<str> {
+    let names: Vec<str> = []
+    if text.contains("\"") {
+        for part in text.split("\"") { if !part.trim().is_empty() { names.push(part.trim().clone()) } }
+    } else if !text.trim().is_empty() { names.push(text.trim().clone()) }
+    let out: Vec<str> = []
+    for n in names {
+        let p = tidy_path(n)
+        if p.is_empty() { continue }
+        let full = is_drive_path(p) || p.starts_with("/")
+        out.push(if full { p } else if p.starts_with("\\") { "${dir[0..std.num.min(dir.len(), 2)]}$p" } else { join(dir, p) })
+    }
+    out
+}
+
+/// Names as the box shows them: plain for one, in quotes for several.
+pub fn names_text(names: [str]) -> str { if names.len() == 1 { names[0].clone() } else { std.text.join(["\"$n\"" for n in names], " ") } }

@@ -1,0 +1,40 @@
+/// Paths inside an archive read `<archive>::<inner>`, with forward slashes in the inner part on either system. The archive root is `<archive>::`.
+namespace vein
+
+// Inside an archive a path reads `<archive>::<inner>`, with forward slashes in the inner
+// part on either system. The archive root is `<archive>::`.
+
+/// The archive file and the path inside it, for a path written as above.
+pub fn archive_split(p: str) -> Option<(str, str)> {
+    let found: u64 = 0
+    let has = false
+    for i in 0..p.len() {
+        if i + 1 < p.len() && p.byte(i) == ':' && p.byte(i + 1) == ':' {
+            let file = p[0..i].clone()
+            if is_archive_name(file.clone()) {
+                found = i
+                has = true
+            }
+        }
+    }
+    if has { .Some((p[0..found].clone(), p[found + 2..p.len()].clone())) } else { .None }
+}
+
+pub fn is_archive_path(p: str) -> bool { archive_split(p) is .Some(_) }
+
+/// The path of an archive's own top folder.
+pub fn archive_root(file: str) -> str { "$file::" }
+
+/// `<archive>::<inner>`, with any leading slash on `inner` dropped.
+pub fn archive_join(file: str, inner: str) -> str {
+    let inner = if inner.starts_with("/") { inner[1..inner.len()].clone() } else { inner.clone() }
+    "$file::$inner"
+}
+
+/// The inner path of a folder inside an archive, or empty outside one.
+pub fn archive_inner(p: str) -> str {
+    match archive_split(p) {
+        .Some((_, inner)) => inner
+        .None => ""
+    }
+}

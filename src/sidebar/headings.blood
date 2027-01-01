@@ -1,0 +1,37 @@
+/// The name of a section, and the small buttons beside it.
+namespace vein
+
+const HEAD_BUTTON: f32 = 22.0
+
+/// The buttons of a section, from left to right.
+priv fn heading_buttons(a: App, s: Section) -> Vec<(Glyph, Cmd)> {
+    match s {
+        .Tabs => [(.Plus, .NewTab)]
+        .Shelf if !a.shelf.is_empty() => [(.Copy, .ShelfCopy), (.Move, .ShelfMove), (.Close, .ShelfClear)]
+        _ => []
+    }
+}
+
+/// The button of a heading at `x`. The last place in the row belongs to the arrow.
+priv fn heading_button_at(a: App, s: Section, x: f32, width: f32) -> Option<Cmd> {
+    let all = heading_buttons(a, s)
+    let from = width - 6.0 - HEAD_BUTTON * (all.len() + 1).to_f32()
+    if x < from { return .None }
+    let i = ((x - from) / HEAD_BUTTON).to_u64()
+    if i < all.len() { .Some(all[i].1) } else { .None }
+}
+
+priv fn heading_row(mut v: ui.View<Msg>, a: App, r: SideRow, section: Section, open: bool, over: bool) {
+    let c = a.palette()
+    let all = heading_buttons(a, section)
+    let ends = 6.0 + HEAD_BUTTON * (all.len() + 1).to_f32()
+    v.row("h", ui.Box { h: .Fill, align: .End, pad: ui.Insets { left: 14.0, right: 6.0, bottom: 4.0 } }) { mut v =>
+        line(mut v, "t", r.label, r.at.w - 14.0 - ends, c.muted, face(11.5, true))
+        for i in 0..all.len() { heading_picture(mut v, "b$i", a.glyph(all[i].0)) }
+        if over || !open { heading_picture(mut v, "a", a.glyph(if open { .Less } else { .More })) }
+    }
+}
+
+priv fn heading_picture(mut v: ui.View<Msg>, key: str, image: ui.ImageId) {
+    v.row(key, ui.Box { w: px(HEAD_BUTTON), h: px(16.0), align: .Center, justify: .Center }) { mut v => v.image("g", ui.Size { w: 13.0, h: 13.0 }, image) }
+}

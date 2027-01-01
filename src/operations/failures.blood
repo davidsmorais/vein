@@ -1,0 +1,18 @@
+/// What went wrong while the C side worked on many files at once.
+namespace vein
+
+/// Adds the problems in a blob to the report: each is a u32 code and a path that ends in a NUL.
+/// Answers whether there were none.
+fn Report.take_failures(mut r: Report, h: u64) -> bool needs { Nat } {
+    let raw = take_blob(h)
+    let at: u64 = 0
+    while at + 4 < raw.len() {
+        let code = read_le(raw, at, 4).to_u32()
+        at += 4
+        let end = at
+        while end < raw.len() && raw[end] != 0 { end += 1 }
+        r.fail_with(utf8(raw[at..end]), code)
+        at = end + 1
+    }
+    raw.is_empty()
+}

@@ -1,0 +1,58 @@
+/// Turning what the pointer and the keyboard do into messages.
+namespace vein
+
+priv fn react(a: App, move e: ui.InputEvent) -> ui.Reply<Msg> {
+    let (x, y) = (e.x + e.rect.x, e.y + e.rect.y)
+    let (ctrl, shift) = (e.mods.cmd, e.mods.shift)
+    match e.kind {
+        .Down { button, clicks } => {
+            let press: Press = match button {
+                .Left => .Left
+                .Right => .Right
+                .Middle => .Middle
+            }
+            .Send(.Down { x, y, press, clicks, ctrl, shift })
+        }
+        // Most moves change nothing, and a message means a redraw.
+        .Move => if a.drag is .Idle && a.spot_at(x, y) == a.hover { .Pass } else { .Send(.Move { x, y, ctrl, shift }) }
+        .Up { .. } => .Send(.Up { x, y, ctrl, shift })
+        .Cancel => .Send(.DragOff)
+        .Leave => .Send(.Leave)
+        .Wheel { dy, .. } => if y > BAR_H { .Send(.Wheel { x, y, dy }) } else { .Pass }
+        .Text { text } => .Send(.Text { text: text.clone(), ns: e.time_ns })
+        _ => .Pass
+    }
+}
+
+priv fn keys(mut v: ui.View<Msg>, a: App) {
+    v.key(.Hotkey { id: WAKE_HOTKEY }, ui.Mods {}, .Wake)
+    // An open menu or question owns the keyboard.
+    if a.menu.is_some() || !(a.ask is .Nothing) { return }
+    let none = ui.Mods {}
+    let ctrl = ui.Mods { cmd: true }
+    let shift = ui.Mods { shift: true }
+    let both = ui.Mods { cmd: true, shift: true }
+    let alt = ui.Mods { opt: true }
+    let plain: [(ui.KeyIn, Cmd); 8] = [(.Enter, .Open), (.Backspace, .Up), (.Delete, .Trash), (.Escape, .Escape), (.F { n: 2 }, .Rename), (.F { n: 5 }, .Refresh), (.F { n: 6 }, .OtherPane), (.F { n: 3 }, .Find)]
+    for (k, cmd) in plain { v.key(k, none, .Do(cmd)) }
+    let held: [(u32, Cmd); 18] = [('y', .Redo), (',', .Settings), ('b', .Bookmark), ('t', .NewTab), ('w', .CloseTab), ('f', .Find), ('l', .EditPath), ('c', .Copy), ('x', .Cut), ('v', .Paste), ('a', .SelectAll), ('z', .Undo), ('h', .Hidden), ('g', .Grid), ('d', .Dual), ('r', .Refresh), ('n', .NewFolder), ('e', .Find)]
+    for (ch, cmd) in held { v.key(.Char { ch }, ctrl, .Do(cmd)) }
+    let chords: [(u32, Cmd); 6] = [('f', .FindEverywhere), ('z', .Redo), ('n', .NewFolder), ('c', .CopyPath), ('b', .Sidebar), ('t', .Terminal)]
+    for (ch, cmd) in chords { v.key(.Char { ch }, both, .Do(cmd)) }
+    for i in 0..VIEWS { v.key(.Char { ch: '1' + i.to_u32() }, ctrl, .Do(.View { view: view_at(i) })) }
+    v.key(.Tab, ctrl, .Do(.NextTab))
+    v.key(.Tab, both, .Do(.PrevTab))
+    v.key(.Delete, shift, .Do(.Erase))
+    v.key(.Enter, alt, .Do(.Props))
+    v.key(.Enter, ctrl, .Do(.OpenTab))
+    v.key(.Left, alt, .Do(.Back))
+    v.key(.Right, alt, .Do(.Forward))
+    v.key(.Up, alt, .Do(.Up))
+    v.key(.Char { ch: 'p' }, alt, .Do(.Inspector))
+    let ways: [(ui.KeyIn, Way); 8] = [(.Left, .Left), (.Right, .Right), (.Up, .Up), (.Down, .Down), (.PageUp, .PageUp), (.PageDown, .PageDown), (.Home, .Home), (.End, .End)]
+    for (k, way) in ways {
+        v.key(k, none, .Step { way, shift: false, ctrl: false })
+        v.key(k, shift, .Step { way, shift: true, ctrl: false })
+        v.key(k, ctrl, .Step { way, shift: false, ctrl: true })
+    }
+}

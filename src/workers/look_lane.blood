@@ -1,0 +1,71 @@
+/// Pictures, and the odd jobs that may wait a moment.
+namespace vein
+
+pub fn look_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) needs { Nat, std.sys.Fs } {
+    while (try inbox.recv()).ok() is .Some(first) {
+        // Only the newest hover matters, and the newest selection.
+        let req = move first
+        while inbox.try_recv() is .Ok(newer) {
+            if !outdated(req, newer) { look_once(req, out) }
+            req = move newer
+        }
+        look_once(req, out)
+    }
+}
+
+priv fn outdated(old: Req, newer: Req) -> bool { (old is .Look { .. } && newer is .Look { .. }) || (old is .Inspect { .. } && newer is .Inspect { .. }) }
+
+/// Each path after the name the menu shows for it.
+priv fn titled(paths: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for q in paths {
+        out.push(base_name(q))
+        out.push(q.clone())
+    }
+    out
+}
+
+/// The path or the problem in an answer from `vein_pick.c`. Both are empty when the user backed out.
+priv fn read_brought(h: u64) -> (str, str) needs { Nat } {
+    if h == 0 { return ("", "") }
+    let raw = take_blob(h)
+    let text = std.text.join(unpack_paths(raw, 1), "")
+    if !raw.is_empty() && raw[0] == 'F' { (move text, "") } else { ("", move text) }
+}
+
+/// Large enough for a background on most screens without filling memory.
+const BACKDROP_PX: u64 = 1920
+
+priv fn look_once(req: Req, out: std.sync.Channel<Note>) needs { Nat, std.sys.Fs } {
+    match req {
+        .Look { path, px } => match move load_preview(path, px) {
+            .Some(got) => tell(out, .Seen { path: path.clone(), full_w: got.0, full_h: got.1, image: move got.2 })
+            .None => tell(out, .Unseen { path: path.clone() })
+        }
+        .Inspect { path, px } => if move glimpse(path, px) is .Some(found) { tell(out, .Inspected { path: path.clone(), found: move found }) }
+        .Backdrop { path } => match move load_preview(path, BACKDROP_PX) {
+            .Some(got) => tell(out, .Backdrop { path: path.clone(), image: .Some(move got.2) })
+            .None => tell(out, .Backdrop { path: path.clone(), image: .None })
+        }
+        .Jump { favourites, recent, words } => {
+            let h = Nat.jump(pack_paths(titled(favourites)), pack_paths(titled(recent)), pack_paths(words))
+            if h == 0 { return }
+            for path in unpack_paths(take_blob(h), 0) { tell(out, .Unlisted { path: tidy_path(path) }) }
+        }
+        .Fetch { url } => {
+            let (path, error) = read_brought(Nat.fetch(std.bytes.of_str(url)))
+            tell(out, .Brought { path, error, use_it: true })
+        }
+        .Shot { snip } => {
+            let (path, error) = read_brought(if snip { Nat.snip() } else { Nat.clip_image() })
+            tell(out, .Brought { path, error, use_it: false })
+        }
+        .Pick { words } => {
+            // Zero means the dialog was cancelled.
+            let h = Nat.pick_image(pack_paths(words))
+            if h == 0 { return }
+            for path in unpack_paths(take_blob(h), 0) { tell(out, .Picked { path: path.clone() }) }
+        }
+        _ => {}
+    }
+}

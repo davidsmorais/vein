@@ -1,0 +1,121 @@
+/// What an archive tool printed, read into members.
+namespace vein
+
+pub struct ArchiveMember {
+    /// The path inside the archive, with forward slashes and no leading `./`.
+    pub name: str
+    pub size: u64 = 0
+    pub dir: bool = false
+}
+
+/// A member name made safe to show and to extract: no leading slash or drive, no `..` steps that
+/// would climb out of the folder it is extracted into.
+pub fn sanitize_member(raw: str) -> str {
+    let s = raw.replace("\\", "/")
+    let parts: Vec<str> = []
+    for part in s.split("/") {
+        if part.is_empty() || part == "." || part == ".." { continue }
+        if parts.is_empty() && part.len() == 2 && part.byte(1) == ':' { continue }
+        parts.push(part.clone())
+    }
+    std.text.join(parts, "/")
+}
+
+priv fn num_or(s: str) -> u64 { std.num.parse_u64(s) ?? 0 }
+
+priv fn all_digits(s: str) -> bool {
+    if s.is_empty() { return false }
+    for i in 0..s.len() { if s.byte(i) < '0' || s.byte(i) > '9' { return false } }
+    true
+}
+
+/// The tokens of `line` up to `count`, each with the index just past it.
+priv fn first_tokens(line: str, count: u64) -> Vec<(str, u64)> {
+    let out: Vec<(str, u64)> = []
+    let at: u64 = 0
+    while out.len() < count {
+        while at < line.len() && line.byte(at) == ' ' { at += 1 }
+        if at >= line.len() { break }
+        let start = at
+        while at < line.len() && line.byte(at) != ' ' { at += 1 }
+        out.push((line[start..at].clone(), at))
+    }
+    out
+}
+
+/// One line of `bsdtar -tvf`: mode, links, owner, group, size, a three-word date, then the name,
+/// which may itself contain spaces. Some writers fold owner and group into one word.
+priv fn verbose_member(line: str) -> Option<ArchiveMember> {
+    let tokens = first_tokens(line, 8)
+    if tokens.len() < 5 { return .None }
+    let size_at = if all_digits(tokens[4].0) { 4u64 } else { 3u64 }
+    if size_at == 3 && tokens.len() < 7 { return .None }
+    let taken = if size_at == 4 { 8u64 } else { 7u64 }
+    if tokens.len() < taken {
+        let name = sanitize_member(line.trim().clone())
+        if name.is_empty() { return .None }
+        return .Some(ArchiveMember { name: move name, dir: line.trim().ends_with("/") })
+    }
+    let at = tokens[taken - 1].1
+    while at < line.len() && line.byte(at) == ' ' { at += 1 }
+    if at >= line.len() { return .None }
+    let raw = line[at..line.len()].clone()
+    let name = sanitize_member(raw.clone())
+    if name.is_empty() { return .None }
+    .Some(ArchiveMember { name: move name, size: num_or(tokens[size_at].0.clone()), dir: tokens[0].0.starts_with("d") || raw.ends_with("/") })
+}
+
+/// The members named by `bsdtar -tvf` output.
+pub fn parse_verbose(text: str) -> Vec<ArchiveMember> {
+    let out: Vec<ArchiveMember> = []
+    for line in text.split("\n") {
+        let line = strip_cr(line.clone())
+        if line.trim().is_empty() { continue }
+        if verbose_member(line.clone()) is .Some(m) { out.push(move m) }
+    }
+    out
+}
+
+/// The members named by a plain one-name-per-line listing.
+pub fn parse_names(text: str) -> Vec<ArchiveMember> {
+    let out: Vec<ArchiveMember> = []
+    for line in text.split("\n") {
+        let line = strip_cr(line.clone())
+        let name = sanitize_member(line.clone())
+        if !name.is_empty() { out.push(ArchiveMember { name: move name, dir: line.ends_with("/") }) }
+    }
+    out
+}
+
+priv fn strip_cr(line: str) -> str { if line.ends_with("\r") { line[0..line.len() - 1].clone() } else { line.clone() } }
+
+/// The members in `7z l -slt` output, where each file is a block of `Key = Value` lines. The first
+/// block describes the archive itself and has no Folder line, so it falls away.
+pub fn parse_7z(text: str) -> Vec<ArchiveMember> {
+    let out: Vec<ArchiveMember> = []
+    let name: str = ""
+    let size: u64 = 0
+    let folder = false
+    let in_block = false
+    for raw in text.split("\n") {
+        let line = strip_cr(raw.clone())
+        if line.trim().is_empty() {
+            if in_block && !name.is_empty() { out.push(ArchiveMember { name: name.clone(), size, dir: folder }) }
+            name = ""
+            size = 0
+            folder = false
+            in_block = false
+            continue
+        }
+        if line.starts_with("Path = ") {
+            name = sanitize_member(line[7..line.len()].clone())
+        } else if line.starts_with("Folder = ") {
+            folder = line[9..line.len()].trim() == "+"
+            in_block = true
+        } else if line.starts_with("Size = ") {
+            size = num_or(line[7..line.len()].trim().clone())
+        }
+    }
+    if in_block && !name.is_empty() { out.push(ArchiveMember { name: name.clone(), size, dir: folder }) }
+    out
+}

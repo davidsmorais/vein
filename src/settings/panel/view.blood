@@ -1,0 +1,53 @@
+/// The settings panel: the names of its pages and the page on show.
+namespace vein
+
+/// Room for five names across the card.
+const TAB_NAME_W: f32 = 92.0
+
+/// The width inside the card.
+const CARD_TEXT_W: f32 = 476.0
+
+/// One page's name at the top of the settings, underlined while it is on show.
+priv fn settings_tab(mut v: ui.View<Msg>, a: App, i: u64) {
+    let c = a.palette()
+    let t = settings_tab_at(i)
+    let on = t == a.settings_tab
+    let style = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        hover_bg: .Some(rgb(c.line))
+        color: .Some(rgb(if on { c.text } else { c.muted }))
+        font: ui.Font.aligned(13.0, ui.FACE_SEMIBOLD, .Center)
+        radius: 7.0
+        pad: ui.Insets.xy(2.0, 8.0)
+    })
+    let mark = fill(mut v, if on { c.accent } else { c.line }, 0.0)
+    v.col("p$i", ui.Box { w: px(TAB_NAME_W), gap: 3.0 }) { mut v =>
+        v.button_box("name", a.t(t.name()), px(TAB_NAME_W), px(32.0), style, .ShowSettings { tab: t })
+        v.describe_radio(on)
+        v.rect("mark", ui.Box { style: mark, w: px(TAB_NAME_W), h: px(2.0) })
+    }
+}
+
+/// As tall as the longest page of settings, so the card keeps its size from page to page.
+const PAGE_H: f32 = 274.0
+
+priv fn settings(mut v: ui.View<Msg>, a: App) {
+    let c = a.palette()
+    let title = ink(mut v, c.text, face(17.0, true))
+    v.text("t", a.t("Settings"), title)
+    v.row("tabs", ui.Box { gap: 4.0 }) { mut v =>
+        for i in 0..SETTINGS_TABS { settings_tab(mut v, a, i) }
+    }
+    v.spacer("s0", px(1.0), px(4.0))
+    v.col("page", ui.Box { h: px(PAGE_H), gap: 6.0 }) { mut v =>
+        match a.settings_tab {
+            .Appearance => appearance_settings(mut v, a)
+            .Background => background_settings(mut v, a)
+            .Files => file_settings(mut v, a)
+            .About => about_settings(mut v, a)
+            .Changelog => changelog_settings(mut v, a)
+        }
+    }
+    v.spacer("s1", px(1.0), px(4.0))
+    push_button(mut v, a, "done", "Done", true, .Do(.Escape))
+}

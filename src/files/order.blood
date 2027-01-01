@@ -1,0 +1,91 @@
+/// Sorting and filtering a listing.
+namespace vein
+
+@derive(Copy, Eq)
+pub enum SortBy { Name, Modified, Type, Size }
+
+pub fn SortBy.name(s: SortBy) -> str {
+    match s {
+        .Name => "Name"
+        .Modified => "Modified"
+        .Type => "Type"
+        .Size => "Size"
+    }
+}
+
+pub fn sort_named(name: str) -> SortBy {
+    let all: [SortBy; 4] = [.Name, .Modified, .Type, .Size]
+    for s in all { if s.name() == name { return s } }
+    .Name
+}
+
+@derive(Copy, Eq)
+pub struct Sort {
+    pub by: SortBy = .Name
+    pub desc: bool = false
+}
+
+priv fn is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
+
+/// Case-insensitive, and digits compare as numbers, so `file2` comes before `file10`.
+pub fn natural(a: str, b: str) -> Ordering {
+    let i: u64 = 0
+    let j: u64 = 0
+    while i < a.len() && j < b.len() {
+        let x = std.text.ascii_lower(a.byte(i))
+        let y = std.text.ascii_lower(b.byte(j))
+        if is_digit(x) && is_digit(y) {
+            while i < a.len() && a.byte(i) == '0' { i += 1 }
+            while j < b.len() && b.byte(j) == '0' { j += 1 }
+            let i0 = i
+            let j0 = j
+            while i < a.len() && is_digit(a.byte(i)) { i += 1 }
+            while j < b.len() && is_digit(b.byte(j)) { j += 1 }
+            let la = i - i0
+            let lb = j - j0
+            if la != lb { return if la < lb { .Less } else { .Greater } }
+            for k in 0..la {
+                let p = a.byte(i0 + k)
+                let q = b.byte(j0 + k)
+                if p != q { return if p < q { .Less } else { .Greater } }
+            }
+        } else {
+            if x != y { return if x < y { .Less } else { .Greater } }
+            i += 1
+            j += 1
+        }
+    }
+    let ra = a.len() - i
+    let rb = b.len() - j
+    if ra == rb { .Equal } else if ra < rb { .Less } else { .Greater }
+}
+
+priv fn order_u64(a: u64, b: u64) -> Ordering { if a < b { .Less } else if a > b { .Greater } else { .Equal } }
+
+/// Folders always come first; ties fall back to the name.
+pub fn compare(a: Entry, b: Entry, s: Sort) -> Ordering {
+    if a.is_dir() != b.is_dir() { return if a.is_dir() { .Less } else { .Greater } }
+    let first: Ordering = match s.by {
+        .Name => natural(a.name, b.name)
+        .Modified => if a.modified < b.modified { .Less } else if a.modified > b.modified { .Greater } else { .Equal }
+        .Type => natural(extension(a.name), extension(b.name))
+        .Size => order_u64(a.size, b.size)
+    }
+    let turned: Ordering = if !s.desc { first } else {
+        match first { .Less => .Greater, .Greater => .Less, .Equal => .Equal }
+    }
+    if turned is .Equal { natural(a.name, b.name) } else { turned }
+}
+
+/// Indices into `entries` in display order, keeping only names that contain `needle`.
+pub fn arrange(entries: [Entry], needle: str, show_hidden: bool, s: Sort) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let want = std.text.lower(needle.trim().clone())
+    for i in 0..entries.len() {
+        if entries[i].hidden && !show_hidden { continue }
+        if !want.is_empty() && !std.text.lower(entries[i].name).contains(want) { continue }
+        out.push(i)
+    }
+    out.sort_by { a, b => compare(entries[a], entries[b], s) }
+    out
+}

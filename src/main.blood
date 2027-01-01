@@ -1,0 +1,171 @@
+/// The program: opens the window, starts the worker threads and runs the loop between them.
+namespace vein
+
+/// The filter in use and then the paths, as `vein_dialog.c` reads them.
+priv fn picked_answer(k: Pick, e: Picked) -> Vec<u8> {
+    let list: Vec<str> = ["${k.filter}"]
+    for q in e.paths { list.push(q.clone()) }
+    pack_paths(list)
+}
+
+/// The window's state as it starts: the last session, or what another program's dialog asked for.
+priv fn start(move pick: Option<Pick>) -> App needs { Nat, std.sys.Env, std.sys.Fs } {
+    let picking = pick.is_some()
+    let a = App { second: picking || Nat.running() == 1, pick: move pick, defaults: Nat.default_state() }
+    let saved = load_session()
+    // A first run has nothing that is new to it.
+    let updated = if saved is .Some(s) { s.seen_version != VERSION } else { false }
+    restore(mut a, saved ?? Saved {})
+    if picking { return a }
+    a.can_update = Nat.update_can() == 1
+    a.seen_version = VERSION.clone()
+    if a.second { return a }
+    if updated { a.ask = .WhatsNew }
+    if a.auto_update {
+        a.update = .Checking
+        a.reqs.push(.Check)
+    }
+    a
+}
+
+/// This window, as the toolkit wants it described.
+priv fn describe(a: App, mut s: ui.app.Shell<ui.app.Main, Msg>) {
+    match a.pick {
+        .Some(k) => s.window_with(ui.app.MAIN, a.t(k.title), ui.app.WindowSpec { kind: .Standard { initial_size: ui.app.Size.new(820.0, 560.0), min: .Some(ui.app.Size.new(680.0, 420.0)), visible: k.placed }, capacity: 2048 })
+        .None => s.window_with(ui.app.MAIN, app_name(), ui.app.WindowSpec { kind: .Standard { initial_size: ui.app.Size.new(1180.0, 740.0), min: .Some(ui.app.Size.new(760.0, 540.0)), toolbar: if a.bar_is_title() { .Unified {} } else { .None } }, theme: if a.palette().is_light() { .Light } else { .Dark }, capacity: 4096 })
+    }
+}
+
+/// Things that wait for the window to exist: the native side, and a picker's place over its owner.
+priv fn begin(mut a: App, handle: u64) -> bool needs { Nat } {
+    let _ = Nat.start(handle)
+    let .Some(k) = std.mem.replace(mut a.pick, .None) else { return false }
+    Nat.pick_place(k.owner)
+    k.placed = true
+    a.pick = .Some(move k)
+    true
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.tasks.PoolTasks, ui.WindowHost, Nat } {
+        let first = std.sys.Env.arg(0) ?? ""
+        if answered_in_terminal(first) { return 0 }
+        let picking = first == "--pick"
+        let pick: Option<Pick> = if picking { parse_pick(take_blob(Nat.pick_request())) } else { .None }
+        if picking {
+            if pick.is_none() { return PICK_FAILED.to_u8() }
+            Nat.uploads_tidy()
+        } else {
+            // First, so that a restart after an update waits for the old window to be gone.
+            Nat.update_settle()
+            Nat.default_refresh()
+            if handed_over() { return 0 }
+        }
+        let a = start(move pick)
+        let lanes = Lanes.open()
+        // The folder is read while the window opens.
+        post(mut a, lanes)
+        let live0 = std.sync.Atomic.new(0u64)
+        let live1 = std.sync.Atomic.new(0u64)
+        let lang = std.sync.Atomic.new(a.lang.index())
+        scope {
+            // A lane is handed its own channels: `Lanes` as a whole can't be shared.
+            let list0 = lanes.list0
+            let list1 = lanes.list1
+            let find0 = lanes.find0
+            let find1 = lanes.find1
+            let peek = lanes.peek
+            let look = lanes.look
+            let inspect = lanes.inspect
+            let jobs = lanes.jobs
+            let updates = lanes.updates
+            let errands = lanes.errands
+            let sizes = lanes.sizes
+            let notes = lanes.notes
+            let t0 = fork { list_lane(list0, notes) }
+            let t1 = fork { list_lane(list1, notes) }
+            let t2 = fork { find_lane(find0, notes, live0) }
+            let t3 = fork { find_lane(find1, notes, live1) }
+            let t4 = fork { look_lane(look, notes) }
+            let t5 = fork { job_lane(jobs, notes, lang) }
+            let t6 = fork { update_lane(updates, notes) }
+            let t7 = fork { peek_lane(peek, notes) }
+            let t8 = fork { errand_lane(errands, notes, lang) }
+            let t9 = fork { size_lane(sizes, notes) }
+            let t10 = fork { look_lane(inspect, notes) }
+            let r = ui.app.Runner.open<ui.app.Main, Msg>()
+            let ready = false
+            let told = Told {}
+            // The first turn only opens the window; the pictures it needs come right after.
+            r.wake_now()
+            loop {
+                let going = r.next(mut a,
+                    { a, mut s => describe(a, mut s) },
+                    { _id, a, mut v => draw(a, mut v) },
+                    { mut a, move m, mut c =>
+                        let woke = m is .Wake
+                        update(mut a, move m, mut c)
+                        if woke { while lanes.notes.try_recv() is .Ok(n) { got(mut a, move n, mut c) } }
+                    })
+                // This ends the program: nothing here outlives the answer.
+                if a.pick is .Some(k) {
+                    if k.end is .Some(e) { Nat.pick_end(e.code, picked_answer(k, e)) }
+                    if !going { Nat.pick_end(PICK_CANCELLED, []) }
+                }
+                if !going { break }
+                if !ready {
+                    ready = true
+                    if begin(mut a, r.window_handle(ui.app.MAIN)) { r.invalidate(ui.app.MAIN) }
+                    // An answer that came before there was a window to wake is waiting.
+                    Nat.wake()
+                }
+                // Windows does not tell this window when its accent changes, so look again.
+                let system = Nat.accent()
+                let changed = system != a.system_accent
+                a.system_accent = system
+                dress(a, mut told)
+                let want = a.cursor()
+                let info = r.window(ui.app.MAIN) ?? ui.WindowInfo {}
+                a.focused = info.focused
+                let _ = r.with_window(ui.app.MAIN) { mut sh =>
+                    if housekeep(mut a, mut sh, info) { changed = true }
+                    if want != told.cursor && sh.set_cursor(want) { told.cursor = want }
+                }
+                if changed { r.invalidate(ui.app.MAIN) }
+                // Answers that came in meanwhile go before the next few pictures.
+                if !a.pictures.due.is_empty() { r.wake_now() }
+                if !std.os.windows() { Nat.watch(2, omarchy_theme_dir() ?? "") }
+                watch_panes(a, mut told)
+                live0.store(a.live_search(0), .Release)
+                live1.store(a.live_search(1), .Release)
+                lang.store(a.lang.index(), .Release)
+                if a.dirty {
+                    a.dirty = false
+                    save(mut a)
+                    if !picking { a.refresh_jump() }
+                }
+                post(mut a, lanes)
+            }
+            Nat.stop()
+            r.close()
+            live0.store(std.u64.MAX, .Release)
+            live1.store(std.u64.MAX, .Release)
+            // A copy that is still running finishes its files before the program ends.
+            lanes.close()
+            Nat.size_stop()
+            std.tasks.Task.join_ok(move t0)
+            std.tasks.Task.join_ok(move t1)
+            std.tasks.Task.join_ok(move t2)
+            std.tasks.Task.join_ok(move t3)
+            std.tasks.Task.join_ok(move t4)
+            std.tasks.Task.join_ok(move t5)
+            std.tasks.Task.join_ok(move t6)
+            std.tasks.Task.join_ok(move t7)
+            std.tasks.Task.join_ok(move t8)
+            std.tasks.Task.join_ok(move t9)
+            std.tasks.Task.join_ok(move t10)
+        }
+        Lanes.release(move lanes)
+        0
+    }
+}

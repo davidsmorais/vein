@@ -1,0 +1,121 @@
+/// Where panes, tabs and rows are.
+namespace vein
+
+pub fn App.pane_rect(a: App, p: u64) -> ui.Rect {
+    let each = (a.w - a.side() - a.inspector_w()) / a.panes.len().to_f32()
+    ui.Rect.new(a.side() + each * p.to_f32(), BAR_H, each, std.num.max(a.h - BAR_H - a.floor(), 0.0))
+}
+
+pub fn App.list_rect(a: App, p: u64) -> ui.Rect {
+    let r = a.pane_rect(p)
+    let head = if a.tab(p).headed() { HEAD_H } else { 0.0 }
+    let whole = ui.Rect.new(r.x, r.y + a.tabs_h() + head, r.w, std.num.max(r.h - a.tabs_h() - head - FOOT_H, 0.0))
+    if a.tab(p).columned() { a.column_on_show(p, whole) } else { whole }
+}
+
+/// The strip of tabs over a list, unless they are in the sidebar.
+pub fn App.tabs_h(a: App) -> f32 { if a.tabs_aside && !a.side_hidden && a.pick.is_none() { 0.0 } else { TABS_H } }
+
+/// Whether the names of columns stand over the list.
+pub fn Tab.headed(t: Tab) -> bool { !t.tiled() && !t.at_home() && !t.columned() }
+
+/// Tabs shrink to fit, but never below a readable width.
+pub fn App.tab_width(a: App, p: u64) -> f32 {
+    let room = a.pane_rect(p).w - 44.0
+    std.num.max(std.num.min(TAB_W, room / a.panes[p].tabs.len().to_f32()), 52.0)
+}
+
+pub fn Tab.columns(t: Tab, width: f32) -> u64 { if t.tiled() { std.num.max(((width - 20.0) / t.tile_size().0).to_u64(), 1u64) } else { 1 } }
+
+pub fn Tab.row_height(t: Tab) -> f32 { if t.tiled() { t.tile_size().1 } else { ROW_H } }
+
+pub fn Tab.content_height(t: Tab, width: f32) -> f32 {
+    if t.at_home() { return t.page_h }
+    let cols = t.columns(width)
+    ((t.shown.len() + cols - 1) / cols).to_f32() * t.row_height() + 12.0
+}
+
+pub fn Tab.scroll_max(t: Tab, r: ui.Rect) -> f32 { std.num.max(t.content_height(r.w) - r.h, 0.0) }
+
+pub fn Tab.clamp_scroll(mut t: Tab, r: ui.Rect) { t.scroll = std.num.clamp(t.scroll, 0.0, t.scroll_max(r)) }
+
+/// Scrolls just enough to show row `ix`.
+pub fn Tab.reveal(mut t: Tab, ix: u64, r: ui.Rect) {
+    let h = t.row_height()
+    let top = (ix / t.columns(r.w)).to_f32() * h
+    if top < t.scroll { t.scroll = top }
+    if top + h > t.scroll + r.h { t.scroll = top + h - r.h }
+    t.clamp_scroll(r)
+}
+
+/// Widths of the Modified, Type (or Folder) and Size columns; 0 hides one.
+pub fn column_widths(width: f32) -> (f32, f32, f32) {
+    (if width > 430.0 { 136.0 } else { 0.0 }, if width > 560.0 { 128.0 } else { 0.0 }, 84.0)
+}
+
+/// The row under a point in list coordinates, and whether the point is on the item itself. The
+/// empty part of a details row still belongs to the row, but dragging from it draws a box.
+pub fn Tab.row_at(t: Tab, x: f32, y: f32, r: ui.Rect) -> Option<(u64, bool)> {
+    if x < 0.0 || y < 0.0 || y >= r.h || x >= r.w { return .None }
+    let row = ((y + t.scroll) / t.row_height()).to_u64()
+    if t.tiled() {
+        let col = (x - 6.0) / t.tile_size().0
+        if col < 0.0 || col.to_u64() >= t.columns(r.w) { return .None }
+        let ix = row * t.columns(r.w) + col.to_u64()
+        return if ix < t.shown.len() { .Some((ix, true)) } else { .None }
+    }
+    if row >= t.shown.len() || x > r.w - 12.0 { return .None }
+    let (m, k, s) = column_widths(r.w)
+    .Some((row, x < r.w - m - k - s - 16.0))
+}
+
+/// Whether `x`, in list coordinates, is on the bookmark droplet at the end of a folder's name.
+pub fn Tab.on_droplet(t: Tab, x: f32, r: ui.Rect) -> bool {
+    let (m, k, s) = column_widths(r.w)
+    let end = r.w - m - k - s - 20.0
+    t.headed() && x >= end - 26.0 && x < end
+}
+
+/// Rows whose cells touch a box given in content coordinates.
+pub fn Tab.rows_in(t: Tab, x0: f32, y0: f32, x1: f32, y1: f32, width: f32) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let (l, rgt) = (std.num.min(x0, x1), std.num.max(x0, x1))
+    let (top, bot) = (std.num.max(std.num.min(y0, y1), 0.0), std.num.max(std.num.max(y0, y1), 0.0))
+    let h = t.row_height()
+    let cols = t.columns(width)
+    for row in (top / h).to_u64()..=(bot / h).to_u64() {
+        for c in 0..cols {
+            let ix = row * cols + c
+            if ix >= t.shown.len() { return out }
+            let cx = 6.0 + c.to_f32() * t.tile_size().0
+            if !t.tiled() || (rgt >= cx && l <= cx + t.tile_size().0) { out.push(ix) }
+        }
+    }
+    out
+}
+
+/// Scrollbar thumb as (top, height) in list coordinates, or `.None` when everything fits.
+pub fn Tab.thumb(t: Tab, r: ui.Rect) -> Option<(f32, f32)> {
+    let max = t.scroll_max(r)
+    if max <= 0.0 || r.h < 40.0 { return .None }
+    let h = std.num.max(r.h * r.h / t.content_height(r.w), 32.0)
+    .Some(((r.h - h) * t.scroll / max, h))
+}
+
+/// Top left of the preview: beside the pointer, flipped or pushed back so it stays in the window.
+pub fn App.look_corner(a: App) -> (f32, f32) {
+    let x = if a.look.x + 20.0 + LOOK <= a.w { a.look.x + 20.0 } else { a.look.x - 20.0 - LOOK }
+    (std.num.clamp(x, 0.0, std.num.max(a.w - LOOK, 0.0)), std.num.clamp(a.look.y - LOOK / 2.0, 0.0, std.num.max(a.h - LOOK, 0.0)))
+}
+
+pub fn App.fix_scroll(mut a: App) {
+    a.measure_home()
+    a.side_scroll = std.num.clamp(a.side_scroll, 0.0, a.side_max())
+    for p in 0..a.panes.len() {
+        let r = a.list_rect(p)
+        a.panes[p].tabs[a.panes[p].active].clamp_scroll(r)
+    }
+}
+
+/// The only tab of the only pane has no close button.
+pub fn App.can_close(a: App, p: u64) -> bool { a.panes[p].tabs.len() > 1 || a.panes.len() > 1 }

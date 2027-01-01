@@ -1,0 +1,38 @@
+/// The strip under the lists of a picker.
+namespace vein
+
+/// The name box and the buttons under the lists of a picker.
+priv fn pick_bar(mut v: ui.View<Msg>, a: App) {
+    let .Some(k) = a.pick else { return }
+    let c = a.palette()
+    let style = v.style(ui.Style { bg: .Some(sheer(a, c.surface)) })
+    let busy = !k.busy.is_empty()
+    let field = v.style(ui.Style { bg: .Some(rgb(c.bg)), color: .Some(rgb(c.text)), border_w: 1.0, border: .Some(rgb(if k.typed { c.accent } else { c.line })), radius: 7.0, pad: ui.Insets.xy(10.0, 7.0), font: face(13.5, false) })
+    let kinds: f32 = if k.filters.is_empty() { 0.0 } else { 190.0 }
+    let name_w = a.w - 28.0 - (if kinds > 0.0 { kinds + 8.0 } else { 0.0 })
+    v.col("pick", ui.Box { style, h: px(PICK_H), gap: 8.0, pad: ui.Insets.xy(14.0, 11.0) }) { mut v =>
+        v.row("top", ui.Box { h: px(34.0), align: .Center, gap: 8.0 }) { mut v =>
+            v.text_field("name", a.t(if k.folders { "Folder path" } else if k.save { "File name or path" } else { "File name, path or image link" }), k.field, ui.FieldSpec { w: px(name_w), h: px(34.0), style: field }) { move ch => Msg.PickText { change: move ch } }
+            v.on_key(.Enter, ui.Mods {}, .Do(.Open))
+            v.on_key(.Escape, ui.Mods {}, .Do(.Escape))
+            v.on_key(.Char { ch: 'v' }, ui.Mods { cmd: true }, .Do(.Paste))
+            v.on_key(.Down, ui.Mods {}, .Step { way: .Down, shift: false, ctrl: false })
+            v.on_key(.Up, ui.Mods {}, .Step { way: .Up, shift: false, ctrl: false })
+            if kinds > 0.0 {
+                let label = elide(mut v, a.t(k.filters[k.filter].name), face(13.0, true), kinds - 46.0)
+                let pill = v.style(ui.Style { bg: .Some(rgb(c.line)), hover_bg: .Some(rgb(c.picked)), color: .Some(rgb(c.text)), font: ui.Font.aligned(13.0, ui.FACE_SEMIBOLD, .Center), radius: 7.0, pad: ui.Insets.xy(10.0, 8.0) })
+                v.button_box("kinds", "$label ▾", px(kinds), px(34.0), pill, .Do(.PickFilters))
+            }
+        }
+        v.row("low", ui.Box { h: px(34.0), align: .Center, gap: 8.0 }) { mut v =>
+            if !k.folders && !k.save { push_button(mut v, a, "snip", "Screenshot", false, .Do(.PickSnip)) }
+            push_button(mut v, a, "windows", "Windows dialog", false, .Do(.PickWindows))
+            v.row("hint", ui.Box { w: .Fill, h: .Fill, align: .Center, pad: ui.Insets.xy(4.0, 0.0) }) { mut v =>
+                let hint = if busy { k.busy.clone() } else if k.folders || k.save { "" } else { "Ctrl+V pastes a picture" }
+                line(mut v, "t", a.t(hint), 210.0, c.muted, face(12.5, false))
+            }
+            push_button(mut v, a, "no", "Cancel", false, .Do(.PickCancel))
+            push_button(mut v, a, "yes", k.ok, true, .Do(.Open))
+        }
+    }
+}

@@ -1,0 +1,17 @@
+/// Settings, Background: the picture behind the lists.
+namespace vein
+
+priv fn background_settings(mut v: ui.View<Msg>, a: App) {
+    setting(mut v, a, "back", "Background image") { mut v => switch(mut v, a, a.backdrop.on, .Backdrop) }
+    if !a.backdrop.on { return }
+    let own = !a.backdrop.path.is_empty()
+    let name = if !own { "Dithered blood drop" } else if a.backdrop.failed { a.f("{} can't be opened", [base_name(a.backdrop.path)]) } else { base_name(a.backdrop.path) }
+    setting(mut v, a, "pick", name) { mut v =>
+        push_button(mut v, a, "choose", "Choose image...", false, .Do(.PickBackdrop))
+        if own { push_button(mut v, a, "drop", "Use the drop", false, .Do(.DropBackdrop)) }
+    }
+    // Only the drop can flow: it also stands in for a picture that can't be opened.
+    if !own || a.backdrop.failed {
+        setting(mut v, a, "flow", "Animate the drop") { mut v => switch(mut v, a, a.backdrop.animate, .Animate) }
+    }
+}

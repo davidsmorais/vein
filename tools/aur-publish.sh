@@ -25,7 +25,7 @@ if [ ! -f "$TARBALL" ]; then
   TARBALL="/tmp/omavein-$VERSION-linux-x86_64.tar.gz"
   echo "Downloading $TARBALL from the $VERSION release..."
   curl -fsSL -o "$TARBALL" \
-    "https://github.com/davidsmorais/vein/releases/download/$VERSION/omavein-$VERSION-linux-x86_64.tar.gz"
+    "https://github.com/davidsmorais/vein/releases/download/v$VERSION/omavein-$VERSION-linux-x86_64.tar.gz"
 fi
 SHA="$(sha256sum "$TARBALL" | cut -d' ' -f1)"
 
@@ -36,6 +36,7 @@ git clone "ssh://aur@aur.archlinux.org/vein-bin.git" "$WORK/vein-bin" 2>/dev/nul
 cd "$WORK/vein-bin"
 
 sed -e "s/^pkgver=.*/pkgver=$VERSION/" \
+    -e 's|/download/${pkgver}/|/download/v${pkgver}/|' \
     -e "s/^sha256sums=.*/sha256sums=('$SHA')/" \
     "$OLDPWD/packaging/aur/PKGBUILD" > PKGBUILD
 if [ "$(id -u)" != "0" ] && command -v makepkg >/dev/null; then
@@ -67,7 +68,7 @@ lines = [
     "\toptdepends = zenity: background picture picker",
     "\toptdepends = xdg-utils: opening files",
     "\tmakedepends = patchelf",
-    f"\tsource = https://github.com/davidsmorais/vein/releases/download/{version}/omavein-{version}-linux-x86_64.tar.gz",
+    f"\tsource = https://github.com/davidsmorais/vein/releases/download/v{version}/omavein-{version}-linux-x86_64.tar.gz",
     f"\tsha256sums = {sha}",
     "",
     "pkgname = vein-bin",

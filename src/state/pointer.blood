@@ -1,0 +1,35 @@
+/// What the pointer is over and what it is doing.
+namespace vein
+
+/// What the pointer is doing between a press and its release.
+pub enum Drag {
+    Idle
+    Press { x: f32, y: f32, path: str, keep: bool }
+    /// A press on the shelf, which becomes a drag of these files.
+    Lift { x: f32, y: f32, paths: Vec<str> }
+    Marquee { x0: f32, y0: f32, x: f32, y: f32, base: Vec<str> }
+    Files { paths: Vec<str>, x: f32, y: f32 }
+    Thumb { grab: f32 }
+    /// The sidebar's edge is being dragged.
+    Side
+}
+
+/// Where dragged files would go if they were let go now.
+pub struct Target {
+    pub dest: str = ""
+    pub spot: Spot = .Nowhere
+}
+
+@derive(Copy, Eq)
+pub enum Spot {
+    Nowhere
+    Row { pane: u64, ix: u64 }
+    Blank { pane: u64 }
+    Tab { pane: u64, ix: u64 }
+    /// A card of the Home page.
+    Card { pane: u64, ix: u64 }
+    /// An entry in a column beside the list.
+    Cell { pane: u64, col: u64, ix: u64 }
+    Side { ix: u64 }
+    Edge
+}

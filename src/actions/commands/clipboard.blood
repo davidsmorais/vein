@@ -1,0 +1,56 @@
+/// Cut, copy and paste, of files and of paths.
+namespace vein
+
+fn App.act_on_clipboard(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) -> bool needs { Nat } {
+    match cmd {
+        .Cut => a.clip_files(true, mut c)
+        .Copy => a.clip_files(false, mut c)
+        .Paste => a.paste(mut c)
+        .CopyPath => a.clip_paths(about, mut c)
+        .CopyHere => {
+            a.clip_text = .Some(a.tab(a.focus).path.clone())
+            a.say(a.t("Folder path copied"), false, mut c)
+        }
+        _ => return false
+    }
+    true
+}
+
+priv fn App.clip_files(mut a: App, cut: bool, mut c: ui.Cmds<Msg>) needs { Nat } {
+    let picked = a.subject()
+    if picked.is_empty() { return }
+    if Nat.clip_set(pack_paths(picked), if cut { 1 } else { 0 }) != 0 {
+        a.say(a.t("Couldn't reach the clipboard"), true, mut c)
+        return
+    }
+    a.say(a.f(if cut { "Cut {}" } else { "Copied {}" }, [a.items(picked.len())]), false, mut c)
+    a.cut = if cut { move picked } else { [] }
+}
+
+priv fn App.paste(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
+    let here = a.tab(a.focus).path.clone()
+    let h = Nat.clip_get()
+    let raw: Vec<u8> = if h == 0 { [] } else { take_blob(h) }
+    let paths: Vec<str> = if raw.is_empty() { [] } else { unpack_paths(raw, 1) }
+    if paths.is_empty() {
+        a.say(a.t("There are no files on the clipboard"), false, mut c)
+        return
+    }
+    for q in paths { if is_within(here, q) {
+        a.say(a.f("Can't put {} inside itself", [base_name(q)]), true, mut c)
+        return
+    } }
+    let moving = raw[0] != 0
+    if moving {
+        Nat.clip_clear()
+        a.cut = []
+    }
+    a.transfer(paths, here, moving, mut c)
+}
+
+priv fn App.clip_paths(mut a: App, about: str, mut c: ui.Cmds<Msg>) {
+    let picked = a.subject()
+    let text = if !about.is_empty() { about.clone() } else if picked.is_empty() { a.tab(a.focus).path.clone() } else { std.text.join(picked, if std.os.windows() { "\r\n" } else { "\n" }) }
+    a.clip_text = .Some(move text)
+    a.say(a.t(if picked.len() > 1 && about.is_empty() { "Paths copied" } else { "Path copied" }), false, mut c)
+}

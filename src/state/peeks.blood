@@ -1,0 +1,26 @@
+/// Folders that are shown beside the one in a tab: in the tree, the columns and the path box.
+namespace vein
+
+pub struct Peek {
+    pub entries: Vec<Entry> = []
+    /// Its listing is on the way.
+    pub waiting: bool = true
+    pub error: u32 = 0
+}
+
+/// Asks for a fresh listing of `path`. What was known stays on show until it arrives.
+pub fn App.peek(mut a: App, path: str) {
+    if a.peeks.get_view_str(path) is .None { a.peeks.insert(path.clone(), Peek {}) }
+    a.reqs.push(.Peek { path: path.clone() })
+}
+
+pub fn App.peeked(mut a: App, path: str, move entries: Vec<Entry>, error: u32) {
+    entries.sort_by { x, y => compare(x, y, Sort {}) }
+    a.peeks.insert(path.clone(), Peek { entries: move entries, waiting: false, error })
+}
+
+/// The folders directly in `path`, as far as they are known.
+pub fn App.subfolders(a: App, path: str) -> Vec<Entry> {
+    let .Some(k) = a.peeks.get_view_str(path) else { return [] }
+    [e.clone() for e in k.entries if e.is_dir() && (a.hidden || !e.hidden)]
+}

@@ -1,0 +1,145 @@
+/// What a file job is asked to do and what it reports back.
+namespace vein
+
+/// What to do when the destination already has something with that name.
+@derive(Copy, Eq)
+pub enum Clash { KeepBoth, Replace, Skip }
+
+/// One reversible thing a job did.
+pub enum Step {
+    Moved { from: str, to: str }
+    Created(str)
+    /// In the Recycle Bin, where it now lies at `kept`.
+    Binned { from: str, kept: str }
+}
+
+pub enum Job {
+    Copy { sources: Vec<str>, dest: str, clash: Clash }
+    Move { sources: Vec<str>, dest: str, clash: Clash }
+    Trash { paths: Vec<str> }
+    Erase { paths: Vec<str> }
+    Undo { label: str, steps: Vec<Step> }
+    /// Undoes an undo.
+    Redo { label: str, steps: Vec<Step> }
+    /// Puts things from the Recycle Bin back where they were: each path in the bin and then its old one.
+    Restore { pairs: Vec<str> }
+    /// Deletes things in the bin for good; with no paths, everything in it.
+    Purge { paths: Vec<str> }
+    /// Unpacks an archive into a folder. Empty `members` unpacks all of it.
+    Extract { archive: str, members: Vec<str>, dest: str }
+}
+
+/// Whether a job was new work or went over an earlier one, which decides where its steps are kept.
+@derive(Copy, Eq)
+pub enum Turn { Done, Undone, Redone }
+
+pub struct Report {
+    /// Past tense, for the toast: `Copied 3 items`.
+    pub summary: str = ""
+    /// What Ctrl+Z will offer to reverse: `copy of 3 items`.
+    pub label: str = ""
+    pub steps: Vec<Step> = []
+    pub failures: Vec<str> = []
+    pub cancelled: bool = false
+    /// Where the results landed, so the view can select them.
+    pub landed: Vec<str> = []
+    pub done: u64 = 0
+    pub turn: Turn = .Done
+    pub lang: Lang = .English
+}
+
+fn Report.fail_with(mut r: Report, path: str, code: u32) {
+    if code == ERR_CANCELLED || code == ERR_ABORTED {
+        r.cancelled = true
+        return
+    }
+    r.failures.push("${base_name(path)}: ${error_in(r.lang, code)}")
+}
+
+priv fn stopped(mut r: Report) -> bool needs { Nat } {
+    if Nat.cancelled() != 0 { r.cancelled = true }
+    r.cancelled
+}
+
+/// `3 items`, as many as the job managed.
+priv fn Report.tally(r: Report) -> str { count_in(r.lang, r.done, "item", "items") }
+
+priv fn Report.sum_up(mut r: Report, summary: str, label: str) {
+    r.summary = fill_in(r.lang, summary, [r.tally()])
+    r.label = fill_in(r.lang, label, [r.tally()])
+}
+
+pub fn run_job(job: Job, lang: Lang = .English) -> Report needs { Nat, std.sys.Process } {
+    let r = Report { lang }
+    match job {
+        .Copy { sources, dest, clash } => {
+            transfer_all(sources, dest, false, clash, mut r)
+            r.sum_up("Copied {}", "copy of {}")
+        }
+        .Move { sources, dest, clash } => {
+            transfer_all(sources, dest, true, clash, mut r)
+            r.sum_up("Moved {}", "move of {}")
+        }
+        .Trash { paths } => {
+            delete_all(paths, false, mut r)
+            r.sum_up("Sent {} to the ${bin_name()}", "deletion of {}")
+        }
+        .Erase { paths } => {
+            delete_all(paths, true, mut r)
+            r.sum_up("Permanently deleted {}", "")
+        }
+        .Extract { archive, members, dest } => {
+            extract_archive(archive.clone(), members.view_of(), dest.clone(), mut r)
+            let whole = r.done == 0 && r.failures.is_empty()
+            r.summary = if whole { fill_in(lang, "Extracted to {}", [base_name(dest)]) } else { fill_in(lang, "Extracted {} to {}", [r.tally(), base_name(dest)]) }
+            r.label = fill_in(lang, "extraction to {}", [base_name(dest)])
+        }
+        .Undo { label, steps } => {
+            go_back(steps, mut r)
+            r.turn = .Undone
+            r.summary = fill_in(lang, "Undid {}", [label.clone()])
+            r.label = label.clone()
+        }
+        .Redo { label, steps } => {
+            go_back(steps, mut r)
+            r.turn = .Redone
+            r.summary = fill_in(lang, "Redid {}", [label.clone()])
+            r.label = label.clone()
+        }
+        .Restore { pairs } => {
+            for i in 0..pairs.len() / 2 { unbin(pairs[2 * i], pairs[2 * i + 1], mut r) }
+            r.sum_up("Restored {}", "restoring {}")
+        }
+        .Purge { paths } => {
+            purge(paths, mut r)
+            r.sum_up(if paths.is_empty() { "The ${bin_name()} is empty" } else { "Permanently deleted {}" }, "")
+        }
+    }
+    r
+}
+
+/// Reverses `steps`, the last one first. The report's own steps lead back again.
+priv fn go_back(steps: [Step], mut r: Report) needs { Nat } {
+    let made: Vec<str> = []
+    for i in 0..steps.len() {
+        match steps[steps.len() - 1 - i] {
+            .Created(p) => if exists(p) { made.push(p.clone()) }
+            .Binned { from, kept } => unbin(kept, from, mut r)
+            .Moved { from, to } => move_back(from, to, mut r)
+        }
+    }
+    if !made.is_empty() { delete_all(made, false, mut r) }
+}
+
+priv fn move_back(from: str, to: str, mut r: Report) needs { Nat } {
+    if exists(from) && !same_path(from, to) {
+        r.fail_with(from, ERR_EXISTS)
+        return
+    }
+    // A merged folder may have been removed once it was empty.
+    if parent(from) is .Some(dir) { make_dirs(dir) }
+    if place(to, from, true, mut r) {
+        r.steps.push(.Moved { from: to.clone(), to: from.clone() })
+        r.landed.push(from.clone())
+    }
+}

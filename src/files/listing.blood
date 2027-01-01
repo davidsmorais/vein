@@ -1,0 +1,74 @@
+/// Reading folders from disk.
+namespace vein
+
+/// Reads the records written by `vein_list`.
+pub fn parse_listing(raw: [u8], dir: str) -> Vec<Entry> {
+    let out: Vec<Entry> = []
+    let at: u64 = 0
+    while at + 21 <= raw.len() {
+        let flags = raw[at]
+        let size = read_le(raw, at + 1, 8)
+        let ns = read_le(raw, at + 9, 8)
+        let n = read_le(raw, at + 17, 4)
+        at += 21
+        if at + n > raw.len() { break }
+        let name = utf8(raw[at..at + n])
+        at += n
+        let is_dir = (flags & 1) != 0
+        out.push(Entry {
+            path: join(dir, name)
+            kind: if is_dir { .Folder } else { kind_of(name) }
+            name: move name
+            size: if is_dir { 0 } else { size }
+            modified: ns.to_i64()
+            hidden: (flags & 2) != 0
+            link: (flags & 4) != 0
+        })
+    }
+    out
+}
+
+pub fn exists(p: str) -> bool needs { Nat } { Nat.kind(p) != 0 }
+
+priv fn is_real_dir(p: str) -> bool needs { Nat } { (Nat.kind(p) & 6) == 2 }
+
+/// The entries of `dir`, or the errno.
+pub fn read_dir(dir: str) -> Result<Vec<Entry>, u32> needs { Nat } {
+    let err: u32 = 0
+    let h = Nat.list(dir, mut err)
+    if h == 0 { return .Err(err) }
+    .Ok(parse_listing(take_blob(h), dir))
+}
+
+/// The same for a listing that `Nat.list_begin` started.
+pub fn read_end(asked: u64, dir: str) -> Result<Vec<Entry>, u32> needs { Nat } {
+    let err: u32 = 0
+    let h = Nat.list_end(asked, mut err)
+    if h == 0 { return .Err(err) }
+    .Ok(parse_listing(take_blob(h), dir))
+}
+
+
+/// Total bytes below `paths`, without following links.
+pub fn measure(paths: [str]) -> u64 needs { Nat } {
+    let total: u64 = 0
+    let todo: Vec<str> = []
+    for p in paths {
+        if is_real_dir(p) { todo.push(p.clone()) } else if parent(p) is .Some(dir) {
+            // Sizes come from the parent listing, the same numbers the window shows.
+            if read_dir(dir) is .Ok(es) {
+                for e in es { if same_path(e.path, p) { total += e.size } }
+            }
+        }
+    }
+    while todo.try_pop() is .Some(dir) {
+        if Nat.cancelled() != 0 { return total }
+        if read_dir(dir) is .Ok(es) {
+            for e in es {
+                if e.link { continue }
+                if e.is_dir() { todo.push(e.path.clone()) } else { total += e.size }
+            }
+        }
+    }
+    total
+}

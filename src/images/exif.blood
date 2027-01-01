@@ -1,0 +1,64 @@
+/// Phones store photos sideways and say so in an EXIF tag.
+namespace vein
+
+/// The EXIF orientation of a JPEG, 1 to 8. Phones store photos sideways and rely on this tag.
+pub fn exif_orientation(b: [u8]) -> u64 {
+    if b.len() < 4 || b[0] != 0xFF || b[1] != 0xD8 { return 1 }
+    let at: u64 = 2
+    while at + 4 <= b.len() && b[at] == 0xFF {
+        let marker = b[at + 1]
+        let n = b[at + 2].to_u64() * 256 + b[at + 3].to_u64()
+        if marker == 0xDA || n < 2 || at + 2 + n > b.len() { return 1 }
+        if marker == 0xE1 && n >= 16 && b[at + 4] == 'E' && b[at + 5] == 'x' && b[at + 6] == 'i' && b[at + 7] == 'f' {
+            return tiff_orientation(b[at + 10..at + 2 + n])
+        }
+        at += 2 + n
+    }
+    1
+}
+
+priv fn tiff_orientation(t: [u8]) -> u64 {
+    if t.len() < 8 { return 1 }
+    let little = t[0] == 'I'
+    let dir = tiff_num(t, 4, 4, little)
+    if dir + 2 > t.len() { return 1 }
+    let count = tiff_num(t, dir, 2, little)
+    for i in 0..count {
+        let e = dir + 2 + i * 12
+        if e + 12 > t.len() { return 1 }
+        if tiff_num(t, e, 2, little) == 0x0112 {
+            let v = tiff_num(t, e + 8, 2, little)
+            return if v >= 1 && v <= 8 { v } else { 1 }
+        }
+    }
+    1
+}
+
+priv fn tiff_num(t: [u8], at: u64, n: u64, little: bool) -> u64 {
+    let out: u64 = 0
+    for i in 0..n { out = out * 256 + t[if little { at + n - 1 - i } else { at + i }].to_u64() }
+    out
+}
+
+pub fn oriented(move p: Pixels, turn: u64) -> Pixels {
+    if turn <= 1 || turn > 8 { return p }
+    let (w, h) = if turn >= 5 { (p.h, p.w) } else { (p.w, p.h) }
+    let out = Vec.filled<u8>(w * h * 4, 0)
+    for y in 0..h {
+        for x in 0..w {
+            let (sx, sy) = match turn {
+                2 => (p.w - 1 - x, y)
+                3 => (p.w - 1 - x, p.h - 1 - y)
+                4 => (x, p.h - 1 - y)
+                5 => (y, x)
+                6 => (y, p.h - 1 - x)
+                7 => (p.w - 1 - y, p.h - 1 - x)
+                _ => (p.w - 1 - y, x)
+            }
+            let s = (sy * p.w + sx) * 4
+            let d = (y * w + x) * 4
+            for k in 0..4u64 { out[d + k] = p.rgba[s + k] }
+        }
+    }
+    Pixels { w, h, rgba: move out }
+}

@@ -1,0 +1,86 @@
+/// Reading the entries that `vein_shell_take` gives.
+namespace vein
+
+// The flags of a record, in step with win/desktop/shell_menu.c.
+const IS_LINE: u8 = 1
+const IS_OPEN: u8 = 2
+const IS_CLOSE: u8 = 4
+const IS_OFF: u8 = 8
+const IS_TICKED: u8 = 16
+
+/// Entries that the menu of this program already has.
+const KNOWN_VERBS: [str; 9] = ["open", "openas", "cut", "copy", "paste", "delete", "rename", "properties", "copyaspath"]
+
+priv struct Reading {
+    at: u64 = 0
+    pictures: Vec<Pixels> = []
+}
+
+/// One record, see `put_record` in the C file.
+priv struct Record {
+    flags: u8
+    id: u32
+    /// Counted from 1, 0 for none.
+    picture: u64
+    label: str
+    verb: str
+}
+
+pub fn read_shell_menu(raw: [u8]) -> (Vec<MenuItem>, Vec<Pixels>) {
+    let r = Reading {}
+    let items = read_level(raw, mut r, "")
+    (move items, move r.pictures)
+}
+
+/// The entries up to the end of a submenu. `trail` is the way to it, for keys.
+priv fn read_level(raw: [u8], mut r: Reading, trail: str) -> Vec<MenuItem> {
+    let items: Vec<MenuItem> = []
+    while read_record(raw, mut r) is .Some(e) {
+        if (e.flags & IS_CLOSE) != 0 { break }
+        if (e.flags & IS_LINE) != 0 {
+            // Never first, and never two in a row.
+            if !items.is_empty() && !(items[items.len() - 1] is .Line) { items.push(.Line) }
+            continue
+        }
+        if (e.flags & IS_OPEN) != 0 {
+            let inner = read_level(raw, mut r, "$trail${e.label}/")
+            if !inner.is_empty() { items.push(.More { label: e.label, glyph: .None, picture: e.picture, items: move inner, native: false }) }
+            continue
+        }
+        if trail.is_empty() && is_known(e.verb) { continue }
+        items.push(.Do(Act {
+            label: e.label.clone()
+            deed: .Shell(e.id)
+            on: (e.flags & IS_OFF) == 0
+            ticked: (e.flags & IS_TICKED) != 0
+            picture: e.picture
+            pin: if e.verb.is_empty() { "$trail${e.label}" } else { e.verb.clone() }
+        }))
+    }
+    if !items.is_empty() && items[items.len() - 1] is .Line { let _ = items.try_pop() }
+    items
+}
+
+priv fn is_known(verb: str) -> bool {
+    let small = std.text.lower(verb)
+    for k in KNOWN_VERBS { if k == small { return true } }
+    false
+}
+
+/// The next record, or nothing at the end or when the rest is damaged.
+priv fn read_record(raw: [u8], mut r: Reading) -> Option<Record> {
+    let at = r.at
+    if at + 13 > raw.len() { return .None }
+    let (w, h) = (read_le(raw, at + 5, 4), read_le(raw, at + 9, 4))
+    let texts = at + 13 + w * h * 4
+    if texts > raw.len() { return .None }
+    let picture: u64 = 0
+    if w > 0 {
+        r.pictures.push(Pixels { w, h, rgba: [b for b in raw[at + 13..texts]] })
+        picture = r.pictures.len()
+    }
+    let (label, next) = text_at(raw, texts)
+    let (verb, end) = text_at(raw, next)
+    r.at = end
+    .Some(Record { flags: raw[at], id: read_le(raw, at + 1, 4).to_u32(), picture, label, verb })
+}

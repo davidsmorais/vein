@@ -1,0 +1,72 @@
+/// Unpacking archives.
+namespace vein
+
+/// The one archive an extraction would act on, the members in play and the folder beside it.
+fn App.extract_one(a: App) -> Option<(str, Vec<str>, str)> {
+    let t = a.tab(a.focus)
+    if archive_split(t.path.clone()) is .Some((file, _)) {
+        let members: Vec<str> = []
+        for q in t.chosen() {
+            if archive_split(q.clone()) is .Some((f, inner)) && same_path(f.clone(), file.clone()) && !inner.is_empty() { members.push(move inner) }
+        }
+        return .Some((file.clone(), move members, parent(file.clone()) ?? "/"))
+    }
+    let archives: Vec<str> = []
+    for i in t.shown {
+        let e = t.entries[i].clone()
+        if !e.is_dir() && t.picked.contains(e.path.clone()) && is_archive_name(e.name.clone()) { archives.push(e.path.clone()) }
+    }
+    if archives.len() == 1 { return .Some((archives[0].clone(), [], t.path.clone())) }
+    .None
+}
+
+fn App.extract_here(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
+    if a.pick.is_some() { return }
+    let p = a.focus
+    let here = a.tab(p).path.clone()
+    if archive_split(here.clone()) is .Some((_, _)) {
+        let .Some((file, members, dest)) = a.extract_one() else { return }
+        let what = if members.is_empty() { base_name(file.clone()) } else { a.items(members.len()) }
+        a.run(.Extract { archive: file, members: move members, dest: dest.clone() }, a.f("Extracting {} to {}", [what, base_name(dest)]), mut c)
+        return
+    }
+    let archives: Vec<str> = []
+    for q in a.subject() {
+        if a.tab(p).index_of(q.clone()) is .Some(ix) {
+            if !a.tab(p).at(ix).is_dir() && is_archive_name(a.tab(p).at(ix).name.clone()) { archives.push(q.clone()) }
+        }
+    }
+    if archives.is_empty() {
+        a.say("Select a compressed folder first", true, mut c)
+        return
+    }
+    for file in archives {
+        let stem = split_name(base_name(file.clone()), false).0
+        let folder = join(here.clone(), free_name(stem, true) { n => exists(join(here.clone(), n)) })
+        a.run(.Extract { archive: file.clone(), members: [], dest: folder.clone() }, a.f("Extracting {} to {}", [base_name(file.clone()), base_name(folder)]), mut c)
+    }
+}
+
+fn App.extract_to(mut a: App, mut c: ui.Cmds<Msg>) {
+    if a.pick.is_some() { return }
+    let .Some((file, members, dest)) = a.extract_one() else {
+        a.say("Select one compressed folder first", true, mut c)
+        return
+    }
+    let field = ui.TextField {}
+    field.set(dest)
+    a.ask = .Extract { archive: file, members: move members, field: move field }
+    a.look.state = .Off
+    c.focus(focus_extract())
+}
+
+fn App.finish_extract(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat, std.sys.Env } {
+    let .Extract { archive, members, field } = std.mem.replace(mut a.ask, .Nothing) else { return }
+    let dest = expand_tilde(tidy_path(field.value.clone()))
+    if dest.is_empty() {
+        a.say("Type where the files should go first", true, mut c)
+        return
+    }
+    let what = if members.is_empty() { base_name(archive.clone()) } else { a.items(members.len()) }
+    a.run(.Extract { archive: move archive, members: move members, dest: dest.clone() }, a.f("Extracting {} to {}", [what, base_name(dest)]), mut c)
+}

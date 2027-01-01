@@ -1,0 +1,18 @@
+/// The menu behind the taskbar button. A no-op on Linux.
+namespace vein
+
+const JUMP_FAVOURITES: u64 = 7
+const JUMP_RECENT: u64 = 5
+
+/// Asks for a new jump list when the folders on it changed. A no-op on Linux.
+pub fn App.refresh_jump(mut a: App) {
+    let favourites = [f.clone() for f in a.favourites if !has_path(a.unlisted, f)]
+    favourites.truncate(JUMP_FAVOURITES)
+    let recent = [q.clone() for q in a.recent if !a.is_pinned(q)]
+    recent.truncate(JUMP_RECENT)
+    let words = [a.t(w) for w in ["Favourites", "Recent", "New window", "Open another VeinExplorer window"]]
+    let key = "${words[0]}|${std.text.join(favourites, "|")}||${std.text.join(recent, "|")}"
+    if key == a.jump_key { return }
+    a.jump_key = move key
+    a.reqs.push(.Jump { favourites: move favourites, recent: move recent, words: move words })
+}

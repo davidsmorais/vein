@@ -1,0 +1,16 @@
+/// Copies, moves and everything else that changes files.
+namespace vein
+
+/// `lang` holds the language to report in, as `lang_at` counts them.
+pub fn job_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>, lang: std.sync.Atomic<u64>) needs { Nat, std.sys.Process } {
+    while (try inbox.recv()).ok() is .Some(req) {
+        let .Run(job) = move req else { continue }
+        Nat.progress_reset()
+        let total = match job {
+            .Copy { sources, .. } | .Move { sources, .. } => measure(sources)
+            _ => 0
+        }
+        tell(out, .Began { total })
+        tell(out, .Finished(run_job(job, lang_at(lang.load(.Acquire)))))
+    }
+}

@@ -1,0 +1,250 @@
+/// Presses, drags and hovering.
+namespace vein
+
+const EDGE: f32 = 28.0
+
+fn App.down(mut a: App, x: f32, y: f32, press: Press, clicks: u32, ctrl: bool, shift: bool, mut c: ui.Cmds<Msg>) needs { Nat } {
+    a.look.state = .Off
+    a.typing = .None
+    a.finish_rename(mut c)
+    let spot = a.spot_at(x, y)
+    match spot {
+        .Edge => if press is .Left {
+            // A double click puts the sidebar back to its usual width.
+            if clicks == 2 { a.resize_side(SIDE_W) } else { a.drag = .Side }
+        }
+        .Nowhere => for p in 0..a.panes.len() {
+            let r = a.pane_rect(p)
+            if !r.contains(x, y) { continue }
+            a.focus = p
+            // The + after the last tab.
+            let end = r.x + a.tab_width(p) * a.panes[p].tabs.len().to_f32()
+            if y < r.y + a.tabs_h() && x >= end && x < end + 36.0 && press is .Left {
+                a.act(.NewTab, "", mut c)
+                return
+            }
+        }
+        .Side { .. } => a.press_side(spot, x, y, press, shift, mut c)
+        .Tab { pane, ix } => {
+            let right = a.pane_rect(pane).x + a.tab_width(pane) * (ix + 1).to_f32()
+            if press is .Middle || (press is .Left && x > right - 26.0 && a.can_close(pane)) { a.close_tab(pane, ix) } else if press is .Left { a.show_tab(pane, ix) }
+        }
+        .Card { pane, ix } => {
+            a.focus = pane
+            let path = a.home_path(pane, ix)
+            match press {
+                .Left => a.go(pane, path)
+                .Middle => a.open_tab(pane, path)
+                .Right => a.open_menu(spot, x, y, shift)
+            }
+        }
+        .Cell { pane, col, ix } => a.press_cell(pane, col, ix, x, y, press, shift)
+        .Blank { pane } | .Row { pane, .. } => {
+            a.focus = pane
+            let r = a.list_rect(pane)
+            if press is .Left && x > r.right() - 12.0 && a.tab(pane).thumb(r) is .Some((top, h)) {
+                let at = y - r.y - top
+                a.drag_pane = pane
+                a.drag = .Thumb { grab: if at >= 0.0 && at <= h { at } else { h / 2.0 } }
+                a.drag_to(x, y, ctrl, shift, mut c)
+                return
+            }
+            let hit = if spot is .Row { ix, .. } { a.tab(pane).row_at(x - r.x, y - r.y, r) } else { Option<(u64, bool)>.None }
+            let .Some((ix, on_item)) = hit else {
+                if !ctrl && !shift { a.panes[pane].tabs[a.panes[pane].active].pick_none() }
+                if press is .Right { a.open_menu(.Blank { pane }, x, y, shift) } else if press is .Left {
+                    a.drag_pane = pane
+                    a.drag = .Press { x, y, path: "", keep: false }
+                }
+                return
+            }
+            let path = a.tab(pane).at(ix).path.clone()
+            let dir = a.tab(pane).at(ix).is_dir()
+            if press is .Left && dir && !is_archive_path(path.clone()) && a.tab(pane).on_droplet(x - r.x, r) {
+                a.toggle_pin(path)
+                return
+            }
+            let at = a.panes[pane].active
+            match press {
+                .Middle => if dir { a.open_tab(pane, path.clone()) } else if is_archive_name(base_name(path.clone())) && !is_archive_path(a.tab(pane).path.clone()) { a.open_tab(pane, archive_root(path.clone())) }
+                .Right => {
+                    if !a.panes[pane].tabs[at].picked.contains(path) { a.panes[pane].tabs[at].pick_only(path) }
+                    a.open_menu(spot, x, y, shift)
+                }
+                .Left => {
+                    if clicks == 2 && !ctrl && !shift {
+                        a.panes[pane].tabs[at].pick_only(path)
+                        a.open_row(ix, mut c)
+                        return
+                    }
+                    let had = a.panes[pane].tabs[at].picked.contains(path)
+                    if shift { a.panes[pane].tabs[at].pick_to(ix, ctrl) } else if ctrl { a.panes[pane].tabs[at].toggle(path) } else if !had { a.panes[pane].tabs[at].pick_only(path) }
+                    a.drag_pane = pane
+                    // Pressing a selected item may start a drag of them all, so the selection
+                    // only shrinks to this one when the button comes up without moving.
+                    a.drag = .Press { x, y, path: if (on_item || had) && !is_archive_path(a.tab(pane).path.clone()) { path.clone() } else { "" }, keep: !had || ctrl || shift }
+                }
+            }
+        }
+    }
+}
+
+fn App.drag_to(mut a: App, x: f32, y: f32, ctrl: bool, shift: bool, mut c: ui.Cmds<Msg>) needs { Nat } {
+    let p = std.num.min(a.drag_pane, a.panes.len() - 1)
+    let r = a.list_rect(p)
+    let next: Drag = match a.drag {
+        .Idle => return
+        .Side => {
+            a.resize_side(x)
+            return
+        }
+        .Press { x: x0, y: y0, path, keep } => {
+            if std.f32.abs(x - x0) < 5.0 && std.f32.abs(y - y0) < 5.0 { return }
+            if path.is_empty() {
+                let scroll = a.tab(p).scroll
+                c.after(std.time.millis(30), .Tick)
+                .Marquee { x0: x0 - r.x, y0: y0 - r.y + scroll, x, y, base: if ctrl { a.tab(p).chosen() } else { [] } }
+            } else {
+                if !a.tab(p).picked.contains(path) { a.panes[p].tabs[a.panes[p].active].pick_only(path) }
+                c.after(std.time.millis(30), .Tick)
+                .Files { paths: a.tab(p).chosen(), x, y }
+            }
+        }
+        .Lift { x: x0, y: y0, paths } => {
+            if std.f32.abs(x - x0) < 5.0 && std.f32.abs(y - y0) < 5.0 { return }
+            c.after(std.time.millis(30), .Tick)
+            .Files { paths: paths.clone(), x, y }
+        }
+        .Marquee { x0, y0, base, .. } => .Marquee { x0, y0, x, y, base: base.clone() }
+        .Files { paths, .. } => .Files { paths: paths.clone(), x, y }
+        .Thumb { grab } => {
+            let at = a.panes[p].active
+            a.edit(p, at) { mut t =>
+                if t.thumb(r) is .Some((_, h)) && r.h > h { t.scroll = (y - r.y - grab) / (r.h - h) * t.scroll_max(r) }
+                t.clamp_scroll(r)
+            }
+            return
+        }
+    }
+    a.drag = move next
+    if a.drag is .Marquee { .. } { a.sweep() }
+    let out: Option<Vec<str>> = if a.drag is .Files { paths, .. } { .Some(paths.clone()) } else { .None }
+    if out is .Some(paths) {
+        if a.hand_over(mut c) { return }
+        let t = a.target_at(x, y, paths)
+        a.aim(move t, mut c)
+    }
+}
+
+/// Turns a drag that is leaving the window into a Windows drag, which any program accepts. Answers
+/// whether the drag inside this window is over.
+fn App.hand_over(mut a: App, mut c: ui.Cmds<Msg>) -> bool needs { Nat } {
+    let paths: Vec<str> = if a.drag is .Files { paths, .. } { paths.clone() } else { return false }
+    let how = Nat.drag_leaving()
+    if how == 0 { return false }
+    a.drag = .Idle
+    a.target = Target {}
+    if how == 1 {
+        let err = Nat.drag_out(pack_paths(paths))
+        if err != 0 { a.say(a.f("Couldn't start the drag: {}", [a.error(err)]), true, mut c) }
+        for q in 0..a.panes.len() { a.reload(q) }
+    }
+    true
+}
+
+/// Selects what the box covers, on top of what Ctrl kept.
+fn App.sweep(mut a: App) {
+    let p = std.num.min(a.drag_pane, a.panes.len() - 1)
+    let r = a.list_rect(p)
+    let (x0, y0, x, y, base) = match a.drag {
+        .Marquee { x0, y0, x, y, base } => (x0, y0, x, y, base.clone())
+        _ => return
+    }
+    let at = a.panes[p].active
+    a.panes[p].tabs[at].sweep(x0, y0, x - r.x, y - r.y, base, r.w)
+}
+
+fn Tab.sweep(mut t: Tab, x0: f32, y0: f32, x: f32, y: f32, base: [str], width: f32) {
+    let rows = t.rows_in(x0, y0, x, y + t.scroll, width)
+    t.pick_none()
+    for b in base { let _ = t.picked.insert(b.clone()) }
+    for i in rows { let _ = t.picked.insert(t.at(i).path.clone()) }
+    if !rows.is_empty() {
+        t.cursor = t.at(rows[rows.len() - 1]).path.clone()
+        t.anchor = t.at(rows[0]).path.clone()
+    }
+}
+
+/// Moves the drop highlight. Resting on a tab brings that tab forward.
+fn App.aim(mut a: App, move t: Target, mut c: ui.Cmds<Msg>) {
+    if t.spot != a.target.spot {
+        a.target_seq = a.id()
+        if t.spot is .Tab { .. } { c.after(std.time.millis(650), .Spring { seq: a.target_seq }) }
+    }
+    a.target = move t
+}
+
+fn App.up(mut a: App, x: f32, y: f32, ctrl: bool, shift: bool, mut c: ui.Cmds<Msg>) needs { Nat } {
+    let p = std.num.min(a.drag_pane, a.panes.len() - 1)
+    let was = std.mem.replace(mut a.drag, .Idle)
+    match was {
+        .Press { path, keep, .. } => if !keep && !path.is_empty() { a.panes[p].tabs[a.panes[p].active].pick_only(path) }
+        .Files { paths, .. } => {
+            let t = a.target_at(x, y, paths)
+            a.target = Target {}
+            if !t.dest.is_empty() { a.land(paths, t.dest, shift || (!ctrl && moves_by_default(paths, t.dest)), mut c) }
+        }
+        _ => {}
+    }
+}
+
+/// Runs while dragging or while a file job is going: scrolls near an edge, refreshes progress.
+fn App.tick(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
+    // Nothing reports the pointer once another window has it, so look for it here as well.
+    if a.hand_over(mut c) { return }
+    let at: Option<(f32, f32)> = match a.drag {
+        .Marquee { x, y, .. } | .Files { x, y, .. } => .Some((x, y))
+        _ => .None
+    }
+    if at is .Some((x, y)) {
+        for p in 0..a.panes.len() {
+            let r = a.list_rect(p)
+            let boxing = a.drag is .Marquee { .. }
+            if if boxing { p != a.drag_pane } else { !r.contains(x, y) } { continue }
+            let by: f32 = if y < r.y + EDGE { -14.0 } else if y > r.bottom() - EDGE { 14.0 } else { 0.0 }
+            if by != 0.0 {
+                let at = a.panes[p].active
+                a.edit(p, at) { mut t =>
+                    t.scroll += by
+                    t.clamp_scroll(r)
+                }
+                if boxing { a.sweep() }
+            }
+        }
+        c.after(std.time.millis(30), .Tick)
+    } else if a.jobs > 0 {
+        a.job_done = Nat.progress_done()
+        c.after(std.time.millis(120), .Tick)
+    }
+}
+
+/// Follows the pointer: row highlight, and the image preview after a short rest.
+fn App.hover_at(mut a: App, x: f32, y: f32, mut c: ui.Cmds<Msg>) {
+    let spot = a.spot_at(x, y)
+    if spot == a.hover { return }
+    a.hover = spot
+    let quick = a.look.state is .Ready
+    a.look.state = .Off
+    if a.menu.is_some() || a.renaming.is_some() || !a.previews { return }
+    if spot is .Row { pane, ix } {
+        let e = a.tab(pane).at(ix)
+        if e.is_dir() || !can_preview(e.name) { return }
+        let path = e.path.clone()
+        a.look.x = x
+        a.look.y = y
+        a.look.path = move path
+        a.look.seq = a.id()
+        a.look.state = .Waiting
+        c.after(std.time.millis(if quick { 90 } else { 350 }), .Peek { seq: a.look.seq })
+    }
+}

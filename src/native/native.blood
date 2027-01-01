@@ -1,0 +1,156 @@
+/// The native side: a thin service over the C files in `win/` or `linux/vein_linux.c`, and the reading of what it sends.
+namespace vein
+
+pub shareable extern service Nat {
+    fn blob_len(h: u64) -> u64 = "vein_blob_len"
+    fn blob_take(h: u64, mut out: [u8]) = "vein_blob_take"
+    fn start(host: u64) -> u32 = "vein_start"
+    fn stop() = "vein_stop"
+    fn wake() = "vein_wake"
+    fn wake_ack() = "vein_wake_ack"
+    fn list(path: [u8], mut err: u32) -> u64 = "vein_list"
+    /// The same in steps, so that a drive that does not answer holds up nobody; see win/files/listing.c.
+    fn list_begin(path: [u8]) -> u64 = "vein_list_begin"
+    fn list_wait(h: u64, ms: u32) -> u32 = "vein_list_wait"
+    fn list_end(h: u64, mut err: u32) -> u64 = "vein_list_end"
+    fn kind(path: [u8]) -> u32 = "vein_kind"
+    /// The first bytes of a file that is really on this computer.
+    fn read_head(path: [u8], most: u32) -> u64 = "vein_read_head"
+    fn places() -> u64 = "vein_places"
+    fn drives() -> u64 = "vein_drives"
+    fn progress_reset() = "vein_progress_reset"
+    fn progress_done() -> u64 = "vein_progress_done"
+    fn cancel() = "vein_cancel"
+    fn cancelled() -> u32 = "vein_cancelled"
+    fn copy_file(from: [u8], to: [u8]) -> u32 = "vein_copy_file"
+    /// Many files at a time; see win/files/copy.c for what they answer.
+    fn copy_tree(from: [u8], to: [u8]) -> u64 = "vein_copy_tree"
+    fn copy_files(pairs: [u8]) -> u64 = "vein_copy_files"
+    fn erase(paths: [u8]) -> u64 = "vein_erase"
+    /// Working out how much a folder holds, and giving that up; see win/files/folder_size.c.
+    fn folder_size(path: [u8], turn: u32) -> u64 = "vein_folder_size"
+    fn size_turn() -> u32 = "vein_size_turn"
+    fn size_stop() = "vein_size_stop"
+    /// The names of everything on this computer; see win/files/name_index.c. 0 where there is no index.
+    fn index_open() -> u64 = "vein_index_open"
+    fn index_close(h: u64) = "vein_index_close"
+    fn index_forget() = "vein_index_forget"
+    fn index_growing(h: u64) -> u32 = "vein_index_growing"
+    fn index_find(h: u64, needle: [u8], hidden: u32, most: u32, mut at: u64) -> u64 = "vein_index_find"
+    fn move_path(from: [u8], to: [u8]) -> u32 = "vein_move"
+    fn mkdir(path: [u8]) -> u32 = "vein_mkdir"
+    fn remove(path: [u8]) -> u32 = "vein_remove"
+    fn delete(paths: [u8], permanent: u32) -> u32 = "vein_delete"
+    fn bin_list() -> u64 = "vein_bin_list"
+    fn bin_put(paths: [u8]) -> u64 = "vein_bin_put"
+    fn bin_restore(kept: [u8], to: [u8]) -> u32 = "vein_bin_restore"
+    fn bin_erase(paths: [u8]) -> u64 = "vein_bin_erase"
+    fn bin_empty() -> u32 = "vein_bin_empty"
+    fn open(path: [u8], verb: u32) -> u32 = "vein_open"
+    fn terminal(dir: [u8]) -> u32 = "vein_terminal"
+    fn explorer(path: [u8]) -> u32 = "vein_explorer"
+    fn new_file(path: [u8]) -> u32 = "vein_new_file"
+    /// The menu of Windows for some files; see win/desktop/shell_menu.c.
+    fn shell_ask(paths: [u8], how: u32) = "vein_shell_ask"
+    fn shell_take() -> u64 = "vein_shell_take"
+    fn shell_run(id: u32) = "vein_shell_run"
+    fn shell_end() = "vein_shell_end"
+    fn clip_set(paths: [u8], cut: u32) -> u32 = "vein_clip_set"
+    fn clip_get() -> u64 = "vein_clip_get"
+    fn clip_clear() = "vein_clip_clear"
+    /// `words` are its title and the name of the pictures it lists.
+    fn pick_image(words: [u8]) -> u64 = "vein_pick_image"
+    fn caption(light: u32, back: u32, text: u32, see: u32) = "vein_caption"
+    /// The height of the bar that is also the title bar, and the parts of it that take clicks.
+    fn title_bar(height: u32, controls: [i32]) = "vein_title_bar"
+    fn opacity(percent: u32) = "vein_opacity"
+    fn accent() -> u32 = "vein_accent"
+    fn drag_out(paths: [u8]) -> u32 = "vein_drag_out"
+    fn drag_leaving() -> u32 = "vein_drag_leaving"
+    fn drop_poll(mut out: [i32]) = "vein_drop_poll"
+    fn drop_take() -> u64 = "vein_drop_take"
+    fn drop_allow(ok: u32) = "vein_drop_allow"
+    fn running() -> u32 = "vein_running"
+    fn hand_over(path: [u8]) -> u32 = "vein_hand_over"
+    fn inbox_take() -> u64 = "vein_inbox_take"
+    /// `words` are the names of both groups, and of the entry for a new window with its hint.
+    fn jump(favourites: [u8], recent: [u8], words: [u8]) -> u64 = "vein_jump"
+    fn watch(slot: u32, path: [u8]) = "vein_watch"
+    fn watch_take() -> u32 = "vein_watch_take"
+    fn pick_request() -> u64 = "vein_pick_request"
+    fn pick_place(owner: u64) = "vein_pick_place"
+    fn pick_end(code: u32, answer: [u8]) = "vein_pick_end"
+    fn uploads_tidy() = "vein_uploads_tidy"
+    fn clip_has_image() -> u32 = "vein_clip_has_image"
+    fn clip_text() -> u64 = "vein_clip_text"
+    fn clip_image() -> u64 = "vein_clip_image"
+    fn snip() -> u64 = "vein_snip"
+    fn fetch(url: [u8]) -> u64 = "vein_fetch"
+    fn default_state() -> u32 = "vein_default_state"
+    fn default_set(which: u32, on: u32) -> u32 = "vein_default_set"
+    fn default_refresh() = "vein_default_refresh"
+    fn cli_set(on: u32) -> u32 = "vein_cli_set"
+    fn elsewhere(place: [u8]) -> u32 = "vein_elsewhere"
+    fn cwd() -> u64 = "vein_cwd"
+    fn update_check() -> u64 = "vein_update_check"
+    fn update_can() -> u32 = "vein_update_can"
+    fn update_install(version: [u8]) -> u64 = "vein_update_install"
+    fn update_restart() -> u32 = "vein_update_restart"
+    fn update_settle() = "vein_update_settle"
+}
+
+/// The id of the hotkey event `vein_wake` posts, in step with `WAKE_ID` in the C file.
+pub const WAKE_HOTKEY: u32 = 77
+
+/// The bit of `Nat.watch_take` for a drive that was slow and has answered.
+pub const WATCH_DRIVES: u32 = 8
+
+/// The bit for the entries of the menu of Windows.
+pub const WATCH_SHELL: u32 = 16
+
+/// The bits of `Nat.default_state`, in step with `vein_default.c`.
+pub const DEFAULT_FOLDERS: u32 = 1
+
+pub const DEFAULT_DIALOGS: u32 = 2
+pub const DEFAULT_BUILT_IN: u32 = 4
+pub const DEFAULT_CLI: u32 = 8
+
+/// Takes ownership of a blob the C side allocated.
+pub fn take_blob(h: u64) -> Vec<u8> needs { Nat } {
+    let n = Nat.blob_len(h)
+    let out = Vec.filled<u8>(n, 0)
+    Nat.blob_take(h, mut out.items.slice_mut(0, n))
+    out
+}
+
+/// Joins paths the way the C side reads them: each followed by a NUL.
+pub fn pack_paths(paths: [str]) -> Vec<u8> {
+    let b = std.bytes.Bytes.new()
+    for p in paths {
+        b.push_str(p)
+        b.push_byte(0)
+    }
+    std.bytes.Bytes.into_vec(move b)
+}
+
+/// Splits a NUL terminated list, starting at `at`.
+pub fn unpack_paths(raw: [u8], at: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    let start = at
+    for i in at..raw.len() {
+        if raw[i] == 0 {
+            if i > start { out.push(utf8(raw[start..i])) }
+            start = i + 1
+        }
+    }
+    out
+}
+
+/// The C side only sends valid UTF-8, so a bad slice is a bug worth seeing in the window.
+pub fn utf8(raw: [u8]) -> str { std.text.from_utf8_slice(raw) ?? "\u{FFFD}" }
+
+pub fn read_le(raw: [u8], at: u64, bytes: u64) -> u64 {
+    let out: u64 = 0
+    for i in 0..bytes { out |= raw[at + i].to_u64() << (8 * i) }
+    out
+}

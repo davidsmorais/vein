@@ -1,0 +1,182 @@
+/// Everything a menu entry, a button or a key can ask for.
+namespace vein
+
+@derive(Copy, Eq)
+pub enum Cmd {
+    Open
+    OpenTab
+    OpenWith
+    /// Go to the folder of a search result.
+    Reveal
+    Props
+    Cut
+    Copy
+    Paste
+    CopyPath
+    /// The path of the folder on show, whatever is selected.
+    CopyHere
+    Rename
+    /// Unpack an archive to its quick destination, or the selection inside one.
+    ExtractHere
+    /// Ask where to unpack them, in a dialog.
+    ExtractTo
+    Trash
+    Erase
+    NewFolder
+    /// A new file: an index into `NEW_FILES`.
+    NewFile { kind: u64 }
+    SelectAll
+    Refresh
+    Undo
+    Redo
+    Pin
+    Unpin
+    Bookmark
+    /// A terminal, or the file explorer of the system, in this folder.
+    Terminal
+    Explorer
+    /// The whole menu of Windows, as Windows draws it.
+    ClassicMenu
+    Settings
+    Previews
+    FolderSizes
+    Backdrop
+    PickBackdrop
+    DropBackdrop
+    Animate
+    Back
+    Forward
+    Up
+    NewTab
+    CloseTab
+    NextTab
+    PrevTab
+    Dual
+    OtherPane
+    Hidden
+    /// Show or hide the sidebar.
+    Sidebar
+    /// Tabs in the sidebar, or above the lists.
+    TabsAside
+    /// Show or hide the panel with details.
+    Inspector
+    /// Put the selection on the shelf, and take the shelf to this folder.
+    Shelve
+    ShelfCopy
+    ShelfMove
+    ShelfClear
+    /// In the Recycle Bin.
+    Restore
+    EmptyBin
+    /// From a list to icons and back.
+    Grid
+    View { view: ViewKind }
+    SortOn { by: SortBy }
+    SortDown { desc: bool }
+    /// The menus behind the toolbar buttons.
+    SortMenu
+    NewMenu
+    ViewMenu
+    Find
+    /// Search the whole computer, from the Home page.
+    FindEverywhere
+    EditPath
+    Escape
+    StopJob
+    /// Turn VeinExplorer into the default for folders, and for Open dialogs.
+    DefaultFolders
+    DefaultDialogs
+    /// Make VeinExplorer the default file manager in one go: folders, dialogs when built in,
+    /// and the `vein` command on the user's PATH.
+    DefaultManager
+    OpenRepo
+    CheckUpdate
+    InstallUpdate
+    RestartUpdate
+    AutoUpdate
+    /// From what's new to the whole list.
+    ShowChangelog
+    PickSnip
+    PickCancel
+    PickWindows
+    PickFilters
+    PickFilter { ix: u64 }
+}
+
+/// The keys of a command, as menus and tooltips show them.
+pub fn Cmd.keys(c: Cmd) -> str {
+    match c {
+        .Open => "Enter"
+        .OpenTab => "Ctrl+Enter"
+        .Props => "Alt+Enter"
+        .Cut => "Ctrl+X"
+        .Copy => "Ctrl+C"
+        .Paste => "Ctrl+V"
+        .CopyPath => "Ctrl+Shift+C"
+        .Rename => "F2"
+        .Trash => "Del"
+        .Erase => "Shift+Del"
+        .NewFolder => "Ctrl+Shift+N"
+        .SelectAll => "Ctrl+A"
+        .Refresh => "F5"
+        .Undo => "Ctrl+Z"
+        .Redo => "Ctrl+Y"
+        .Bookmark => "Ctrl+B"
+        .Terminal => "Ctrl+Shift+T"
+        .Settings => "Ctrl+,"
+        .Back => "Alt+Left"
+        .Forward => "Alt+Right"
+        .Up => "Alt+Up"
+        .NewTab => "Ctrl+T"
+        .CloseTab => "Ctrl+W"
+        .Dual => "Ctrl+D"
+        .Hidden => "Ctrl+H"
+        .Sidebar => "Ctrl+Shift+B"
+        .Inspector => "Alt+P"
+        .Shelve => "Ctrl+Shift+S"
+        .View { view } => view.keys()
+        _ => ""
+    }
+}
+
+/// The symbol beside a command in a menu.
+pub fn Cmd.glyph(c: Cmd) -> Option<Glyph> {
+    let g: Glyph = match c {
+        .Open => .Open
+        .OpenTab | .NewTab => .Tab
+        .OpenWith => .OpenWith
+        .Reveal => .Folder
+        .Props => .Info
+        .Cut => .Cut
+        .Copy => .Copy
+        .Paste => .Paste
+        .CopyPath | .CopyHere => .Path
+        .Rename => .Rename
+        .ExtractHere | .ExtractTo => .Extract
+        .Trash => .Trash
+        .Erase => .Erase
+        .NewFolder => .NewFolder
+        .NewFile { .. } => .NewFile
+        .SelectAll => .SelectAll
+        .Refresh => .Refresh
+        .Undo => .Undo
+        .Redo => .Redo
+        .Pin | .Bookmark => .Drop
+        .Unpin => .Unpin
+        .Terminal => .Terminal
+        .Explorer => .Outside
+        .Hidden => .Eye
+        .Sidebar => .Sidebar
+        .Inspector => .Inspector
+        .Dual => .Dual
+        .TabsAside => .Tab
+        .Shelve | .ShelfCopy => .Shelf
+        .ShelfMove => .Move
+        .ShelfClear => .Close
+        .Restore => .Undo
+        .EmptyBin => .Erase
+        .View { view } => view.glyph()
+        _ => return .None
+    }
+    .Some(g)
+}

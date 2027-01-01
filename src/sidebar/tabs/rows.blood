@@ -1,0 +1,24 @@
+/// The tabs, listed in the sidebar instead of above the lists.
+namespace vein
+
+priv fn tab_rows(a: App, mut s: SideRows) {
+    if !s.head(a, .Tabs) { return }
+    for p in 0..a.panes.len() {
+        for i in 0..a.panes[p].tabs.len() { s.add(SideRow { kind: .Tab { pane: p, ix: i }, label: a.tab_name(a.panes[p].tabs[i]), path: a.panes[p].tabs[i].path.clone() }) }
+    }
+}
+
+priv fn side_tab(mut v: ui.View<Msg>, a: App, r: SideRow, ix: u64, p: u64, tab: u64) {
+    let c = a.palette()
+    let on = a.panes[p].active == tab
+    let lit = on && p == a.focus
+    let over = a.hover == (Spot.Side { ix })
+    let style = v.style(ui.Style { bg: .Some(if a.target.spot == (Spot.Side { ix }) { rgb(c.accent) } else if lit { rgb(c.picked) } else if over || on { rgb(c.hover) } else { ui.Color.clear() }), radius: 6.0 })
+    v.row("h", ui.Box { h: .Fill, pad: ui.Insets.xy(8.0, 1.0) }) { mut v =>
+        v.row("in", ui.Box { style, h: .Fill, align: .Center, gap: 8.0, pad: ui.Insets.xy(8.0, 0.0) }) { mut v =>
+            v.image("i", ui.Size { w: 16.0, h: 16.0 }, a.tab_icon(a.panes[p].tabs[tab]))
+            line(mut v, "t", r.label, r.at.w - 78.0, if on { c.text } else { c.muted }, face(13.0, lit))
+            if over && a.can_close(p) { v.image("x", ui.Size { w: 12.0, h: 12.0 }, a.glyph(.Close)) }
+        }
+    }
+}

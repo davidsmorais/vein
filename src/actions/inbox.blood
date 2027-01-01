@@ -1,0 +1,48 @@
+/// Folders and files that arrive from outside the window.
+namespace vein
+
+/// Opens the folders that other launches (`omavein /folder`) handed to this window.
+fn App.take_inbox(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
+    let h = Nat.inbox_take()
+    if h == 0 { return }
+    for given in unpack_paths(take_blob(h), 0) {
+        let path = tidy_path(given)
+        if is_archive_name(path.clone()) && !same_path(a.tab(a.focus).path.clone(), archive_root(path.clone())) {
+            a.open_tab(a.focus, archive_root(path))
+        } else if is_archive_path(path.clone()) {
+            a.open_tab(a.focus, path)
+        } else if (Nat.kind(path) & 2) == 0 {
+            a.say(a.f("Can't open {}: it is not there any more.", [base_name(path)]), true, mut c)
+        } else if !same_path(a.tab(a.focus).path, path) { a.open_tab(a.focus, path) }
+    }
+}
+
+fn App.dropped(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
+    let d: [i32; 4] = [0, 0, 0, 0]
+    Nat.drop_poll(mut d)
+    if d[0] == 0 { return }
+    if d[0] == 2 {
+        a.target = Target {}
+        return
+    }
+    let paths: Vec<str> = []
+    if d[0] == 3 {
+        let h = Nat.drop_take()
+        if h != 0 { paths = unpack_paths(take_blob(h), 0) }
+    }
+    if a.pick.is_some() {
+        // Files dropped on a picker are the choice, not something to copy.
+        Nat.drop_allow(1)
+        if !paths.is_empty() { a.pick_type(names_text(paths)) }
+        return
+    }
+    let t = a.target_at(d[1].to_f32(), d[2].to_f32(), paths)
+    Nat.drop_allow(if t.dest.is_empty() { 0 } else { 1 })
+    if d[0] == 1 {
+        a.aim(move t, mut c)
+        return
+    }
+    a.target = Target {}
+    if t.dest.is_empty() || paths.is_empty() { return }
+    a.land(paths, t.dest, d[3] == 2 || (d[3] == 0 && moves_by_default(paths, t.dest)), mut c)
+}

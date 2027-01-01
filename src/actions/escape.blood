@@ -1,0 +1,16 @@
+/// Backing out of things.
+namespace vein
+
+/// Backs out of one thing at a time, the most temporary first.
+fn App.escape(mut a: App, mut c: ui.Cmds<Msg>) {
+    if a.menu.is_some() { a.menu = .None } else if !(a.ask is .Nothing) { a.ask = .Nothing } else if !(a.drag is .Idle) {
+        a.drag = .Idle
+        a.target = Target {}
+    } else if a.renaming.is_some() { a.renaming = .None } else if a.typing.is_some() { a.typing = .None } else if a.tab(a.focus).searching() {
+        a.search("", mut c)
+        c.focus(focus_area())
+    } else if a.pick.is_some() { a.pick_end(PICK_CANCELLED, []) } else {
+        a.panes[a.focus].tabs[a.panes[a.focus].active].pick_none()
+        if !a.cut.is_empty() { a.cut = [] }
+    }
+}

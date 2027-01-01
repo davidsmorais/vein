@@ -1,0 +1,129 @@
+/// Toolbar and menu symbols, drawn as thin strokes in a 24 unit box.
+namespace vein
+
+@derive(Copy, Eq)
+pub enum Glyph {
+    Back
+    Forward
+    Up
+    Refresh
+    List
+    Grid
+    Large
+    Dual
+    Columns
+    Search
+    Close
+    Plus
+    Drop
+    DropFull
+    Gear
+    More
+    Check
+    Sidebar
+    Sort
+    Open
+    Tab
+    OpenWith
+    Info
+    Cut
+    Copy
+    Paste
+    Path
+    Rename
+    Extract
+    Trash
+    Erase
+    NewFolder
+    NewFile
+    SelectAll
+    Undo
+    Unpin
+    Terminal
+    Outside
+    Eye
+    Redo
+    Less
+    Home
+    Person
+    Folder
+    Download
+    Document
+    Picture
+    Music
+    Video
+    Shelf
+    Move
+    Shell
+    Pin
+    Pinned
+    Inspector
+}
+
+/// Every symbol with its strokes, in the order their pictures are kept.
+pub fn glyph_table() -> Vec<(Glyph, str)> {
+    [
+        (.Back, "M19 12 H5 M11 6 L5 12 L11 18")
+        (.Forward, "M5 12 H19 M13 6 L19 12 L13 18")
+        (.Up, "M12 19 V5 M6 11 L12 5 L18 11")
+        (.Refresh, "M19 12 A7 7 0 1 1 16.500 6.600 M17 2.500 V7 H12.500")
+        (.List, "M8 6 H20 M8 12 H20 M8 18 H20 M4 6 H4.100 M4 12 H4.100 M4 18 H4.100")
+        (.Grid, "M4 4 H10 V10 H4 Z M14 4 H20 V10 H14 Z M4 14 H10 V20 H4 Z M14 14 H20 V20 H14 Z")
+        (.Large, "M4 4 H20 V15 H4 Z M7 19.500 H17")
+        (.Dual, "M3 5 H21 V19 H3 Z M12 5 V19")
+        (.Columns, "M3 5 H21 V19 H3 Z M9 5 V19 M15 5 V19")
+        (.Search, "M16 10.500 A5.500 5.500 0 1 1 5 10.500 A5.500 5.500 0 1 1 16 10.500 M15 15 L20 20")
+        (.Close, "M7 7 L17 17 M17 7 L7 17")
+        (.Plus, "M12 5 V19 M5 12 H19")
+        (.Drop, "M12 3 C12 3 18.500 10.500 18.500 15 A6.500 6.500 0 0 1 5.500 15 C5.500 10.500 12 3 12 3 Z")
+        (.DropFull, "M12 3 C12 3 18.500 10.500 18.500 15 A6.500 6.500 0 0 1 5.500 15 C5.500 10.500 12 3 12 3 Z")
+        (.Gear, "M18 12 A6 6 0 1 1 6 12 A6 6 0 1 1 18 12 M14.200 12 A2.200 2.200 0 1 1 9.800 12 A2.200 2.200 0 1 1 14.200 12 M18 12 H20.500 M3.500 12 H6 M12 3.500 V6 M12 18 V20.500 M16.240 7.760 L18 6 M6 18 L7.760 16.240 M16.240 16.240 L18 18 M6 6 L7.760 7.760")
+        (.More, "M9 6 L15 12 L9 18")
+        (.Check, "M5 12.500 L10 17.500 L19 7")
+        (.Sidebar, "M3 5 H21 V19 H3 Z M9 5 V19 M5.500 9 H6.500 M5.500 12 H6.500")
+        (.Sort, "M7 5 V19 M3.500 15.500 L7 19 L10.500 15.500 M14 7 H21 M14 12 H19 M14 17 H17")
+        (.Open, "M3 18.500 V6 H9 L11 8.500 H19 V11 M3 18.500 L6 11 H22 L19 18.500 Z")
+        (.Tab, "M3 19 V8 H8 V5 H15 V8 H21 V19 Z")
+        (.OpenWith, "M4 4 H10 V10 H4 Z M14 4 H20 V10 H14 Z M4 14 H10 V20 H4 Z M17 14 V20 M14 17 H20")
+        (.Info, "M20 12 A8 8 0 1 1 4 12 A8 8 0 1 1 20 12 M12 11 V16 M12 8 V8.100")
+        (.Cut, "M9 7 A2.500 2.500 0 1 1 4 7 A2.500 2.500 0 1 1 9 7 M9 17 A2.500 2.500 0 1 1 4 17 A2.500 2.500 0 1 1 9 17 M8.500 8.500 L20 18 M8.500 15.500 L20 6")
+        (.Copy, "M9 8 H20 V20 H9 Z M15 8 V4 H4 V16 H9")
+        (.Paste, "M8 5 H5 V20 H19 V5 H16 M8 3.500 H16 V7.500 H8 Z M9 12 H15 M9 16 H13")
+        (.Path, "M10 14 L14 10 M8.500 11.500 L6 14 A3.500 3.500 0 0 0 10.500 18.500 L13 16 M15.500 12.500 L18 10 A3.500 3.500 0 0 0 13.500 5.500 L11 8")
+        (.Rename, "M4 20 L5 15.500 L16 4.500 L19.500 8 L8.500 19 Z M14 6.500 L17.500 10")
+        (.Extract, "M4 13 V20 H20 V13 M12 15 V4 M7.500 8.500 L12 4 L16.500 8.500")
+        (.Trash, "M4 6.500 H20 M9 6.500 V4 H15 V6.500 M6 6.500 L7 20 H17 L18 6.500 M10 10.500 V16 M14 10.500 V16")
+        (.Erase, "M4 6.500 H20 M9 6.500 V4 H15 V6.500 M6 6.500 L7 20 H17 L18 6.500 M10 11 L14 15.500 M14 11 L10 15.500")
+        (.NewFolder, "M3 19 V5.500 H9 L11 8 H21 V19 Z M12 10.500 V16.500 M9 13.500 H15")
+        (.NewFile, "M6 3.500 H14 L18.500 8 V20.500 H6 Z M12.250 11 V17 M9.250 14 H15.250")
+        (.SelectAll, "M4 4 H20 V20 H4 Z M8 12.500 L11 15.500 L16.500 9")
+        (.Undo, "M8 5 L4 9 L8 13 M4 9 H15 A4.500 4.500 0 0 1 15 18.500 H9")
+        (.Unpin, "M12 3 C12 3 18.500 10.500 18.500 15 A6.500 6.500 0 0 1 5.500 15 C5.500 10.500 12 3 12 3 Z M4 4 L20 20")
+        (.Terminal, "M3 5 H21 V19 H3 Z M6.500 9 L9.500 12 L6.500 15 M12 15 H16.500")
+        (.Outside, "M13 4 H20 V11 M20 4 L11 13 M17 14 V20 H4 V7 H10")
+        (.Eye, "M2.500 12 C6 6 18 6 21.500 12 C18 18 6 18 2.500 12 Z M14.500 12 A2.500 2.500 0 1 1 9.500 12 A2.500 2.500 0 1 1 14.500 12")
+        (.Redo, "M16 5 L20 9 L16 13 M20 9 H9 A4.500 4.500 0 0 0 9 18.500 H15")
+        (.Less, "M6 9 L12 15 L18 9")
+        (.Home, "M4 11 L12 4 L20 11 M6 9.500 V20 H18 V9.500 M10 20 V14 H14 V20")
+        (.Person, "M16 8 A4 4 0 1 1 8 8 A4 4 0 1 1 16 8 M4.500 20 C4.500 13 19.500 13 19.500 20")
+        (.Folder, "M3 19 V5.500 H9 L11 8 H21 V19 Z")
+        (.Download, "M12 4 V15 M7.500 10.500 L12 15 L16.500 10.500 M4 20 H20")
+        (.Document, "M6 3.500 H14 L18.500 8 V20.500 H6 Z M9 12 H15 M9 16 H15")
+        (.Picture, "M3 5 H21 V19 H3 Z M4 17 L9 11.500 L13 15.500 L16 13 L20.500 17 M15 8.500 V8.600")
+        (.Music, "M9 18 V6 L19 4 V16 M9 18 A2.500 2.500 0 1 1 4 18 A2.500 2.500 0 1 1 9 18 M19 16 A2.500 2.500 0 1 1 14 16 A2.500 2.500 0 1 1 19 16")
+        (.Video, "M3 5 H21 V19 H3 Z M10 9 L15 12 L10 15 Z")
+        (.Shelf, "M3 20 H21 M5 16 V8 H12 V16 Z M14 16 V11 H19 V16 Z")
+        (.Move, "M3 19 V5.500 H9 L11 8 H21 V12 M12 16 H21 M17.500 12.500 L21 16 L17.500 19.500")
+        (.Shell, "M4 4.500 H11 V11 H4 Z M13.500 4.500 H20.500 V11 H13.500 Z M4 13.500 H11 V20 H4 Z M13.500 13.500 H20.500 V20 H13.500 Z")
+        (.Pin, "M9 3.500 H15 M10 3.500 V10 L6.500 14 H17.500 L14 10 V3.500 M12 14 V20.500")
+        (.Pinned, "M9 3.500 H15 M10 3.500 V10 L6.500 14 H17.500 L14 10 V3.500 M12 14 V20.500 M11 4 V13 M12 4 V13 M13 4 V13 M9.500 12 H14.500")
+        (.Inspector, "M3 5 H21 V19 H3 Z M14.500 5 V19 M17 9 H18.500 M17 12 H18.500")
+    ]
+}
+
+pub fn glyph_pixels(g: Glyph, strokes: str, px: u64, stroke: str) -> Vec<u8> {
+    let (body, edge) = if g is .DropFull { ("#e0263c", "#ff6a78") } else { ("none", stroke.clone()) }
+    let art = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path d=\"$strokes\" fill=\"$body\" stroke=\"$edge\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
+    let s = svg.render(art, px, px) catch { _ => return Vec.filled<u8>(px * px * 4, 0) }
+    move s.pixels
+}

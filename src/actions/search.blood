@@ -1,0 +1,27 @@
+/// Filtering a folder and looking below it.
+namespace vein
+
+/// The index of the whole computer takes memory, so it goes when nobody has used it for this long.
+const INDEX_IDLE_S: i64 = 300
+
+/// Filters this folder at once and looks below it after a short pause in typing.
+pub fn App.search(mut a: App, text: str, mut c: ui.Cmds<Msg>) {
+    let p = a.focus
+    let seq = a.id()
+    let hidden = a.hidden
+    a.look.state = .Off
+    let at = a.panes[p].active
+    a.edit(p, at) { mut t =>
+        t.needle = text.clone()
+        t.clear_hits()
+        t.find_seq = seq
+        t.scroll = 0.0
+        t.rebuild(hidden)
+        t.finding = t.searching()
+    }
+    if is_home(a.tab(p).path) {
+        a.index_seq = seq
+        c.after(std.time.seconds(INDEX_IDLE_S), .IndexIdle { seq })
+    }
+    if a.tab(p).finding { c.after(std.time.millis(220), .FindNow { tab: a.tab(p).id, seq }) }
+}

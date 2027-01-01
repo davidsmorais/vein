@@ -1,0 +1,49 @@
+/// Drawing the Home page.
+namespace vein
+
+priv fn home_page(mut v: ui.View<Msg>, a: App, p: u64, r: ui.Rect) {
+    let cards = a.home_cards(r.w)
+    let scroll = a.tab(p).scroll
+    for i in 0..cards.len() {
+        let k = cards[i]
+        let top = k.at.y - scroll
+        if top + k.at.h <= 0.0 || top > r.h { continue }
+        shifted(mut v, "h$i", k.at.x, top, k.at.w, k.at.h) { mut v => home_card(mut v, a, k, .Card { pane: p, ix: i }) }
+    }
+}
+
+priv fn home_card(mut v: ui.View<Msg>, a: App, k: HomeCard, spot: Spot) {
+    let c = a.palette()
+    if k.kind is .Heading {
+        v.row("t", ui.Box { h: .Fill, align: .End, pad: ui.Insets { bottom: 8.0 } }) { mut v => line(mut v, "n", k.label, k.at.w, c.text, face(14.0, true)) }
+        return
+    }
+    let style = v.style(ui.Style {
+        bg: .Some(if a.target.spot == spot { rgb(c.accent) } else if a.hover == spot { rgb(c.line) } else { sheer(a, c.surface) })
+        border_w: 1.0
+        border: .Some(rgb(c.line))
+        radius: 9.0
+    })
+    let room = k.at.w - 70.0
+    v.row("c", ui.Box { style, h: .Fill, align: .Center, gap: 12.0, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
+        home_badge(mut v, a, k.kind)
+        v.col("w", ui.Box { w: px(room), gap: 3.0 }) { mut v =>
+            line(mut v, "n", k.label, room, c.text, face(13.0, true))
+            if k.kind is .Drive { used } {
+                let track = fill(mut v, c.line, 2.0)
+                let full = fill(mut v, c.accent, 2.0)
+                v.row("use", ui.Box { style: track, h: px(5.0) }) { mut v => v.rect("f", ui.Box { style: full, w: px(room * std.num.clamp(used, 0.0, 1.0)), h: px(5.0) }) }
+            }
+            if !k.note.is_empty() { line(mut v, "s", k.note, room, c.muted, face(11.5, false)) }
+        }
+    }
+}
+
+priv fn home_badge(mut v: ui.View<Msg>, a: App, kind: CardKind) {
+    let .Folder { glyph, color } = kind else {
+        v.image("i", ui.Size { w: 32.0, h: 32.0 }, a.icon(.Drive))
+        return
+    }
+    let badge = v.style(ui.Style { bg: .Some(rgb(color)), radius: 8.0 })
+    v.row("b", ui.Box { style: badge, w: px(32.0), h: px(32.0), align: .Center, justify: .Center }) { mut v => v.image("g", ui.Size { w: 19.0, h: 19.0 }, a.mark(glyph)) }
+}

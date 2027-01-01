@@ -1,0 +1,48 @@
+// What the C files behind `native.blood` share.
+#pragma once
+#include <windows.h>
+#include <stdint.h>
+
+typedef struct Blob {
+    size_t len, cap;
+    uint8_t *data;
+} Blob;
+
+// core.c
+bool blob_put(Blob *b, const void *src, size_t n);
+bool blob_put_wide(Blob *b, const wchar_t *w); // as UTF-8, with its NUL
+Blob *blob_new(void);
+void blob_drop(Blob *b);
+uint32_t blood_err(uint32_t e);
+wchar_t *widen(const uint8_t *s, size_t n);
+void widen_words(const uint8_t *s, size_t n, wchar_t (*out)[80], size_t count); // texts that each end in a NUL; "" past the last
+wchar_t *widen_path(const uint8_t *s, size_t n); // widen, ready for paths past 260 characters
+void vein_wake(void);
+
+extern HWND g_hwnd;
+// This window stands in for another program's Open dialog.
+extern bool g_picking;
+
+// watch.c
+#define WATCH_DRIVES 8u // an answer to `vein_watch_take`: a drive that was slow has answered
+#define WATCH_SHELL 16u // the entries of a menu of Windows are there, see shell_menu.c
+void watch_start(void);
+void watch_stop(void);
+void watch_hit(uint32_t bits);
+
+// single_instance.c
+void inbox_start(void);
+void inbox_stop(void);
+
+// clipboard.c
+struct IDataObject;
+struct IDataObject *data_object(const uint8_t *list, size_t n); // the files of a path list
+void put_hdrop(Blob *b, HANDLE drop);
+
+// drop_target.c
+struct IDropTarget *drop_target(void);
+
+// drives.c
+bool drive_is_remote(const wchar_t *path);
+bool drive_answers(wchar_t letter); // drives.c
+bool drive_awake(const wchar_t *path);   // drives.c

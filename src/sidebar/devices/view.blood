@@ -1,0 +1,25 @@
+/// Drawing drives and the folders below them.
+namespace vein
+
+priv fn drive_row(mut v: ui.View<Msg>, a: App, r: SideRow, ix: u64, used: f32, open: bool) {
+    let c = a.palette()
+    let font = face(13.0, false)
+    plain_row(mut v, a, r, ix, 2.0) { mut v, room =>
+        arrow(mut v, a, open)
+        v.image("i", ui.Size { w: 18.0, h: 18.0 }, a.icon(.Drive))
+        line(mut v, "t", r.label, room - 88.0, c.text, font)
+        let track = fill(mut v, c.line, 2.0)
+        let full = fill(mut v, c.accent, 2.0)
+        v.row("use", ui.Box { style: track, w: px(34.0), h: px(4.0) }) { mut v => v.rect("f", ui.Box { style: full, w: px(34.0 * std.num.clamp(used, 0.0, 1.0)), h: px(4.0) }) }
+    }
+}
+
+priv fn branch_row(mut v: ui.View<Msg>, a: App, r: SideRow, ix: u64, depth: u64, open: bool) {
+    plain_row(mut v, a, r, ix, branch_left(depth) - 8.0) { mut v, room =>
+        arrow(mut v, a, open)
+        v.image("i", ui.Size { w: 16.0, h: 16.0 }, a.icon(.Folder))
+        line(mut v, "t", r.label, room - 42.0, a.palette().text, face(12.5, false))
+    }
+}
+
+priv fn arrow(mut v: ui.View<Msg>, a: App, open: bool) { v.image("a", ui.Size { w: 12.0, h: 12.0 }, a.glyph(if open { .Less } else { .More })) }

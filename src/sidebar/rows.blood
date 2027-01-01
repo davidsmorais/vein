@@ -1,0 +1,107 @@
+/// The sidebar's rows, section by section, each with its place. Drawing and the pointer both go by them.
+namespace vein
+
+/// A part of the sidebar that folds away under its name.
+@derive(Copy, Eq)
+pub enum Section { Tabs, Quick, Shelf, Devices }
+
+/// The name in the window, and the one saved.
+pub fn Section.name(s: Section) -> str {
+    match s {
+        .Tabs => "Tabs"
+        .Quick => "Quick access"
+        .Shelf => "Shelf"
+        .Devices => "Devices"
+    }
+}
+
+pub enum RowKind {
+    Heading { section: Section, open: bool }
+    /// A tile of quick access.
+    Tile { glyph: Glyph, color: u32 }
+    /// A drive and how full it is, from 0 to 1.
+    Drive { used: f32, open: bool }
+    /// A folder below a drive.
+    Branch { depth: u64, open: bool }
+    Tab { pane: u64, ix: u64 }
+    /// Something kept on the shelf.
+    Kept { icon: Kind }
+    Bin
+    /// A quiet line of explanation.
+    Hint
+}
+
+pub struct SideRow {
+    pub kind: RowKind
+    pub label: str
+    pub path: str = ""
+    pub pinned: bool = false
+    pub at: ui.Rect = ui.Rect.new(0.0, 0.0, 0.0, 0.0)
+}
+
+/// Collects rows from top to bottom.
+pub struct SideRows {
+    pub width: f32
+    pub rows: Vec<SideRow> = []
+    pub y: f32 = 0.0
+}
+
+/// Adds a row over the whole width.
+fn SideRows.add(mut s: SideRows, move row: SideRow) {
+    row.at = ui.Rect.new(0.0, s.y, s.width, SIDE_ROW)
+    s.rows.push(move row)
+    s.y += SIDE_ROW
+}
+
+/// Adds the name of a section, with a little air above it. Answers whether the section is open.
+fn SideRows.head(mut s: SideRows, a: App, section: Section) -> bool {
+    let open = !a.folded.contains(section.name())
+    if !s.rows.is_empty() { s.y += 6.0 }
+    s.add(SideRow { kind: .Heading { section, open }, label: a.t(section.name()) })
+    open
+}
+
+pub fn App.side_rows(a: App) -> Vec<SideRow> {
+    let s = SideRows { width: a.side() }
+    if a.tabs_aside && a.pick.is_none() { tab_rows(a, mut s) }
+    quick_rows(a, mut s)
+    if a.pick.is_none() { shelf_rows(a, mut s) }
+    device_rows(a, mut s)
+    if a.pick.is_none() && std.os.windows() { bin_row(a, mut s) }
+    s.rows
+}
+
+/// The row under a point of the window.
+pub fn App.side_row_at(a: App, x: f32, y: f32) -> Option<u64> {
+    let rows = a.side_rows()
+    let down = y - BAR_H - SIDE_TOP + a.side_scroll
+    for i in 0..rows.len() { if rows[i].at.contains(x, down) { return .Some(i) } }
+    .None
+}
+
+pub fn App.side_max(a: App) -> f32 {
+    let rows = a.side_rows()
+    if rows.is_empty() { return 0.0 }
+    std.num.max(rows[rows.len() - 1].at.bottom() + 12.0 - (a.h - BAR_H - a.floor() - SIDE_TOP), 0.0)
+}
+
+/// Whether a click at `x` is on the arrow that opens the row and not on the row itself.
+pub fn SideRow.on_arrow(r: SideRow, x: f32) -> bool {
+    match r.kind {
+        .Drive { .. } => x < ARROW_W + 6.0
+        .Branch { depth, .. } => {
+            let left = branch_left(depth)
+            x >= left - 4.0 && x < left + ARROW_W
+        }
+        _ => false
+    }
+}
+
+/// Where files dropped on the row go, or nothing.
+pub fn SideRow.drop_path(r: SideRow) -> str {
+    match r.kind {
+        .Heading { section, .. } => if section is .Shelf { SHELF_PATH.clone() } else { "" }
+        .Hint | .Kept { .. } => SHELF_PATH.clone()
+        _ => r.path.clone()
+    }
+}

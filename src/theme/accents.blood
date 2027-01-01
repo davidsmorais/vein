@@ -1,0 +1,62 @@
+/// The colours that can be chosen for the accent, the background and the icons.
+namespace vein
+
+@derive(Copy, Eq)
+pub enum Accent { Blood, Amber, Moss, Teal, Azure, Violet, Windows }
+
+/// The six presets, then whatever Windows is using.
+pub const ACCENTS: u64 = 7
+
+/// How many of them to offer: the one from Windows only exists there.
+pub fn accents() -> u64 { if std.os.windows() { ACCENTS } else { ACCENTS - 1 } }
+
+pub fn accent_at(i: u64) -> Accent {
+    let all: [Accent; 7] = [.Blood, .Amber, .Moss, .Teal, .Azure, .Violet, .Windows]
+    all[i]
+}
+
+pub fn Accent.name(x: Accent) -> str {
+    match x {
+        .Blood => "Blood"
+        .Amber => "Amber"
+        .Moss => "Moss"
+        .Teal => "Teal"
+        .Azure => "Azure"
+        .Violet => "Violet"
+        .Windows => "Windows"
+    }
+}
+
+pub fn accent_named(name: str) -> Accent {
+    for i in 0..ACCENTS { if accent_at(i).name() == name { return accent_at(i) } }
+    .Blood
+}
+
+/// The colour to show for an accent. `system` is the Windows accent.
+pub fn Accent.color(x: Accent, system: u32) -> u32 {
+    match x {
+        .Blood => 0xd4213d
+        .Amber => 0xd97a0b
+        .Moss => 0x3f8f3a
+        .Teal => 0x0f8f8a
+        .Azure => 0x2a6fdb
+        .Violet => 0x8250df
+        .Windows => system
+    }
+}
+
+/// The colour of buttons, bars and outlines for a choice of colour.
+pub fn shade(t: Theme, x: Accent, system: u32) -> u32 { if x == .Blood { t.palette().accent } else { legible(x.color(system), t == .Light) } }
+
+/// The colour that icons are turned to, or `NO_TINT` to leave them as drawn.
+pub fn tint_of(x: Accent, system: u32) -> u32 { if x == .Blood { NO_TINT } else { x.color(system) } }
+
+pub const NO_TINT: u32 = 0x1000000
+
+/// A saved colour that may be left to follow the accent, written as an empty name.
+pub fn accent_choice(name: str) -> Option<Accent> { if name.is_empty() { .None } else { .Some(accent_named(name)) } }
+
+pub fn choice_name(x: Option<Accent>) -> str { if x is .Some(c) { c.name() } else { "" } }
+
+/// The colour that icons are turned to, or 0 to leave them as drawn.
+pub fn App.icon_tint(a: App) -> u32 { tint_of(a.icon_color ?? a.accent, a.system_accent) }

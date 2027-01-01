@@ -115,6 +115,10 @@ Folders drip. Files are droplets, with their own colour and symbol for images, v
 
 ![The icon view](docs/icons.png)
 
+### 🪜 Columns
+
+Press Ctrl+4 to see the folders on the way side by side, and next to them what the selected folder holds. Walk with the arrow keys or click in any column.
+
 ### 🪟 Tabs and two panes
 
 Open as many tabs as you like, or put two folders side by side and drag between them.
@@ -142,6 +146,10 @@ The gear opens settings. Pick Dark, Darker or Light, or on Linux **Omarchy**, wh
 |---|---|---|
 | ![Darker theme](docs/darker.png) | ![Light theme](docs/light.png) | ![A custom background](docs/background.png) |
 
+### 🌐 English and Spanish
+
+Settings, Appearance has the language of the window.
+
 ### ⬆️ Updates
 
 VeinExplorer looks for a newer [release](https://github.com/davidsmorais/vein/releases) when it opens. On Windows it downloads it, checks it against the release's checksum and offers to restart; turn **Update automatically** off under **Settings > About** to be asked first. Omavein says when one is out and leaves installing to your package manager. The first run of a new version shows what changed.
@@ -157,6 +165,10 @@ If VeinExplorer fills the screen, start dragging and press Alt+Tab to reach the 
 Right-click VeinExplorer on the taskbar to jump to a bookmark or a folder you opened lately, or to open a new window. Folders open as a tab in the window you already have.
 
 If the folders are missing, turn on recent items in Windows under **Settings > Personalization > Start**. Windows uses that switch for every app's taskbar menu.
+
+### 🧩 The Windows menu, inside this one
+
+Right-click and point at **Show more options** for what other programs add to Windows' own menu: your editor, Git Bash, archive tools, Send to and the rest, with their icons. Pin the ones you use to have them in the first menu. Shift+right-click opens the classic Windows menu itself.
 
 ### 🏠 Your default file app
 
@@ -186,7 +198,7 @@ The button and both switches change the registry for your user only (`HKCU\Softw
 - Tabs, bookmarks and settings come back next time
 - With several windows open, the tabs of the first one are the ones that come back
 
-Deleting uses the Recycle Bin. Ctrl+Z does not bring deleted files back, so restore those from the bin.
+Deleting uses the Recycle Bin. Ctrl+Z brings back what you deleted on Windows, and Ctrl+Y does it again.
 
 ## ⌨️ Keys
 
@@ -197,11 +209,14 @@ Deleting uses the Recycle Bin. Ctrl+Z does not bring deleted files back, so rest
 | Ctrl+L | Type a path |
 | Ctrl+B | Bookmark this folder, or remove the bookmark |
 | Ctrl+D, F6 | Two panes, switch pane |
+| Ctrl+1 to Ctrl+4 | Details, icons, large icons, columns |
 | Ctrl+G | List or icons |
-| Ctrl+H | Show hidden files |
+| Ctrl+H, Alt+P | Show hidden files, show details |
+| Ctrl+Shift+F | Search the whole computer |
+
 | Ctrl+, | Settings |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste |
-| Ctrl+Z | Undo |
+| Ctrl+Z, Ctrl+Y | Undo, redo |
 | Ctrl+Shift+N, F2 | New folder, rename |
 | Del, Shift+Del | Recycle Bin, delete permanently (asks first) |
 | Alt+Left, Alt+Right, Backspace | Back, forward, up |
@@ -209,36 +224,52 @@ Deleting uses the Recycle Bin. Ctrl+Z does not bring deleted files back, so rest
 
 ## 🛠️ For developers
 
-| File | Holds |
+| Folder | Holds |
 |---|---|
-| `model.blood` | Entries, sorting, path helpers |
-| `archive.blood` | Browsing and extracting compressed folders |
-| `icons.blood`, `theme.blood` | Droplet icons, colours, the dithered drop |
-| `ops.blood` | Copy, move, delete, undo |
-| `worker.blood` | Background listing, search and image decoding |
-| `state.blood` | Window state and geometry |
-| `update.blood` | What every click, key and drag does |
-| `view.blood` | Drawing |
-| `pick.blood` | The small window for Open and Save dialogs |
-| `native.blood`, `win/*.c`, `linux/vein_linux.c` | Native calls, through small C helpers (POSIX on Linux) |
-| `win/dialog/` | The DLL other programs load in place of the Open and Save dialogs |
+| `src/files/` | Entries, kinds of file, names, paths, sorting and reading folders |
+| `src/archives/` | Browsing and extracting compressed folders |
+| `src/operations/` | Copy, move, delete, rename and undo |
+| `src/workers/` | What runs off the window's thread: listing, search, pictures, file jobs, updates |
+| `src/images/` | Decoding previews |
+| `src/state/` | The state of the window, its commands and messages, and the saved session |
+| `src/layout/` | Geometry shared by drawing and hit testing |
+| `src/actions/` | What every click, key and drag does |
+| `src/shell_menu/` | The entries Windows and other programs add to the menu |
+| `src/view/` | Drawing: `toolbar/`, `panes/`, `overlays/`, `dialogs/` and the shared pieces in `kit.blood` |
+| `src/sidebar/` | The sidebar, with a folder for each section |
+| `src/home/` | The Home page |
+| `src/inspector/` | The panel with details of what is selected |
+| `src/settings/` | The settings panel, with a folder for each page |
+| `src/theme/` | Themes, colours, `icons/` and the `backdrop/` |
+| `src/picker/` | The small window for Open and Save dialogs |
+| `src/native/` | The native calls, answered by small C helpers |
+| `win/core/` | What the Windows helpers share, and the single instance |
+| `win/files/` | Listing, drives, copying, deleting and the Recycle Bin |
+| `win/desktop/` | Title bar, clipboard, drag and drop, jump list, other programs |
+| `win/setup/` | Being the default explorer, and updates |
+| `linux/` | The same helpers for Linux |
+| `src/app/`, `src/main.blood` | Starting up, the main loop and shutting down |
+| `win/dialog/` | The picker window's helpers, and the DLL other programs load in place of the Open and Save dialogs |
+| `tests/` | Tests |
 
 ```powershell
 blood test
 ./tools/build.ps1
 ```
 
+`blood run vein.bench.main -- FOLDER... PICTURE...` times what opening them takes, stage by stage.
+
 `blood build` works too, but leaves out the Open and Save dialogs.
 
 ### Releasing
 
-Add the version's entry to `CHANGELOG.md`, set `version` in `package.blood` and `VERSION` in `main.blood`, add the same entry to `changelog.blood`, commit, tag that commit with the version and push both. Then run this with [PowerShell 7](https://github.com/PowerShell/PowerShell/releases) and the [GitHub CLI](https://cli.github.com) signed in:
+Add the version's entry to `CHANGELOG.md`, set `version` in `package.blood` and `VERSION` in `src/app/cli.blood`, add the same entry to `src/settings/changelog/releases.blood` and its Spanish to `spanish_news.blood` beside it, commit, tag that commit with `v` and the version (`v1.2.0`, or `v1.2.0-alpha.1` for a pre-release) and push both. Then run this with [PowerShell 7](https://github.com/PowerShell/PowerShell/releases) and the [GitHub CLI](https://cli.github.com) signed in:
 
 ```powershell
 ./tools/deploy.ps1
 ```
 
-GitHub Actions builds `VeinExplorer.exe` from the tag and attaches it to that tag's [release](https://github.com/davidsmorais/vein/releases), with its checksum and the changelog. Use `-Tag` to pick another tag and `-DryRun` to check without publishing. Running it again replaces the files.
+GitHub Actions builds `VeinExplorer.exe` from the tag and attaches it to that tag's [release](https://github.com/davidsmorais/vein/releases), with its checksum and the changelog. Use `-Tag` to pick another tag and `-DryRun` to check without publishing. Running it again replaces the files. A version with a `-` is published as a pre-release, and stays out of the AUR.
 
 The same deploy also starts the Arch Linux workflow, which builds the Linux binary and AppImage (`Omavein-<version>-x86_64.AppImage`, `omavein-<version>-linux-x86_64.tar.gz`), attaches them to the same release, and — when the `AUR_SSH_PRIVATE_KEY` secret is set — updates the `vein-bin` package on the AUR. On Linux use the equivalent `./tools/deploy.sh [--tag TAG] [--dry-run]`; to publish `vein-bin` from your machine instead, register an SSH key on your AUR account and run `./tools/aur-publish.sh`.
 

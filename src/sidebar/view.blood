@@ -1,0 +1,52 @@
+/// Drawing the sidebar: each kind of row is drawn beside the code that lists it.
+namespace vein
+
+priv fn sidebar(mut v: ui.View<Msg>, a: App) {
+    let side = a.side()
+    if side <= 0.0 { return }
+    let c = a.palette()
+    let style = v.style(ui.Style { bg: .Some(sheer(a, c.surface)), clip_children: true })
+    let rows = a.side_rows()
+    let high = a.h - BAR_H - a.floor()
+    v.stack("side", ui.Box { style, w: px(side), h: .Fill }) { mut v =>
+        for i in 0..rows.len() {
+            let r = rows[i]
+            let top = SIDE_TOP + r.at.y - a.side_scroll
+            if top + r.at.h <= 0.0 || top > high { continue }
+            shifted(mut v, "s$i", r.at.x, top, r.at.w, r.at.h) { mut v => side_row(mut v, a, r, i) }
+        }
+    }
+}
+
+priv fn side_row(mut v: ui.View<Msg>, a: App, r: SideRow, ix: u64) {
+    match r.kind {
+        .Heading { section, open } => heading_row(mut v, a, r, section, open, a.hover == (Spot.Side { ix }))
+        .Tile { glyph, color } => quick_tile(mut v, a, r, ix, glyph, color)
+        .Drive { used, open } => drive_row(mut v, a, r, ix, used, open)
+        .Branch { depth, open } => branch_row(mut v, a, r, ix, depth, open)
+        .Tab { pane, ix: tab } => side_tab(mut v, a, r, ix, pane, tab)
+        .Kept { icon } => kept_row(mut v, a, r, ix, icon)
+        .Bin => plain_row(mut v, a, r, ix, 8.0) { mut v, room =>
+            v.image("i", ui.Size { w: 18.0, h: 18.0 }, a.glyph(.Trash))
+            line(mut v, "t", r.label, room - 26.0, a.palette().text, face(13.0, false))
+        }
+        .Hint => v.row("h", ui.Box { h: .Fill, align: .Center, pad: ui.Insets.xy(14.0, 0.0) }) { mut v => line(mut v, "t", r.label, r.at.w - 28.0, a.palette().muted, face(12.0, false)) }
+    }
+}
+
+/// The rounded row that lights up under the pointer, with `body` in it. `body` also gets its width.
+priv fn plain_row(mut v: ui.View<Msg>, a: App, r: SideRow, ix: u64, left: f32, body: |mut ui.View<Msg>, f32| -> ()) {
+    let style = v.style(ui.Style { bg: .Some(side_fill(a, r, ix)), radius: 6.0 })
+    v.row("h", ui.Box { h: .Fill, pad: ui.Insets.xy(8.0, 1.0) }) { mut v =>
+        v.row("in", ui.Box { style, h: .Fill, align: .Center, gap: 8.0, pad: ui.Insets { left, right: 8.0 } }) { mut v => body(mut v, r.at.w - 24.0 - left) }
+    }
+}
+
+/// The background of a row: a drop target, the folder on show, or the one under the pointer.
+priv fn side_fill(a: App, r: SideRow, ix: u64) -> ui.Color {
+    let c = a.palette()
+    let spot: Spot = .Side { ix }
+    if a.target.spot == spot { return rgb(c.accent) }
+    if !r.path.is_empty() && same_path(r.path, a.tab(a.focus).path) { return rgb(c.picked) }
+    if a.hover == spot { rgb(c.hover) } else { ui.Color.clear() }
+}

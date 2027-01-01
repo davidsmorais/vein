@@ -1,0 +1,15 @@
+/// What the window can be asking.
+namespace vein
+
+pub enum Ask {
+    Nothing
+    Clash { sources: Vec<str>, dest: str, moving: bool, count: u64 }
+    Erase { paths: Vec<str> }
+    Settings
+    /// Shown once after an update.
+    WhatsNew
+    /// Saving over a file that is already there, asked by a picker.
+    Over { path: str }
+    /// Where an extraction should land. Empty `members` means the whole archive.
+    Extract { archive: str, members: Vec<str>, field: ui.TextField }
+}

@@ -1,0 +1,84 @@
+/// Deleting, renaming and creating.
+namespace vein
+
+priv fn delete_all(paths: [str], permanent: bool, mut r: Report) needs { Nat } {
+    if permanent { erase_all(paths, mut r) } else { bin_all(paths, mut r) }
+}
+
+/// Recycles in one step what can go that way, and lets the system do the rest.
+priv fn bin_all(paths: [str], mut r: Report) needs { Nat } {
+    let done = unpack_paths(take_blob(Nat.bin_put(pack_paths(paths))), 0)
+    for i in 0..done.len() / 2 { r.steps.push(.Binned { from: done[2 * i].clone(), kept: done[2 * i + 1].clone() }) }
+    r.done = done.len() / 2
+    let rest = [p.clone() for p in paths if exists(p)]
+    if !rest.is_empty() { system_delete(rest, false, mut r) }
+}
+
+priv fn erase_all(paths: [str], mut r: Report) needs { Nat } {
+    let h = Nat.erase(pack_paths(paths))
+    if h == 0 {
+        system_delete(paths, true, mut r)
+        return
+    }
+    let _ = r.take_failures(h)
+    if Nat.cancelled() != 0 { r.cancelled = true }
+    for p in paths { if !exists(p) { r.done += 1 } }
+}
+
+priv fn system_delete(paths: [str], permanent: bool, mut r: Report) needs { Nat } {
+    let code = Nat.delete(pack_paths(paths), if permanent { 1u32 } else { 0u32 })
+    if code == 0 {
+        r.done += paths.len()
+        return
+    }
+    // The batch stops at its first problem, so count what actually went.
+    let left = [p.clone() for p in paths if exists(p)]
+    r.done += paths.len() - left.len()
+    if !left.is_empty() { r.fail_with(left[0], code) }
+}
+
+/// Puts `kept` from the Recycle Bin back at `from`, beside anything that has taken its name.
+priv fn unbin(kept: str, from: str, mut r: Report) needs { Nat } {
+    let dir = parent(from) ?? from
+    make_dirs(dir)
+    let to = join(dir, free_name(base_name(from), is_real_dir(kept)) { n => exists(join(dir, n)) })
+    let code = Nat.bin_restore(kept, to)
+    if code != 0 {
+        r.fail_with(from, code)
+        return
+    }
+    r.done += 1
+    r.steps.push(.Created(to.clone()))
+    r.landed.push(move to)
+}
+
+priv fn purge(paths: [str], mut r: Report) needs { Nat } {
+    if paths.is_empty() {
+        let code = Nat.bin_empty()
+        if code != 0 { r.fail_with(bin_name(), code) }
+        return
+    }
+    let _ = r.take_failures(Nat.bin_erase(pack_paths(paths)))
+    for p in paths { if !exists(p) { r.done += 1 } }
+}
+
+priv fn make_dirs(dir: str) needs { Nat } {
+    if exists(dir) { return }
+    if parent(dir) is .Some(up) { make_dirs(up) }
+    let _ = Nat.mkdir(dir)
+}
+
+/// Renames in place. The case of a name can change, but never onto another item.
+pub fn rename(path: str, name: str) -> Result<Step, str> needs { Nat } {
+    if name_problem(name) is .Some(why) { return .Err(why.clone()) }
+    let dst = join(parent(path) ?? "", name.trim())
+    let code = Nat.move_path(path, dst)
+    if code != 0 { return .Err(error_text(code)) }
+    .Ok(.Moved { from: path.clone(), to: move dst })
+}
+
+pub fn new_folder(dir: str, lang: Lang = .English) -> Result<str, str> needs { Nat } {
+    let path = join(dir, free_name(say_in(lang, "New folder"), true) { n => exists(join(dir, n)) })
+    let code = Nat.mkdir(path)
+    if code != 0 { .Err(error_text(code)) } else { .Ok(move path) }
+}

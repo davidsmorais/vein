@@ -1,0 +1,42 @@
+/// Commands of the shelf and of the Recycle Bin.
+namespace vein
+
+fn App.act_on_collections(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) -> bool needs { Nat } {
+    match cmd {
+        .Shelve => {
+            let paths: Vec<str> = if about.is_empty() { a.subject() } else { [about.clone()] }
+            a.land(paths, SHELF_PATH, false, mut c)
+        }
+        .ShelfCopy => a.empty_shelf_here(false, mut c)
+        .ShelfMove => a.empty_shelf_here(true, mut c)
+        .ShelfClear => a.clear_shelf()
+        .Restore => a.restore_picked(mut c)
+        .EmptyBin => a.ask = .Erase { paths: [] }
+        _ => return false
+    }
+    true
+}
+
+/// Puts the selection back where it was, or the whole bin when nothing is selected.
+priv fn App.restore_picked(mut a: App, mut c: ui.Cmds<Msg>) {
+    let t = a.tab(a.focus)
+    if !is_bin(t.path) { return }
+    let pairs: Vec<str> = []
+    for i in t.shown {
+        let e = t.entries[i]
+        if !t.picked.is_empty() && !t.picked.contains(e.path) { continue }
+        pairs.push(e.path.clone())
+        pairs.push(e.from.clone())
+    }
+    if pairs.is_empty() { return }
+    let label = a.f("Restoring {}", [a.items(pairs.len() / 2)])
+    a.run(.Restore { pairs: move pairs }, label, mut c)
+}
+
+/// Yes to deleting for good. No paths means everything in the Recycle Bin.
+fn App.erase_agreed(mut a: App, mut c: ui.Cmds<Msg>) {
+    let .Erase { paths } = std.mem.replace(mut a.ask, .Nothing) else { return }
+    let label = if paths.is_empty() { a.t("Emptying the ${bin_name()}") } else { a.f("Deleting {}", [a.items(paths.len())]) }
+    let list = paths.clone()
+    a.run(if list.is_empty() || is_bin(a.tab(a.focus).path) { .Purge { paths: move list } } else { .Erase { paths: move list } }, label, mut c)
+}

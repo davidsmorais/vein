@@ -1,0 +1,76 @@
+/// What is under a point, and what dropping files there would do.
+namespace vein
+
+/// The spot under a point in window coordinates.
+pub fn App.spot_at(a: App, x: f32, y: f32) -> Spot {
+    if y < BAR_H || y >= a.h - a.floor() || x < 0.0 || x >= a.w { return .Nowhere }
+    if a.side() > 0.0 && std.f32.abs(x - a.side()) <= SIDE_GRIP { return .Edge }
+    if x < a.side() {
+        return if a.side_row_at(x, y) is .Some(ix) { .Side { ix } } else { .Nowhere }
+    }
+    for p in 0..a.panes.len() {
+        let r = a.pane_rect(p)
+        if !r.contains(x, y) { continue }
+        if y < r.y + a.tabs_h() {
+            let ix = ((x - r.x) / a.tab_width(p)).to_u64()
+            return if ix < a.panes[p].tabs.len() { .Tab { pane: p, ix } } else { .Nowhere }
+        }
+        let l = a.list_rect(p)
+        if !l.contains(x, y) {
+            if !a.tab(p).columned() || y < l.y || y >= l.bottom() { return .Nowhere }
+            return if a.cell_at(p, x, y) is .Some((col, ix)) { .Cell { pane: p, col, ix } } else { .Blank { pane: p } }
+        }
+        if a.tab(p).at_home() { return if a.home_card_at(p, x, y) is .Some(ix) { .Card { pane: p, ix } } else { .Blank { pane: p } } }
+        return match a.tab(p).row_at(x - l.x, y - l.y, l) {
+            .Some(hit) => .Row { pane: p, ix: hit.0 }
+            .None => .Blank { pane: p }
+        }
+    }
+    .Nowhere
+}
+
+/// The folder that would receive `paths` at a point. A folder never receives itself.
+pub fn App.target_at(a: App, x: f32, y: f32, paths: [str]) -> Target {
+    let spot = a.spot_at(x, y)
+    let dest = match spot {
+        .Nowhere | .Edge => ""
+        .Side { ix } => a.side_rows()[ix].drop_path()
+        .Tab { pane, ix } => a.panes[pane].tabs[ix].path.clone()
+        .Card { pane, ix } => a.home_path(pane, ix)
+        .Cell { pane, col, ix } => {
+            let (dir, entry) = a.cell(pane, col, ix)
+            if entry is .Some(e) && e.is_dir() { e.path.clone() } else { dir }
+        }
+        .Blank { pane } => a.tab(pane).path.clone()
+        .Row { pane, ix } => {
+            let e = a.tab(pane).at(ix)
+            if e.is_dir() { e.path.clone() } else { a.tab(pane).path.clone() }
+        }
+    }
+    if dest.is_empty() || is_home(dest) { return Target {} }
+    for p in paths { if is_within(dest, p) && dest != SHELF_PATH { return Target {} } }
+    let snug: Spot = if spot is .Row { pane, ix } && !a.tab(pane).at(ix).is_dir() { .Blank { pane } } else { spot }
+    Target { dest: move dest, spot: snug }
+}
+
+/// The usual desktop default: moving within one drive, or on Linux one top-level tree (`/home`, `/mnt`, ...), copying across trees.
+/// The native layer still falls back to copy+delete across devices, so a wrong guess here only changes the gesture.
+pub fn moves_by_default(sources: [str], dest: str) -> bool {
+    if sources.is_empty() { return false }
+    if is_drive_path(dest) {
+        for s in sources { if s.len() < 2 || !std.text.eq_ignore_ascii_case(s[0..2], dest[0..2]) { return false } }
+        return true
+    }
+    let top = top_segment(dest)
+    if top.is_empty() { return false }
+    for s in sources { if top_segment(s) != top { return false } }
+    true
+}
+
+priv fn top_segment(p: str) -> str {
+    let s = if p.starts_with("/") { p[1..p.len()].clone() } else { p.clone() }
+    for i in 0..s.len() {
+        if s.byte(i) == '/' { return s[0..i].clone() }
+    }
+    s
+}

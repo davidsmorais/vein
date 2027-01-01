@@ -1,0 +1,95 @@
+/// The columns view: a column for each folder on the way, the folder on show, and what the selected
+/// folder in it holds. The one on show is the list every view has; the others are listed here.
+namespace vein
+
+pub const COLUMN_W: f32 = 220.0
+
+/// A column beside the list on show.
+pub struct SideColumn {
+    /// The folder it lists.
+    pub dir: str
+    /// The entry that leads to the next column.
+    pub on: str = ""
+    pub at: ui.Rect
+}
+
+/// Whether the tab shows columns. Results of a search and places without folders are plain lists.
+pub fn Tab.columned(t: Tab) -> bool { t.view is .Columns && !t.searching() && !is_home(t.path) && !is_bin(t.path) && !is_archive_path(t.path) }
+
+/// How many columns fit in a pane that wide.
+priv fn columns_across(width: f32) -> u64 { std.num.max((width / COLUMN_W).to_u64(), 1u64) }
+
+/// How many folders come before the one on show. They stay where they are as long as they can.
+pub fn App.columns_before(a: App, p: u64) -> u64 {
+    let t = a.tab(p)
+    let depth = crumbs(t.path).len() - 1
+    let across = columns_across(a.pane_rect(p).w)
+    let most: u64 = if across > 2 { across - 2 } else { 0 }
+    let first = std.num.max(std.num.min(t.first_column, depth), if depth > most { depth - most } else { 0 })
+    depth - first
+}
+
+/// The part of `r` that the list on show takes.
+fn App.column_on_show(a: App, p: u64, r: ui.Rect) -> ui.Rect {
+    if columns_across(r.w) == 1 { return r }
+    ui.Rect.new(r.x + a.columns_before(p).to_f32() * COLUMN_W, r.y, COLUMN_W, r.h)
+}
+
+/// The columns before and after the list on show, in window coordinates.
+pub fn App.side_columns(a: App, p: u64) -> Vec<SideColumn> {
+    let out: Vec<SideColumn> = []
+    let t = a.tab(p)
+    let r = a.pane_rect(p)
+    let l = a.list_rect(p)
+    let steps = crumbs(t.path)
+    let before = a.columns_before(p)
+    if columns_across(r.w) == 1 { return out }
+    for i in 0..before {
+        let ix = steps.len() - 1 - before + i
+        out.push(SideColumn { dir: steps[ix].1.clone(), on: steps[ix + 1].1.clone(), at: ui.Rect.new(r.x + i.to_f32() * COLUMN_W, l.y, COLUMN_W, l.h) })
+    }
+    if a.opened_beside(p) is .Some(dir) { out.push(SideColumn { dir, at: ui.Rect.new(l.right(), l.y, std.num.max(r.right() - l.right(), 0.0), l.h) }) }
+    out
+}
+
+/// The folder whose contents show after the list: the only one selected.
+pub fn App.opened_beside(a: App, p: u64) -> Option<str> {
+    let t = a.tab(p)
+    if t.picked.len() != 1 { return .None }
+    let .Some(ix) = t.index_of(t.cursor) else { return .None }
+    let e = t.at(ix)
+    if e.is_dir() && t.picked.contains(e.path) { .Some(e.path.clone()) } else { .None }
+}
+
+/// What a column shows, as far as it is known.
+pub fn App.column_entries(a: App, dir: str) -> Vec<Entry> {
+    let .Some(k) = a.peeks.get_view_str(dir) else { return [] }
+    [e.clone() for e in k.entries if a.hidden || !e.hidden]
+}
+
+/// How far a column is scrolled: as the wheel left it, or so that its open entry shows.
+pub fn App.column_scroll(a: App, k: SideColumn, entries: [Entry]) -> f32 {
+    let most = std.num.max(entries.len().to_f32() * ROW_H + 12.0 - k.at.h, 0.0)
+    if (try a.column_scrolls.get(k.dir)).ok() is .Some(y) { return std.num.clamp(y, 0.0, most) }
+    for i in 0..entries.len() { if entries[i].path == k.on { return std.num.clamp(i.to_f32() * ROW_H - k.at.h / 2.0, 0.0, most) } }
+    0.0
+}
+
+/// The entry of a column under a point of the window: the column and its row there, or past the last.
+pub fn App.cell_at(a: App, p: u64, x: f32, y: f32) -> Option<(u64, u64)> {
+    let cols = a.side_columns(p)
+    for i in 0..cols.len() {
+        if !cols[i].at.contains(x, y) { continue }
+        let entries = a.column_entries(cols[i].dir)
+        return .Some((i, ((y - cols[i].at.y + a.column_scroll(cols[i], entries)) / ROW_H).to_u64()))
+    }
+    .None
+}
+
+/// The folder and the entry behind a cell. The entry is empty below the last one.
+pub fn App.cell(a: App, p: u64, col: u64, ix: u64) -> (str, Option<Entry>) {
+    let cols = a.side_columns(p)
+    if col >= cols.len() { return ("", .None) }
+    let entries = a.column_entries(cols[col].dir)
+    (cols[col].dir.clone(), if ix < entries.len() { .Some(entries[ix].clone()) } else { .None })
+}

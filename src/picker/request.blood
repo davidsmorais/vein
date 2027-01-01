@@ -1,0 +1,52 @@
+/// Reading what another program asked for.
+namespace vein
+
+const OPT_OVERWRITE: u64 = 0x2
+const OPT_FOLDERS: u64 = 0x20
+const OPT_MANY: u64 = 0x200
+const OPT_HIDDEN: u64 = 0x10000000
+
+/// Splits NUL terminated text and keeps the empty parts, which `unpack_paths` drops.
+priv fn parts_of(raw: [u8]) -> Vec<str> {
+    let out: Vec<str> = []
+    let start: u64 = 0
+    for i in 0..raw.len() {
+        if raw[i] != 0 { continue }
+        out.push(utf8(raw[start..i]))
+        start = i + 1
+    }
+    out
+}
+
+/// Reads the request written by `vein_dialog.c`. `.None` when it is not one this version knows.
+pub fn parse_pick(raw: [u8]) -> Option<Pick> {
+    let p = parts_of(raw)
+    if p.len() < 8 { return .None }
+    let save = p[0] == "2"
+    if (!save && p[0] != "1") || (save && p.len() < 9) { return .None }
+    let head: u64 = if save { 9 } else { 8 }
+    let opts = std.num.parse_u64(p[2]) catch { _ => return .None }
+    let k = Pick {
+        owner: std.num.parse_u64(p[1]) catch { _ => 0 }
+        save
+        careful: save && (opts & OPT_OVERWRITE) != 0
+        ext: if save { std.text.lower(p[8].replace(".", "")) } else { "" }
+        offered: p[6].clone()
+        folders: !save && (opts & OPT_FOLDERS) != 0
+        many: !save && (opts & OPT_MANY) != 0
+        hidden: (opts & OPT_HIDDEN) != 0
+        title: p[3].clone()
+        ok: p[4].replace("&", "")
+        start: p[5].clone()
+    }
+    if !k.folders { for i in 0..(p.len() - head) / 2 { k.filters.push(Filter { name: p[head + i * 2].clone(), spec: p[head + 1 + i * 2].clone() }) } }
+    let want = std.num.parse_u64(p[7]) catch { _ => 0 }
+    k.filter = if want < k.filters.len() { want } else { 0 }
+    if !p[6].is_empty() {
+        k.field.set(p[6])
+        k.typed = true
+    }
+    if k.title.is_empty() { k.title = if k.folders { "Choose a folder" } else if save { "Save as" } else { "Open" } }
+    if k.ok.is_empty() { k.ok = if k.folders { "Choose folder" } else if save { "Save" } else { "Open" } }
+    .Some(move k)
+}

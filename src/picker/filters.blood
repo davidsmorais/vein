@@ -1,0 +1,106 @@
+/// The file types a program offers.
+namespace vein
+
+/// A tab's `only` when nothing but folders is shown.
+pub const JUST_FOLDERS: str = "/"
+
+/// One of the file types a program offers, such as `Images` with `*.png;*.jpg`.
+pub struct Filter {
+    pub name: str
+    pub spec: str
+}
+
+/// The kinds of file on show, as a tab's `only`.
+pub fn Pick.only(k: Pick) -> str { if k.folders { JUST_FOLDERS } else if k.filters.is_empty() { "" } else { k.filters[k.filter].spec.clone() } }
+
+/// Whether `name` fits a pattern with `*` and `?`, ignoring case.
+pub fn fits(name: str, pattern: str) -> bool {
+    let n = std.text.lower(name)
+    let p = std.text.lower(pattern)
+    let (i, j): (u64, u64) = (0, 0)
+    // Where the last star was, and how much of the name it has swallowed.
+    let star: Option<u64> = .None
+    let mark: u64 = 0
+    while i < n.len() {
+        if j < p.len() && p.byte(j) == '*' {
+            star = .Some(j)
+            mark = i
+            j += 1
+        } else if j < p.len() && (p.byte(j) == '?' || p.byte(j) == n.byte(i)) {
+            i += 1
+            j += 1
+        } else if star is .Some(s) {
+            mark += 1
+            i = mark
+            j = s + 1
+        } else { return false }
+    }
+    while j < p.len() && p.byte(j) == '*' { j += 1 }
+    j == p.len()
+}
+
+/// Whether a tab limited to `only` shows this entry. Folders always stay, to walk through.
+pub fn shows(e: Entry, only: str) -> bool {
+    if only.is_empty() || e.is_dir() { return true }
+    if only == JUST_FOLDERS { return false }
+    for part in only.split(";") {
+        let p = part.trim()
+        // Windows takes `*.*` to mean every file, with a dot or without.
+        if p == "*.*" || (!p.is_empty() && fits(e.name, p)) { return true }
+    }
+    false
+}
+
+/// The extension a pattern like `*.png;*.jpg` starts with, dot included, or empty for `*.*`.
+priv fn first_ext(spec: str) -> str {
+    for part in spec.split(";") {
+        let p = part.trim()
+        if !p.starts_with("*.") { continue }
+        let e = p[1..p.len()].clone()
+        if e.len() > 1 && !e.contains("*") && !e.contains("?") { return e }
+    }
+    ""
+}
+
+priv fn fits_any(name: str, spec: str) -> bool {
+    for part in spec.split(";") { if part.trim() != "*.*" && part.trim() != "*" && fits(name, part.trim()) { return true } }
+    false
+}
+
+/// `name` with the extension it should be saved under. Only programs that gave one want it added.
+pub fn Pick.full_name(k: Pick, name: str) -> str {
+    if k.ext.is_empty() { return name.clone() }
+    // `v1.2` has no real extension; `cat.png` has one, even when another type is chosen.
+    if kind_of(name) != .File { return name.clone() }
+    for f in k.filters { if fits_any(name, f.spec) { return name.clone() } }
+    let own = if k.filters.is_empty() { "" } else { first_ext(k.filters[k.filter].spec) }
+    let e = if own.is_empty() { ".${k.ext}" } else { own }
+    if std.text.lower(name).ends_with(std.text.lower(e)) { name.clone() } else { "$name$e" }
+}
+
+fn App.show_filters(mut a: App) {
+    let items: Vec<MenuItem> = []
+    if a.pick is .Some(k) { for i in 0..k.filters.len() { items.push(.Do(Act { label: k.filters[i].name.clone(), deed: .Do(.PickFilter { ix: i }), ticked: k.filter == i })) } }
+    // `show_menu` moves it up until all of it fits, which is right above the file types.
+    a.show_menu(move items, a.w, a.h - PICK_H + 6.0 - 40.0)
+}
+
+fn App.set_filter(mut a: App, ix: u64) {
+    a.picking() { mut k =>
+        if ix >= k.filters.len() { return }
+        let old = k.filters[k.filter].spec.clone()
+        k.filter = ix
+        // `cat.png` becomes `cat.jpg` along with the file type.
+        let e = first_ext(k.filters[ix].spec)
+        if !k.save || e.is_empty() || !fits_any(k.field.value, old) || fits_any(k.field.value, k.filters[ix].spec) { return }
+        let (stem, _) = split_name(k.field.value, false)
+        k.field.set("$stem$e")
+    }
+    let only = if a.pick is .Some(k) { k.only() } else { "" }
+    let hidden = a.hidden
+    for p in 0..a.panes.len() { for i in 0..a.panes[p].tabs.len() {
+        a.panes[p].tabs[i].only = only.clone()
+        a.panes[p].tabs[i].rebuild(hidden)
+    } }
+    a.fix_scroll()
+}

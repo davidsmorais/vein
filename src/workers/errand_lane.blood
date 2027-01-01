@@ -1,0 +1,49 @@
+/// Odd jobs for Windows that may take a moment: asking the drives, and opening files.
+namespace vein
+
+/// `lang` is the language that drives without a name are called in.
+pub fn errand_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>, lang: std.sync.Atomic<u64>) needs { Nat } {
+    while (try inbox.recv()).ok() is .Some(req) {
+        match req {
+            .Drives => tell(out, .Drives { drives: read_drives(lang_at(lang.load(.Acquire))), places: read_places() })
+            .Open { path } => {
+                let error = Nat.open(path, 0)
+                if error != 0 { tell(out, .Unopened { path: path.clone(), error }) }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Records from `vein_drives`: u64 total, u64 free, path NUL, label NUL.
+pub fn read_drives(lang: Lang = .English) -> Vec<Place> needs { Nat } {
+    let raw = take_blob(Nat.drives())
+    let out: Vec<Place> = []
+    let at: u64 = 0
+    while at + 16 <= raw.len() {
+        let total = read_le(raw, at, 8)
+        let freeb = read_le(raw, at + 8, 8)
+        at += 16
+        let end = at
+        while end < raw.len() && raw[end] != 0 { end += 1 }
+        if end >= raw.len() { break }
+        let path = utf8(raw[at..end])
+        at = end + 1
+        let lend = at
+        while lend < raw.len() && raw[lend] != 0 { lend += 1 }
+        if lend >= raw.len() { break }
+        let label = utf8(raw[at..lend])
+        at = lend + 1
+        // Windows names a drive by its label and letter.
+        if is_drive_path(path) { label = if label.is_empty() { fill_in(lang, "Drive ({})", [path[0..2].clone()]) } else { "$label (${path[0..2]})" } }
+        out.push(Place { name: label, path: move path, total, free: freeb })
+    }
+    out
+}
+
+pub fn read_places() -> Vec<Place> needs { Nat } {
+    let parts = unpack_paths(take_blob(Nat.places()), 0)
+    let out: Vec<Place> = []
+    for i in 0..parts.len() / 2 { out.push(Place { name: parts[i * 2].clone(), path: parts[i * 2 + 1].clone() }) }
+    out
+}

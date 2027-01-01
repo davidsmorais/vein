@@ -1,0 +1,114 @@
+/// Putting back the last session, and saving this one.
+namespace vein
+
+/// Puts back the tabs of the last session, or opens the user's own folder.
+priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
+    a.synced = s.clone()
+    a.favourites = s.favourites.clone()
+    a.recent = s.recent.clone()
+    a.unlisted = s.unlisted.clone()
+    // Saved on the first save, which also refreshes the sidebar lists.
+    a.dirty = true
+    a.hidden = s.hidden
+    a.auto_update = s.auto_update
+    a.seen_version = s.seen_version.clone()
+    a.theme = theme_named(s.theme)
+    a.accent = accent_named(s.accent)
+    a.ground = accent_choice(s.background)
+    a.icon_color = accent_choice(s.icon_color)
+    a.system_accent = Nat.accent()
+    a.window_opacity = std.num.clamp(s.window_opacity, WINDOW_OPACITY_MIN, 100u64)
+    a.bg_opacity = std.num.clamp(s.bg_opacity, BG_OPACITY_MIN, 100u64)
+    // Only Windows can show these, see `appearance_settings`.
+    if !std.os.windows() {
+        a.window_opacity = 100
+        a.bg_opacity = 100
+    }
+    a.side_w = std.num.clamp(s.side_w.to_f32(), SIDE_MIN, SIDE_MAX)
+    a.side_hidden = s.side_hidden
+    a.tabs_aside = s.tabs_aside
+    a.inspector.on = s.inspector
+    a.folded = s.folded.clone()
+    a.shelf = s.shelf.clone()
+    a.shell.pins = s.shell_pins.clone()
+    a.shelf_dirs = [q.clone() for q in s.shelf if (Nat.kind(q) & 2) != 0]
+    a.lang = lang_named(s.lang)
+    a.omarchy = omarchy_palette()
+    a.previews = s.previews
+    a.sizes.on = s.folder_sizes
+    a.backdrop.on = s.backdrop
+    a.backdrop.animate = s.animate
+    a.backdrop.path = s.backdrop_path.clone()
+    a.load_backdrop()
+    let home = home_dir()
+    // A picker starts in the folder the other program asked for, with a single tab.
+    if a.pick is .Some(k) {
+        let start = tidy_path(k.start)
+        if k.hidden { a.hidden = true }
+        let t = a.new_tab(if (Nat.kind(start) & 2) != 0 { start } else { home })
+        a.panes = [Pane { tabs: [move t] }]
+        a.reload(0)
+        a.reqs.push(.Drives)
+        return
+    }
+    for sp in s.panes {
+        if a.panes.len() == 2 || a.second { break }
+        let made = Pane {}
+        for st in sp.tabs {
+            let t = a.new_tab(st.path)
+            t.view = view_named(st.view, st.grid)
+            t.sort = Sort { by: sort_named(st.sort), desc: st.desc }
+            made.tabs.push(move t)
+        }
+        if made.tabs.is_empty() { continue }
+        made.active = std.num.min(sp.active, made.tabs.len() - 1)
+        a.panes.push(move made)
+    }
+    // Every folder given on the command line (`vein ~/Downloads /tmp`) opens in a tab of its own.
+    let i: u64 = 0
+    loop {
+        let .Some(given) = std.sys.Env.arg(i) else { break }
+        i += 1
+        if given.starts_with("-") { continue }
+        let path = expand_tilde(tidy_path(given))
+        if is_archive_name(path.clone()) && Nat.kind(path.clone()) != 0 {
+            let t = a.new_tab(archive_root(path))
+            if a.panes.is_empty() { a.panes.push(Pane { tabs: [move t] }) } else {
+                a.panes[0].tabs.push(move t)
+                a.panes[0].active = a.panes[0].tabs.len() - 1
+            }
+        } else if (Nat.kind(path) & 2) != 0 {
+            let t = a.new_tab(path)
+            if a.panes.is_empty() { a.panes.push(Pane { tabs: [move t] }) } else {
+                a.panes[0].tabs.push(move t)
+                a.panes[0].active = a.panes[0].tabs.len() - 1
+            }
+        }
+        continue
+    }
+    if a.panes.is_empty() {
+        let t = a.new_tab(HOME_PATH)
+        a.panes.push(Pane { tabs: [move t] })
+    }
+    a.focus = std.num.min(if a.second { 0 } else { s.focus }, a.panes.len() - 1)
+    for p in 0..a.panes.len() { a.reload(p) }
+    a.reqs.push(.Drives)
+}
+
+priv fn snapshot(a: App) -> Saved {
+    let s = Saved { focus: a.focus, favourites: a.favourites.clone(), hidden: a.hidden, theme: a.theme.name(), accent: a.accent.name(), background: choice_name(a.ground), icon_color: choice_name(a.icon_color), window_opacity: a.window_opacity, bg_opacity: a.bg_opacity, side_w: a.side_w.to_u64(), side_hidden: a.side_hidden, tabs_aside: a.tabs_aside, inspector: a.inspector.on, folded: a.folded.clone(), shelf: a.shelf.clone(), shell_pins: a.shell.pins.clone(), lang: a.lang.name(), previews: a.previews, folder_sizes: a.sizes.on, backdrop: a.backdrop.on, backdrop_path: a.backdrop.path.clone(), animate: a.backdrop.animate, recent: a.recent.clone(), unlisted: a.unlisted.clone(), auto_update: a.auto_update, seen_version: a.seen_version.clone() }
+    for p in a.panes { s.panes.push(SavedPane { tabs: [SavedTab { path: t.path.clone(), grid: t.tiled(), view: t.view.name(), sort: t.sort.by.name(), desc: t.sort.desc } for t in p.tabs], active: p.active }) }
+    s
+}
+
+/// Saves this window and picks up the bookmarks and recent folders of any other.
+priv fn save(mut a: App) needs { std.sys.Env, std.sys.Fs } {
+    let s = snapshot(a)
+    if load_session() is .Some(disk) { s = blended(move s, a.synced, disk, a.second) }
+    a.favourites = s.favourites.clone()
+    a.recent = s.recent.clone()
+    a.unlisted = s.unlisted.clone()
+    // Losing the saved tabs is not worth interrupting anyone for.
+    store_session(s) catch { _ => {} }
+    a.synced = move s
+}

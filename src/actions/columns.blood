@@ -1,0 +1,95 @@
+/// Working in the columns view.
+namespace vein
+
+/// Asks for the folders the columns show, once for each folder and selection.
+fn App.columns_sync(mut a: App) {
+    for p in 0..a.panes.len() {
+        if !a.tab(p).columned() { continue }
+        let first = crumbs(a.tab(p).path).len() - 1 - a.columns_before(p)
+        a.panes[p].tabs[a.panes[p].active].first_column = first
+        let beside = a.opened_beside(p) ?? ""
+        for k in a.side_columns(p) { if k.dir != beside && a.peeks.get_view_str(k.dir) is .None { a.peek(k.dir) } }
+        if beside == a.tab(p).beside { continue }
+        a.panes[p].tabs[a.panes[p].active].beside = beside.clone()
+        if !beside.is_empty() { a.peek(beside) }
+    }
+}
+
+/// A press in a column before or after the list: that column becomes the list, with the entry selected.
+fn App.press_cell(mut a: App, pane: u64, col: u64, ix: u64, x: f32, y: f32, press: Press, shift: bool) needs { Nat } {
+    a.focus = pane
+    let (dir, entry) = a.cell(pane, col, ix)
+    if dir.is_empty() { return }
+    let .Some(e) = entry else {
+        a.go(pane, dir)
+        return
+    }
+    if press is .Middle {
+        if e.is_dir() { a.open_tab(pane, e.path) }
+        return
+    }
+    let first = a.tab(pane).first_column
+    a.reveal(e.path)
+    // The columns must not move under the pointer, or a double click would land on another file.
+    a.panes[pane].tabs[a.panes[pane].active].first_column = first
+    a.show_known(pane)
+    if a.tab(pane).index_of(e.path) is .None { return }
+    if press is .Right { a.open_menu(.Row { pane, ix: a.tab(pane).index_of(e.path) ?? 0 }, x, y, shift) } else {
+        a.drag_pane = pane
+        a.drag = .Press { x, y, path: e.path.clone(), keep: true }
+    }
+}
+
+/// Shows what a column already knew of the folder that has just opened, until its listing arrives.
+fn App.show_known(mut a: App, p: u64) {
+    let known: Vec<Entry> = if a.peeks.get_view_str(a.tab(p).path) is .Some(k) { [e.clone() for e in k.entries] } else { return }
+    let (at, hidden) = (a.panes[p].active, a.hidden)
+    let expect: Vec<str> = [q.clone() for q in a.tab(p).expect]
+    a.panes[p].tabs[at].receive(move known, 0, hidden)
+    let r = a.list_rect(p)
+    a.panes[p].tabs[at].select_expected(expect, r)
+    // The listing itself is still on its way.
+    a.panes[p].tabs[at].loading = true
+}
+
+/// Left and right go from column to column. False where the view has no columns.
+fn App.step_column(mut a: App, way: Way) -> bool {
+    let p = a.focus
+    if !a.tab(p).columned() { return false }
+    if way is .Left {
+        if parent(a.tab(p).path) is .Some(_) {
+            let from = a.tab(p).path.clone()
+            a.reveal(from)
+            a.show_known(p)
+        }
+        return true
+    }
+    if !(way is .Right) { return false }
+    let .Some(dir) = a.opened_beside(p) else { return true }
+    let entries = a.column_entries(dir)
+    a.go(p, dir)
+    if !entries.is_empty() {
+        let at = a.panes[p].active
+        a.show_known(p)
+        // The first in the order of the list, which may not be the order of the column.
+        if !a.tab(p).shown.is_empty() {
+            let first = a.tab(p).at(0).path.clone()
+            a.panes[p].tabs[at].pick_only(first)
+            a.panes[p].tabs[at].expect = [first.clone()]
+        }
+    }
+    true
+}
+
+/// The wheel over a column beside the list. False when the point is on none.
+fn App.scroll_column(mut a: App, p: u64, x: f32, y: f32, dy: f32) -> bool {
+    if !a.tab(p).columned() { return false }
+    for k in a.side_columns(p) {
+        if !k.at.contains(x, y) { continue }
+        let entries = a.column_entries(k.dir)
+        let most = std.num.max(entries.len().to_f32() * ROW_H + 12.0 - k.at.h, 0.0)
+        a.column_scrolls.insert(k.dir.clone(), std.num.clamp(a.column_scroll(k, entries) + dy, 0.0, most))
+        return true
+    }
+    false
+}

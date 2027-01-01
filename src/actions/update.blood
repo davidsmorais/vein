@@ -1,0 +1,171 @@
+/// Where every message goes. Slow work is queued in `App.reqs`, never done here.
+namespace vein
+
+pub fn update(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys.Env, std.sys.Fs } {
+    apply(mut a, move m, mut c)
+    a.pick_sync()
+    a.shell_sync()
+    a.inspector_sync()
+    a.measure_home()
+    a.columns_sync()
+    // Whatever just happened may have set the drop flowing.
+    if a.dripping() && !a.drip_queued {
+        a.drip_queued = true
+        // Out of focus there is nothing to move, only the return to look out for.
+        c.after(std.time.millis(if a.focused { DRIP_MS.to_i64() } else { 500 }), .Drip)
+    }
+}
+
+priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys.Env, std.sys.Fs } {
+    match move m {
+        .Nothing => {}
+        .FocusList => c.focus(focus_area())
+        .Wake => {
+            Nat.wake_ack()
+            let hits = Nat.watch_take()
+            for p in 0..a.panes.len() { if (hits & (1u32 << p.to_u32())) != 0 { a.reload(p) } }
+            if (hits & 4u32) != 0 { a.reload_omarchy() }
+            if (hits & WATCH_DRIVES) != 0 { a.reqs.push(.Drives) }
+            if (hits & WATCH_SHELL) != 0 { a.shell_answered() }
+            a.dropped(mut c)
+            a.take_inbox(mut c)
+        }
+        .Do(cmd) => {
+            if !(cmd is .Escape) { a.menu = .None }
+            a.act(cmd, "", mut c)
+        }
+        .Down { x, y, press, clicks, ctrl, shift } => a.down(x, y, press, clicks, ctrl, shift, mut c)
+        .Move { x, y, ctrl, shift } => if a.drag is .Idle { a.hover_at(x, y, mut c) } else { a.drag_to(x, y, ctrl, shift, mut c) }
+        .Up { x, y, ctrl, shift } => a.up(x, y, ctrl, shift, mut c)
+        .DragOff => {
+            a.drag = .Idle
+            a.target = Target {}
+        }
+        .Leave => {
+            a.hover = .Nowhere
+            a.look.state = .Off
+        }
+        .Wheel { x, y, dy } => {
+            a.look.state = .Off
+            if x < a.side() { a.side_scroll = std.num.clamp(a.side_scroll + dy, 0.0, a.side_max()) }
+            for p in 0..a.panes.len() {
+                let r = a.list_rect(p)
+                if !r.contains(x, y) {
+                    let _ = a.pane_rect(p).contains(x, y) && a.scroll_column(p, x, y, dy)
+                    continue
+                }
+                let at = a.panes[p].active
+                a.edit(p, at) { mut t =>
+                    t.scroll += dy
+                    t.clamp_scroll(r)
+                }
+            }
+            a.hover = a.spot_at(x, y)
+            if a.drag is .Marquee { .. } { a.sweep() }
+        }
+        .Tick => a.tick(mut c)
+        .Text { text, ns } => a.jump(text, ns)
+        .Step { way, shift, ctrl } => a.step(way, shift, ctrl)
+        .Go { path } => {
+            a.menu = .None
+            a.go(a.focus, path)
+        }
+        .SortBy { pane, by } => {
+            let s = a.tab(pane).sort
+            a.sort_on(pane, Sort { by, desc: s.by == by && !s.desc })
+        }
+        .MenuOver { at } => a.menu_over(at, mut c)
+        .MenuRest { seq } => if a.menu is .Some(m) && m.seq == seq { a.menu_settle() }
+        .MenuChoose { at } => a.menu_choose(at, mut c)
+        .MenuStep { way } => a.menu_step(way)
+        .MenuPin { at } => a.toggle_shell_pin(at)
+        .MenuEnter => if a.menu is .Some(m) && m.at is .Some(at) { a.menu_choose(at, mut c) }
+        .MenuWheel { x, y, dy } => a.menu_wheel(x, y, dy)
+        .Needle { text } => a.search(text, mut c)
+        .FindNow { tab, seq } => if a.find_tab(tab) is .Some((p, i)) && a.panes[p].tabs[i].find_seq == seq {
+            let (root, needle, hidden) = (a.panes[p].tabs[i].path.clone(), a.panes[p].tabs[i].needle.clone(), a.hidden)
+            a.reqs.push(.Find { pane: p, tab, seq, root: move root, needle: move needle, hidden })
+        }
+        .IndexIdle { seq } => if a.index_seq == seq { Nat.index_forget() }
+        .Peek { seq } => if a.look.seq == seq && a.look.state is .Waiting && a.drag is .Idle {
+            a.reqs.push(.Look { path: a.look.path.clone(), px: (LOOK * a.scale).to_u64() })
+        }
+        .Spring { seq } => if a.target_seq == seq && a.target.spot is .Tab { pane, ix } {
+            // Not `show_tab`: that would end the drag.
+            a.panes[pane].active = ix
+            a.reload(pane)
+        }
+        .PathText { text } => a.typing = .Some(move text)
+        .PathGo => {
+            let .Some(typed) = std.mem.replace(mut a.typing, .None) else { return }
+            let path = expand_tilde(tidy_path(typed))
+            let path = if archive_split(path.clone()) is .Some((file, inner)) { archive_join(file, inner.replace("\\", "/")) } else { path }
+            let kind = if path.is_empty() { 0 } else { Nat.kind(path) }
+            c.focus(focus_area())
+            if is_archive_path(path.clone()) { a.go(a.focus, path) } else if is_archive_name(path.clone()) && kind != 0 { a.go(a.focus, archive_root(path)) } else if kind == 0 { a.say(a.f("Can't find {}", [typed]), true, mut c) } else if (kind & 2) != 0 { a.go(a.focus, path) } else { a.reveal(path) }
+        }
+        .Steps { path, x } => a.open_steps(path, x)
+        .RenameText { change } => if std.mem.replace(mut a.renaming, .None) is .Some(r) {
+            let field = r.field.clone()
+            let _ = field.apply_change(change)
+            a.renaming = .Some(Renaming { path: r.path.clone(), field: move field })
+        }
+        .PickText { change } => if std.mem.replace(mut a.pick, .None) is .Some(k) {
+            let before = k.field.value.clone()
+            let _ = k.field.apply_change(change)
+            // Moving the caret is not typing.
+            if k.field.value != before { k.typed = true }
+            a.pick = .Some(move k)
+        }
+        .RenameGo => {
+            a.finish_rename(mut c)
+            c.focus(focus_area())
+        }
+        .ExtractText { change } => if std.mem.replace(mut a.ask, .Nothing) is .Extract { archive, members, field } {
+            let f = field.clone()
+            let _ = f.apply_change(change)
+            a.ask = .Extract { archive: archive.clone(), members: members.clone(), field: f }
+        }
+        .ExtractGo => {
+            a.finish_extract(mut c)
+            c.focus(focus_area())
+        }
+        .Speak { lang } => {
+            a.lang = lang
+            a.dirty = true
+            // The names Windows gives no label for are made up here.
+            a.reqs.push(.Drives)
+        }
+        .Paint { theme } => {
+            a.theme = theme
+            a.dirty = true
+        }
+        .Tint { part, color } => {
+            match part {
+                .Accent => a.accent = color ?? .Blood
+                .Background => a.ground = color
+                .Icons => a.icon_color = color
+            }
+            a.dirty = true
+        }
+        .Fade { window, percent } => {
+            if window { a.window_opacity = std.num.clamp(percent, WINDOW_OPACITY_MIN, 100u64) } else { a.bg_opacity = std.num.clamp(percent, BG_OPACITY_MIN, 100u64) }
+            a.dirty = true
+        }
+        .Answer { clash } => match std.mem.replace(mut a.ask, .Nothing) {
+            .Clash { sources, dest, moving, .. } => a.start_transfer(sources.clone(), dest, moving, clash, mut c)
+            _ => {}
+        }
+        .OverYes => match std.mem.replace(mut a.ask, .Nothing) {
+            .Over { path } => a.pick_end(PICK_DONE, [path])
+            _ => {}
+        }
+        .EraseYes => a.erase_agreed(mut c)
+        .ShowSettings { tab } => a.settings_tab = tab
+        .Drip => {
+            a.drip_queued = false
+            if a.focused && a.dripping() { a.backdrop.phase = (a.backdrop.phase + 1) % DROP_PHASES }
+        }
+        .ToastEnd { seq } => if a.toast_seq == seq { a.toast = "" }
+    }
+}

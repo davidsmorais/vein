@@ -1,0 +1,41 @@
+/// Searching below a folder.
+namespace vein
+
+const BATCH: u64 = 200
+
+/// Breadth first, so nearby matches show up first. `live` holds the newest search number for this
+/// pane, and a search stops as soon as it is no longer the newest.
+pub fn find_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>, live: std.sync.Atomic<u64>) needs { Nat, std.sys.Clock } {
+    while (try inbox.recv()).ok() is .Some(req) {
+        let .Find { tab, seq, root, needle, hidden, .. } = req else { continue }
+        let want = std.text.lower(needle.trim().clone())
+        if is_home(root) && find_everywhere(want, tab, seq, hidden, out, live) { continue }
+        let level: Vec<str> = [if is_home(root) { "/" } else { root.clone() }]
+        let batch: Vec<Entry> = []
+        let sent: u64 = 0
+        let first = true
+        while !level.is_empty() && sent < MAX_HITS && live.load(.Acquire) == seq {
+            let next: Vec<str> = []
+            for dir in level {
+                if live.load(.Acquire) != seq || sent >= MAX_HITS { break }
+                if move read_dir(dir) is .Ok(entries) {
+                    for e in entries {
+                        if e.hidden && !hidden { continue }
+                        if e.is_dir() && !e.link { next.push(e.path.clone()) }
+                        // The root's own entries are already in the window.
+                        if !first && sent < MAX_HITS && std.text.lower(e.name).contains(want) {
+                            batch.push(e.clone())
+                            sent += 1
+                        }
+                    }
+                }
+                if batch.len() >= BATCH {
+                    tell(out, .Found { tab, seq, entries: std.mem.take(mut batch), done: false, capped: false })
+                }
+            }
+            first = false
+            level = move next
+        }
+        tell(out, .Found { tab, seq, entries: move batch, done: true, capped: sent >= MAX_HITS })
+    }
+}

@@ -1,0 +1,23 @@
+/// The pages of the settings panel.
+namespace vein
+
+/// The pages of the settings panel.
+@derive(Copy, Eq)
+pub enum SettingsTab { Appearance, Background, Files, About, Changelog }
+
+pub const SETTINGS_TABS: u64 = 5
+
+pub fn settings_tab_at(i: u64) -> SettingsTab {
+    let all: [SettingsTab; 5] = [.Appearance, .Background, .Files, .About, .Changelog]
+    all[i]
+}
+
+pub fn SettingsTab.name(t: SettingsTab) -> str {
+    match t {
+        .Appearance => "Appearance"
+        .Background => "Background"
+        .Files => "Files"
+        .About => "About"
+        .Changelog => "Changelog"
+    }
+}

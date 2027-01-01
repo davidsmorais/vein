@@ -16,7 +16,7 @@
 #define FOLDERS SETTINGS L"\\Folders"
 #define MAX_SINKS 8
 
-// The picker's exit codes, in step with `pick.blood`.
+// The picker's exit codes, in step with `src/picker/state.blood`.
 #define PICK_DONE 0
 #define PICK_CANCELLED 1
 

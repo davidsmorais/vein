@@ -1,0 +1,7 @@
+/// Lowest opacities offered, in percent, so that nothing can be lost from sight.
+namespace vein
+
+/// Lowest opacities offered, in percent, so that nothing can be lost from sight.
+pub const WINDOW_OPACITY_MIN: u64 = 40
+
+pub const BG_OPACITY_MIN: u64 = 20

@@ -1,0 +1,55 @@
+/// The bar along the top.
+namespace vein
+
+priv fn bar(mut v: ui.View<Msg>, a: App) {
+    let c = a.palette()
+    let b = a.toolbar()
+    let style = v.style(ui.Style { bg: .Some(sheer(a, c.surface)) })
+    v.row("bar", ui.Box { style, h: px(BAR_H), gap: TOOL_STEP - TOOL, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
+        for i in 0..b.left { tool(mut v, a, b.tools[i]) }
+        v.spacer("s0", px(6.0), px(1.0))
+        path_bar(mut v, a, b.path_x, b.path_w)
+        for i in b.left..b.tools.len() { tool(mut v, a, b.tools[i]) }
+        v.spacer("s1", px(6.0), px(1.0))
+        search_box(mut v, a, b.search_w)
+    }
+}
+
+/// A toolbar button. A disabled one is drawn faint and does nothing.
+priv fn tool(mut v: ui.View<Msg>, a: App, t: Tool) {
+    let c = a.palette()
+    let style = v.style(ui.Style {
+        bg: .Some(if t.lit { rgb(c.picked) } else { ui.Color.clear() })
+        hover_bg: .Some(if t.on { rgb(c.line) } else { ui.Color.clear() })
+        radius: 7.0
+        opacity: if t.on { 1.0 } else { 0.35 }
+    })
+    v.row(t.key, ui.Box { style, w: px(TOOL), h: px(TOOL), align: .Center, justify: .Center }) { mut v =>
+        v.image("g", ui.Size { w: 18.0, h: 18.0 }, a.glyph(t.glyph))
+        v.describe_image(a.t(t.tip))
+    }
+    v.on_click(if t.on { Msg.Do(t.cmd) } else { Msg.Nothing })
+}
+
+/// Names the toolbar button under the pointer, with its keys.
+priv fn tooltip(mut v: ui.View<Msg>, a: App) {
+    if a.menu.is_some() || !(a.ask is .Nothing) || !(a.drag is .Idle) { return }
+    for t in a.toolbar().tools {
+        if !v.is_hovered(ui.key("root").child("base").child("bar").child(t.key)) { continue }
+        tip_card(mut v, a, "${a.t(t.tip)}  ${a.keys(t.cmd)}".trim().clone(), t.x + TOOL / 2.0)
+    }
+}
+
+/// A small card with `text` under the bar, centred on `x` as far as the window allows.
+priv fn tip_card(mut v: ui.View<Msg>, a: App, text: str, x: f32) {
+    let c = a.palette()
+    let font = face(12.0, false)
+    let w = v.measure_text(text, font) + 20.0
+    let left = std.num.clamp(x - w / 2.0, 6.0, std.num.max(a.w - w - 6.0, 6.0))
+    let hold = v.style(ui.Style { overlay: true, blocks_input: false })
+    let card = v.style(ui.Style { bg: .Some(rgb(c.raised)), border_w: 1.0, border: .Some(rgb(c.accent)), radius: 6.0 })
+    let words = ink(mut v, c.text, font)
+    v.col("tip", ui.Box { style: hold, w: .Fill, h: .Fill, pad: ui.Insets { left, top: BAR_H - 4.0 } }) { mut v =>
+        v.row("card", ui.Box { style: card, w: px(w), h: px(26.0), align: .Center, pad: ui.Insets.xy(9.0, 0.0) }) { mut v => v.text("t", text, words) }
+    }
+}

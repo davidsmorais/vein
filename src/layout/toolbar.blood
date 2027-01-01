@@ -1,0 +1,97 @@
+/// The buttons of the toolbar and where they are. The bar, its tooltips and its menus all go by this table.
+namespace vein
+
+pub struct Tool {
+    pub key: str
+    pub tip: str
+    pub glyph: Glyph
+    pub cmd: Cmd
+    pub on: bool = true
+    /// Pressed in: what it switches is on.
+    pub lit: bool = false
+    pub x: f32 = 0.0
+}
+
+pub struct Toolbar {
+    pub tools: Vec<Tool>
+    /// How many of `tools` come before the path box.
+    pub left: u64
+    pub path_x: f32
+    pub path_w: f32
+    pub search_x: f32
+    pub search_w: f32
+}
+
+const BAR_PAD: f32 = 10.0
+
+/// The height of the path and search boxes, and of the buttons.
+pub const BAR_ITEM_H: f32 = 34.0
+
+/// Below these widths the buttons that menus also offer make room for the path, some before others.
+const ROOMY: f32 = 1000.0
+const TIGHT: f32 = 780.0
+
+/// What the toolkit draws in the corner to minimize, maximize and close the window, and a strip
+/// before it that is always there to drag the window by.
+const CAPTION_W: f32 = 3.0 * 46.0
+const GRIP_W: f32 = 30.0
+
+/// Whether the toolbar is also the title bar. A picker keeps the usual one, which says what it asks for.
+pub fn App.bar_is_title(a: App) -> bool { std.os.windows() && a.pick.is_none() }
+
+/// The width of the bar that its buttons can use.
+priv fn App.bar_w(a: App) -> f32 { if a.bar_is_title() { a.w - CAPTION_W - GRIP_W + BAR_PAD } else { a.w } }
+
+/// The parts of the bar that take clicks, as x, y, width and height. The rest drags the window.
+/// Whatever is open over the bar takes all of it.
+pub fn App.bar_controls(a: App) -> Vec<i32> {
+    let over = a.menu.is_some() || !(a.ask is .Nothing) || !(a.drag is .Idle) || !(a.look.state is .Off)
+    if over { return [0, 0, (a.w - CAPTION_W).to_i32(), BAR_H.to_i32()] }
+    let out: Vec<i32> = []
+    let b = a.toolbar()
+    let y = ((BAR_H - BAR_ITEM_H) / 2.0).to_i32()
+    let spans: Vec<(f32, f32)> = [(b.path_x, b.path_w), (b.search_x, b.search_w)]
+    for t in b.tools { spans.push((t.x, TOOL)) }
+    for (x, w) in spans { for n in [x.to_i32(), y, w.to_i32(), BAR_ITEM_H.to_i32()] { out.push(n) } }
+    out
+}
+pub fn App.toolbar(a: App) -> Toolbar {
+    let t = a.tab(a.focus)
+    let tools: Vec<Tool> = []
+    if a.pick.is_none() { tools.push(Tool { key: "side", tip: if a.side_hidden { "Show sidebar" } else { "Hide sidebar" }, glyph: .Sidebar, cmd: .Sidebar }) }
+    tools.push(Tool { key: "back", tip: "Back", glyph: .Back, cmd: .Back, on: !t.back.is_empty() })
+    tools.push(Tool { key: "forward", tip: "Forward", glyph: .Forward, cmd: .Forward, on: !t.fwd.is_empty() })
+    tools.push(Tool { key: "up", tip: "Up one folder", glyph: .Up, cmd: .Up, on: a.above(t.path).is_some() })
+    if a.bar_w() > TIGHT { tools.push(Tool { key: "refresh", tip: "Refresh", glyph: .Refresh, cmd: .Refresh }) }
+    let left = tools.len()
+    for tool in a.right_tools(t) { tools.push(tool.clone()) }
+    let wide = a.bar_w()
+    let search_w: f32 = if wide > ROOMY { 236.0 } else if wide > TIGHT { 180.0 } else { 140.0 }
+    // Both groups end in a gap of 8, and the path box takes what is left.
+    let path_x = BAR_PAD + left.to_f32() * TOOL_STEP + 8.0
+    let search_x = wide - BAR_PAD - search_w
+    let right_x = search_x - 8.0 - (tools.len() - left).to_f32() * TOOL_STEP
+    for i in 0..tools.len() { tools[i].x = if i < left { BAR_PAD + i.to_f32() * TOOL_STEP } else { right_x + (i - left).to_f32() * TOOL_STEP } }
+    Toolbar { tools: move tools, left, path_x, path_w: std.num.max(right_x - path_x - 2.0, 60.0), search_x, search_w }
+}
+
+priv fn App.right_tools(a: App, t: Tab) -> Vec<Tool> {
+    let pinned = a.is_pinned(t.path)
+    let tools: Vec<Tool> = [Tool { key: "pin", tip: if pinned { "Remove bookmark" } else { "Bookmark this folder" }, glyph: if pinned { .DropFull } else { .Drop }, cmd: .Bookmark }]
+    if a.pick.is_none() && a.bar_w() > ROOMY {
+        let real = !is_archive_path(t.path) && !is_bin(t.path) && !is_home(t.path)
+        tools.push(Tool { key: "new", tip: "New", glyph: .Plus, cmd: .NewMenu, on: real })
+        tools.push(Tool { key: "paste", tip: "Paste", glyph: .Paste, cmd: .Paste, on: real })
+    }
+    tools.push(Tool { key: "sort", tip: "Sort by", glyph: .Sort, cmd: .SortMenu })
+    tools.push(Tool { key: "view", tip: "View", glyph: t.view.glyph(), cmd: .ViewMenu })
+    if a.pick.is_none() {
+        let two = a.panes.len() == 2
+        if a.bar_w() > TIGHT {
+            tools.push(Tool { key: "dual", tip: if two { "One pane" } else { "Two panes" }, glyph: .Dual, cmd: .Dual, lit: two })
+            tools.push(Tool { key: "inspector", tip: if a.inspector.on { "Hide details" } else { "Show details" }, glyph: .Inspector, cmd: .Inspector, lit: a.inspector.on })
+        }
+        tools.push(Tool { key: "settings", tip: "Settings", glyph: .Gear, cmd: .Settings, lit: a.ask is .Settings })
+    }
+    tools
+}

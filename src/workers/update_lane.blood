@@ -1,0 +1,19 @@
+/// Updates get a lane of their own, so a slow download holds up nothing else.
+namespace vein
+
+/// Updates get a lane of their own, so a slow download holds up nothing else.
+pub fn update_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) needs { Nat } {
+    while (try inbox.recv()).ok() is .Some(req) {
+        match req {
+            .Check => {
+                let (latest, error) = read_brought(Nat.update_check())
+                tell(out, .Checked { latest, error })
+            }
+            .Install { version } => {
+                let (_, error) = read_brought(Nat.update_install(std.bytes.of_str(version)))
+                tell(out, .Installed { version: version.clone(), error })
+            }
+            _ => {}
+        }
+    }
+}

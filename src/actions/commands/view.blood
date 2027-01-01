@@ -1,0 +1,91 @@
+/// Commands about how things look: the view, the order, hidden files, the sidebar and the bar's menus.
+namespace vein
+
+fn App.act_on_view(mut a: App, cmd: Cmd, mut c: ui.Cmds<Msg>) -> bool {
+    let p = a.focus
+    match cmd {
+        .SelectAll => {
+            let at = a.panes[p].active
+            a.edit(p, at) { mut t =>
+                t.pick_none()
+                for i in t.shown { let _ = t.picked.insert(t.entries[i].path.clone()) }
+            }
+        }
+        .Refresh => {
+            // Sizes that are known may be out of date.
+            a.sizes.shown = ["", ""]
+            for q in 0..a.panes.len() { a.reload(q) }
+            a.reqs.push(.Drives)
+        }
+        .View { view } => a.show_as(p, view)
+        .Grid => a.show_as(p, if a.tab(p).tiled() { .Details } else { .Icons })
+        .SortOn { by } => a.sort_on(p, Sort { by, desc: a.tab(p).sort.desc })
+        .SortDown { desc } => a.sort_on(p, Sort { by: a.tab(p).sort.by, desc })
+        .SortMenu => a.drop_menu("sort", a.sort_items())
+        .NewMenu => a.drop_menu("new", a.new_items())
+        .ViewMenu => a.drop_menu("view", a.view_items())
+        .Hidden => {
+            a.hidden = !a.hidden
+            let hidden = a.hidden
+            for q in 0..a.panes.len() { for i in 0..a.panes[q].tabs.len() { a.panes[q].tabs[i].rebuild(hidden) } }
+            a.dirty = true
+            a.fix_scroll()
+        }
+        .Sidebar => {
+            a.side_hidden = !a.side_hidden
+            a.hover = .Nowhere
+            a.dirty = true
+            a.fix_scroll()
+        }
+        .Inspector => a.toggle_inspector(mut c)
+        .TabsAside => {
+            a.tabs_aside = !a.tabs_aside
+            a.dirty = true
+            a.fix_scroll()
+        }
+        .Find => c.focus(focus_find())
+        .FindEverywhere => {
+            a.go(p, HOME_PATH)
+            c.focus(focus_find())
+        }
+        .EditPath => {
+            a.typing = .Some(if is_home(a.tab(p).path) || is_bin(a.tab(p).path) { "" } else { a.tab(p).path.clone() })
+            c.focus(focus_path())
+        }
+        .Escape => a.escape(mut c)
+        _ => return false
+    }
+    true
+}
+
+priv fn App.show_as(mut a: App, p: u64, view: ViewKind) {
+    let at = a.panes[p].active
+    let r = a.list_rect(p)
+    a.edit(p, at) { mut t =>
+        t.view = view
+        t.scroll = 0.0
+        if t.index_of(t.cursor) is .Some(ix) { t.reveal(ix, r) }
+    }
+    a.dirty = true
+    a.fix_scroll()
+}
+
+pub fn App.sort_on(mut a: App, p: u64, sort: Sort) {
+    let hidden = a.hidden
+    let at = a.panes[p].active
+    a.edit(p, at) { mut t =>
+        t.sort = sort
+        t.rebuild(hidden)
+    }
+    a.focus = p
+    a.dirty = true
+}
+
+/// Opens a menu under a button of the toolbar.
+priv fn App.drop_menu(mut a: App, key: str, move items: Vec<MenuItem>) {
+    let bar = a.toolbar()
+    for t in bar.tools { if t.key == key {
+        a.show_menu(move items, t.x, BAR_H - 6.0)
+        return
+    } }
+}

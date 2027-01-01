@@ -1,0 +1,157 @@
+/// What the menu of each place offers.
+namespace vein
+
+priv fn menu_for(a: App, spot: Spot) -> (Vec<MenuItem>, str) {
+    if spot is .Side { ix } {
+        let row = a.side_rows()[ix].clone()
+        let items = match row.kind {
+            .Kept { .. } => kept_menu(a)
+            .Bin => bin_menu(a, false)
+            _ => side_menu(a, row.path)
+        }
+        return (move items, row.path.clone())
+    }
+    if spot is .Card { pane, ix } {
+        let path = a.home_path(pane, ix)
+        return (side_menu(a, path), move path)
+    }
+    let t = a.tab(a.focus)
+    if is_bin(t.path) { return (bin_menu(a, spot is .Row { .. }), "") }
+    if t.at_home() { return ([a.entry("Refresh", .Refresh)], "") }
+    let inside = is_archive_path(t.path.clone())
+    let items = if spot is .Row { ix, .. } {
+        if inside { member_menu(a, t.at(ix)) } else { file_menu(a, t, t.at(ix)) }
+    } else if inside { archive_menu(a) } else { folder_menu(a, t) }
+    (move items, "")
+}
+
+/// A folder in the sidebar or on the Home page.
+priv fn side_menu(a: App, path: str) -> Vec<MenuItem> {
+    if is_home(path) { return [a.entry("Open", .Open), a.entry("Open in new tab", .OpenTab)] }
+    [
+        a.entry("Open", .Open)
+        a.entry("Open in new tab", .OpenTab)
+        .Line
+        a.entry("Open in Terminal", .Terminal)
+        a.entry("Open in ${system_explorer()}", .Explorer)
+        .Line
+        if a.is_pinned(path) { a.entry("Unpin from Favourites", .Unpin) } else { a.entry("Pin to Favourites", .Pin) }
+        a.entry("Copy as path", .CopyPath)
+        a.entry("Properties", .Props)
+    ]
+}
+
+/// Something on the shelf.
+priv fn kept_menu(a: App) -> Vec<MenuItem> {
+    [
+        a.entry("Copy the shelf here", .ShelfCopy)
+        a.entry("Move the shelf here", .ShelfMove)
+        .Line
+        a.entry("Clear the shelf", .ShelfClear)
+        a.entry("Properties", .Props)
+    ]
+}
+
+/// The Recycle Bin: something in it, or all of it.
+priv fn bin_menu(a: App, picked: bool) -> Vec<MenuItem> {
+    if picked {
+        return [
+            a.entry("Restore", .Restore)
+            a.entry("Delete permanently", .Erase)
+            .Line
+            a.entry("Copy as path", .CopyPath)
+            a.entry("Properties", .Props)
+        ]
+    }
+    let here = is_bin(a.tab(a.focus).path)
+    [
+        if here { a.entry("Restore everything", .Restore) } else { a.entry("Open", .Open) }
+        a.entry("Empty the ${bin_name()}", .EmptyBin)
+        .Line
+        a.submenu("View", .Grid, a.view_items())
+        a.submenu("Sort by", .Sort, a.sort_items())
+        a.entry("Refresh", .Refresh)
+    ]
+}
+
+/// Something inside a compressed folder.
+priv fn member_menu(a: App, e: Entry) -> Vec<MenuItem> {
+    let items: Vec<MenuItem> = []
+    if e.is_dir() { items.push(a.entry("Open", .Open)) }
+    items.push(a.entry("Extract here", .ExtractHere))
+    items.push(a.entry("Extract to...", .ExtractTo))
+    items.push(.Line)
+    items.push(a.entry("Properties", .Props))
+    items
+}
+
+/// The background of a compressed folder.
+priv fn archive_menu(a: App) -> Vec<MenuItem> {
+    [
+        a.entry("Extract all here", .ExtractHere)
+        a.entry("Extract all to...", .ExtractTo)
+        .Line
+        a.entry("Select all", .SelectAll)
+        a.entry("Refresh", .Refresh)
+        a.submenu("Sort by", .Sort, a.sort_items())
+        a.submenu("View", .Grid, a.view_items())
+        .Line
+        a.entry("Properties", .Props)
+    ]
+}
+
+/// Files and folders on disk.
+priv fn file_menu(a: App, t: Tab, e: Entry) -> Vec<MenuItem> {
+    let one = t.picked.len() == 1
+    let items = open_entries(a, e, one)
+    if t.searching() { items.push(a.entry_if(one, "Show in its folder", .Reveal)) }
+    items.push(.Line)
+    items.push(a.entry("Cut", .Cut))
+    items.push(a.entry("Copy", .Copy))
+    items.push(a.entry("Copy as path", .CopyPath))
+    items.push(a.entry("Add to the shelf", .Shelve))
+    items.push(.Line)
+    items.push(a.entry_if(one, "Rename", .Rename))
+    items.push(a.entry("Delete", .Trash))
+    items.push(a.entry("Delete permanently", .Erase))
+    items.push(.Line)
+    if e.is_dir() { items.push(a.entry("Pin to Favourites", .Pin)) }
+    items.push(a.entry_if(one, "Show in ${system_explorer()}", .Explorer))
+    items.push(a.entry_if(one, "Properties", .Props))
+    items
+}
+
+/// The ways to open `e`, or to unpack it.
+priv fn open_entries(a: App, e: Entry, one: bool) -> Vec<MenuItem> {
+    let items: Vec<MenuItem> = [a.entry("Open", .Open)]
+    if e.is_dir() {
+        items.push(a.entry("Open in new tab", .OpenTab))
+        items.push(a.entry_if(one, "Open in Terminal", .Terminal))
+    } else if is_archive_name(e.name) {
+        let stem = split_name(e.name, false).0
+        items.push(.Do(Act { label: a.f("Extract to \"{}\" folder", [stem]), deed: .Do(.ExtractHere), glyph: .Some(.Extract) }))
+        items.push(a.entry_if(one, "Extract to...", .ExtractTo))
+    } else { items.push(a.entry_if(one, "Open with...", .OpenWith)) }
+    items
+}
+
+/// The background of a folder.
+priv fn folder_menu(a: App, t: Tab) -> Vec<MenuItem> {
+    let undo = if a.undo.is_empty() { a.t("Undo") } else { a.f("Undo {}", [a.undo[a.undo.len() - 1].label.clone()]) }
+    [
+        a.submenu("View", .Grid, a.view_items())
+        a.submenu("Sort by", .Sort, a.sort_items())
+        a.submenu("New", .Plus, a.new_items())
+        a.entry("Refresh", .Refresh)
+        .Line
+        a.entry("Paste", .Paste)
+        .Do(Act { label: undo, deed: .Do(.Undo), keys: a.keys(.Undo), glyph: .Some(.Undo), on: !a.undo.is_empty() })
+        a.entry("Select all", .SelectAll)
+        .Line
+        a.entry("Open in Terminal", .Terminal)
+        a.entry("Open in ${system_explorer()}", .Explorer)
+        a.entry("Copy folder path", .CopyHere)
+        a.entry_if(!a.is_pinned(t.path), "Pin this folder", .Pin)
+        a.entry("Properties", .Props)
+    ]
+}

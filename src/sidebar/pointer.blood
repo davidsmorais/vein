@@ -1,0 +1,31 @@
+/// Presses in the sidebar.
+namespace vein
+
+fn App.press_side(mut a: App, spot: Spot, x: f32, y: f32, press: Press, shift: bool, mut c: ui.Cmds<Msg>) needs { Nat } {
+    let .Side { ix } = spot else { return }
+    let row = a.side_rows()[ix].clone()
+    match row.kind {
+        .Heading { section, .. } => if press is .Left {
+            if heading_button_at(a, section, x, a.side()) is .Some(cmd) { a.act(cmd, "", mut c) } else { a.fold(section.name()) }
+        }
+        .Hint => {}
+        .Tab { pane, ix: tab } => match press {
+            .Left => if x > row.at.right() - 34.0 && a.can_close(pane) { a.close_tab(pane, tab) } else { a.show_tab(pane, tab) }
+            .Middle => a.close_tab(pane, tab)
+            .Right => {}
+        }
+        .Kept { .. } => a.press_kept(row.path, x > row.at.right() - 34.0, spot, x, y, press, shift)
+        _ => match press {
+            .Left => if row.on_arrow(x) { a.toggle_branch(row.path) } else { a.go(a.focus, row.path) }
+            .Middle => a.open_tab(a.focus, row.path)
+            .Right => a.open_menu(spot, x, y, shift)
+        }
+    }
+}
+
+/// Folds a section away, or opens it again.
+priv fn App.fold(mut a: App, name: str) {
+    if a.folded.contains(name) { a.folded = [f.clone() for f in a.folded if f != name] } else { a.folded.push(name.clone()) }
+    a.dirty = true
+    a.fix_scroll()
+}

@@ -1,0 +1,129 @@
+/// A tab: its folder, what is listed and what is selected.
+namespace vein
+
+pub struct Tab {
+    pub id: u64
+    pub path: str
+    pub back: Vec<str> = []
+    pub fwd: Vec<str> = []
+    /// The folder's own entries, then search hits from below it.
+    pub entries: Vec<Entry> = []
+    pub own: u64 = 0
+    /// Indices into `entries`, in display order.
+    pub shown: Vec<u64> = []
+    /// Selected paths. Paths and not indices, so a refresh keeps the selection.
+    pub picked: Set<str> = Set.new()
+    pub cursor: str = ""
+    pub anchor: str = ""
+    pub scroll: f32 = 0.0
+    /// How long the Home page is, while the tab shows it.
+    pub page_h: f32 = 0.0
+    /// In the columns view: the depth of the first column, and the folder open after the list.
+    pub first_column: u64 = 0
+    pub beside: str = ""
+    pub sort: Sort = Sort {}
+    pub view: ViewKind = .Details
+    pub needle: str = ""
+    pub seq: u64 = 0
+    pub find_seq: u64 = 0
+    pub loading: bool = true
+    pub finding: bool = false
+    pub capped: bool = false
+    pub error: u32 = 0
+    /// The kinds of file a picker shows, such as `*.png;*.jpg`. Empty shows everything.
+    pub only: str = ""
+    /// Paths to select once the next listing arrives.
+    pub expect: Vec<str> = []
+}
+
+pub struct Pane {
+    pub tabs: Vec<Tab> = []
+    pub active: u64 = 0
+}
+
+pub fn Pane.current(p: Pane) -> view Tab from { p } { p.tabs[p.active] }
+
+/// The entry on display row `ix`.
+pub fn Tab.at(t: Tab, ix: u64) -> view Entry from { t } { t.entries[t.shown[ix]] }
+
+pub fn Tab.index_of(t: Tab, path: str) -> Option<u64> {
+    if path.is_empty() { return .None }
+    for i in 0..t.shown.len() { if t.entries[t.shown[i]].path == path { return .Some(i) } }
+    .None
+}
+
+pub fn Tab.searching(t: Tab) -> bool { !t.needle.trim().is_empty() }
+
+/// Recomputes the display order after entries, sorting or the search text change.
+pub fn Tab.rebuild(mut t: Tab, hidden: bool) {
+    let own = arrange(t.entries.view_of()[0..t.own], t.needle, hidden, t.sort)
+    if t.searching() {
+        for i in arrange(t.entries.view_of()[t.own..t.entries.len()], "", true, t.sort) { own.push(i + t.own) }
+    }
+    if !t.only.is_empty() { own = [i for i in own if shows(t.entries[i], t.only)] }
+    t.shown = move own
+}
+
+/// Drops search hits, keeping the folder's own entries.
+pub fn Tab.clear_hits(mut t: Tab) {
+    t.entries.truncate(t.own)
+    t.finding = false
+    t.capped = false
+}
+
+pub fn Tab.pick_only(mut t: Tab, path: str) {
+    t.picked = Set.new()
+    let _ = t.picked.insert(path.clone())
+    t.cursor = path.clone()
+    t.anchor = path.clone()
+}
+
+pub fn Tab.pick_none(mut t: Tab) { t.picked = Set.new() }
+
+/// Selects every row between the anchor and `ix`.
+pub fn Tab.pick_to(mut t: Tab, ix: u64, add: bool) {
+    let from = t.index_of(t.anchor) ?? ix
+    if !add { t.picked = Set.new() }
+    for i in std.num.min(from, ix)..=std.num.max(from, ix) { let _ = t.picked.insert(t.at(i).path.clone()) }
+    t.cursor = t.at(ix).path.clone()
+}
+
+pub fn Tab.toggle(mut t: Tab, path: str) {
+    if t.picked.contains(path) { let _ = t.picked.remove(path) } else { let _ = t.picked.insert(path.clone()) }
+    t.cursor = path.clone()
+    t.anchor = path.clone()
+}
+
+/// The selection in display order.
+pub fn Tab.chosen(t: Tab) -> Vec<str> { [t.entries[i].path.clone() for i in t.shown if t.picked.contains(t.entries[i].path)] }
+
+/// Takes in a new listing. Search hits below the folder stay until the search itself runs again.
+fn Tab.receive(mut t: Tab, move entries: Vec<Entry>, error: u32, hidden: bool) {
+    let hits: Vec<Entry> = [t.entries[k].clone() for k in t.own..t.entries.len()]
+    t.loading = false
+    t.error = error
+    t.own = entries.len()
+    t.entries = move entries
+    for h in hits { t.entries.push(h.clone()) }
+    t.rebuild(hidden)
+    if t.picked.is_empty() { return }
+    let there: Set<str> = Set.new()
+    for e in t.entries { let _ = there.insert(e.path.clone()) }
+    let kept: Set<str> = Set.new()
+    for q in t.picked.items_view() { if there.contains(q) { let _ = kept.insert(q.clone()) } }
+    t.picked = move kept
+}
+
+/// Selects the paths a command said would appear.
+fn Tab.select_expected(mut t: Tab, expect: [str], r: ui.Rect) {
+    if !expect.is_empty() {
+        t.pick_none()
+        for q in expect { if t.index_of(q) is .Some(_) { let _ = t.picked.insert(q.clone()) } }
+        if t.index_of(expect[0]) is .Some(at) {
+            t.cursor = expect[0].clone()
+            t.anchor = expect[0].clone()
+            t.reveal(at, r)
+        }
+    }
+    t.clamp_scroll(r)
+}

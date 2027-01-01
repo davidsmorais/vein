@@ -1,0 +1,19 @@
+/// Drawing the picture behind the lists.
+namespace vein
+
+/// The list's own background, or nothing where a picture shows through.
+priv fn paper(a: App) -> ui.Color { if a.backdrop.on || a.bg_opacity < 100 { ui.Color.clear() } else { rgb(a.palette().bg) } }
+
+/// The picture behind the lists: the drop in the middle, or a chosen image filling the space.
+priv fn backdrop(mut v: ui.View<Msg>, a: App) {
+    if !a.backdrop.on || a.backdrop.image.is_none() { return }
+    let c = a.palette()
+    let clip = v.style(ui.Style { clip_children: true, opacity: a.bg_opacity.to_f32() / 100.0 })
+    let veil = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(c.bg, if a.theme is .Light { 0.8 } else { 0.72 })) })
+    at(mut v, "back", a.side(), BAR_H) { mut v =>
+        v.stack("in", ui.Box { style: clip, w: .Fill, h: .Fill }) { mut v =>
+            v.col("mid", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => v.image("img", ui.Size { w: a.backdrop.w, h: a.backdrop.h }, a.backdrop.image) }
+            if a.backdrop.pixels.is_some() { v.rect("veil", ui.Box { style: veil, w: .Fill, h: .Fill }) }
+        }
+    }
+}

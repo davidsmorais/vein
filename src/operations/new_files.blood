@@ -1,0 +1,27 @@
+/// The kinds of file that New › offers.
+namespace vein
+
+pub struct NewKind {
+    pub label: str
+    /// The name it starts with; its extension decides what goes in it.
+    pub name: str
+}
+
+pub const NEW_FILES: u64 = 4
+
+pub fn new_file_at(i: u64) -> NewKind {
+    let all: [NewKind; 4] = [
+        NewKind { label: "Text document", name: "New text document.txt" }
+        NewKind { label: "Markdown document", name: "New document.md" }
+        NewKind { label: "JSON file", name: "New file.json" }
+        NewKind { label: "Empty file", name: "New file" }
+    ]
+    all[i].clone()
+}
+
+/// Creates an empty file and answers its path, or why it could not.
+pub fn new_file(dir: str, kind: u64, lang: Lang = .English) -> Result<str, str> needs { Nat } {
+    let path = join(dir, free_name(say_in(lang, new_file_at(kind).name), false) { n => exists(join(dir, n)) })
+    let code = Nat.new_file(path)
+    if code != 0 { .Err(error_text(code)) } else { .Ok(move path) }
+}

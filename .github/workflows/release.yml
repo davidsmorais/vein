@@ -83,10 +83,12 @@ jobs:
           $notes | Set-Content build/notes.md
 
           $assets = "build/VeinExplorer.exe", "build/SHA256SUMS.txt", "CHANGELOG.md"
+          # A version like 1.2.0-alpha.1 is a pre-release, so that nobody is offered it as the latest.
+          [string[]]$kind = if ($version.Contains("-")) { "--prerelease" } else { @() }
           gh release view $env:TAG *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $env:TAG $assets --clobber
             if ($LASTEXITCODE -eq 0) { gh release edit $env:TAG --notes-file build/notes.md }
           } else {
-            gh release create $env:TAG $assets --title "VeinExplorer $env:TAG" --notes-file build/notes.md --verify-tag
+            gh release create $env:TAG $assets --title "VeinExplorer $env:TAG" --notes-file build/notes.md --verify-tag @kind
           }

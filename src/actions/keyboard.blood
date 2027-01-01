@@ -1,0 +1,62 @@
+/// Moving through a list with the keyboard.
+namespace vein
+
+fn App.step(mut a: App, way: Way, shift: bool, ctrl: bool) {
+    if a.step_column(way) { return }
+    let r = a.list_rect(a.focus)
+    let (p, at) = (a.focus, a.panes[a.focus].active)
+    a.panes[p].tabs[at].step(way, shift, ctrl, r)
+    a.look.state = .Off
+}
+
+fn Tab.step(mut t: Tab, way: Way, shift: bool, ctrl: bool, r: ui.Rect) {
+    let n = t.shown.len()
+    if n == 0 { return }
+    let cols = t.columns(r.w)
+    if cols == 1 && (way is .Left || way is .Right) { return }
+    let page = std.num.max((r.h / t.row_height()).to_u64(), 2u64) - 1
+    let last = n - 1
+    let to = match t.index_of(t.cursor) {
+        .None => if way is .End { last } else { 0 }
+        .Some(i) => match way {
+            .Left => if i > 0 { i - 1 } else { 0 }
+            .Right => std.num.min(i + 1, last)
+            .Up => if i >= cols { i - cols } else { i }
+            .Down => if i + cols <= last { i + cols } else { i }
+            .PageUp => if i >= page * cols { i - page * cols } else { 0 }
+            .PageDown => std.num.min(i + page * cols, last)
+            .Home => 0
+            .End => last
+        }
+    }
+    let path = t.at(to).path.clone()
+    if shift { t.pick_to(to, false) } else if ctrl { t.cursor = move path } else { t.pick_only(path) }
+    t.reveal(to, r)
+}
+
+/// Jumps to the next name starting with the letters typed in quick succession.
+fn App.jump(mut a: App, text: str, ns: u64) {
+    if ns > a.typed_at + 900_000_000 { a.typed = "" }
+    a.typed_at = ns
+    a.typed.push(text)
+    let want = std.text.lower(a.typed.clone())
+    let r = a.list_rect(a.focus)
+    let (p, at) = (a.focus, a.panes[a.focus].active)
+    // A first letter moves on from the current item; more letters may keep it.
+    a.panes[p].tabs[at].jump(want, if want.len() == text.len() { 1 } else { 0 }, r)
+}
+
+fn Tab.jump(mut t: Tab, want: str, skip: u64, r: ui.Rect) {
+    let n = t.shown.len()
+    if n == 0 { return }
+    let from = t.index_of(t.cursor) ?? 0
+    for k in 0..n {
+        let i = (from + k + skip) % n
+        if std.text.lower(t.at(i).name.clone()).starts_with(want) {
+            let path = t.at(i).path.clone()
+            t.pick_only(path)
+            t.reveal(i, r)
+            return
+        }
+    }
+}

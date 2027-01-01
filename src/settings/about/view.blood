@@ -1,0 +1,30 @@
+/// Settings, About: the version and updates.
+namespace vein
+
+priv fn about_settings(mut v: ui.View<Msg>, a: App) {
+    let c = a.palette()
+    setting(mut v, a, "version", "Version") { mut v => line(mut v, "n", "${app_name()} $VERSION", 240.0, c.text, face(13.5, true)) }
+    setting(mut v, a, "source", "Source code") { mut v => push_button(mut v, a, "github", "Open GitHub", false, .Do(.OpenRepo)) }
+    setting(mut v, a, "update", "Updates") { mut v =>
+        match a.update {
+            .Available { .. } if a.can_update => push_button(mut v, a, "install", "Install update", true, .Do(.InstallUpdate))
+            .Available { .. } => push_button(mut v, a, "get", "Open GitHub", true, .Do(.OpenRepo))
+            .Ready { .. } => push_button(mut v, a, "restart", "Restart now", true, .Do(.RestartUpdate))
+            _ => push_button(mut v, a, "check", "Check for updates", false, .Do(.CheckUpdate))
+        }
+    }
+    let news = match a.update {
+        .Unchecked => ""
+        .Checking => a.t("Looking for a newer version...")
+        .Current => a.t("You have the newest version.")
+        .Available { version } => a.f("Version {} is out.", [version.clone()])
+        .Installing { version } => a.f("Downloading version {}...", [version.clone()])
+        .Ready { version } => a.f("Version {} is installed. It starts the next time.", [version.clone()])
+        .Failed { error } => a.t(error)
+    }
+    let style = ink(mut v, c.muted, face(12.5, false))
+    v.text_box("news", news, px(CARD_TEXT_W), .Fixed { pt: 34.0 }, style)
+    if a.can_update {
+        setting(mut v, a, "auto", "Update automatically") { mut v => switch(mut v, a, a.auto_update, .AutoUpdate) }
+    }
+}

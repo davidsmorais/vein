@@ -1,0 +1,122 @@
+/// An open menu: a stack of cards, the first one and then each submenu that is open.
+namespace vein
+
+pub const MENU_W: f32 = 296.0
+pub const MENU_ROW: f32 = 28.0
+pub const MENU_RULE: f32 = 9.0
+
+/// Space above the first row and below the last.
+pub const MENU_PAD: f32 = 6.0
+
+/// What choosing an entry does.
+pub enum Deed {
+    Do(Cmd)
+    /// Opens a folder.
+    Go(str)
+    /// An entry of the menu of Windows, by its number.
+    Shell(u32)
+}
+
+pub struct Act {
+    pub label: str
+    pub deed: Deed
+    pub keys: str = ""
+    pub glyph: Option<Glyph> = .None
+    pub on: bool = true
+    /// The one in use, among entries that exclude each other.
+    pub ticked: bool = false
+    /// Which of `ShellMenu.pictures` it shows, counted from 1.
+    pub picture: u64 = 0
+    /// Set on entries of the menu of Windows: what a pin remembers them by.
+    pub pin: str = ""
+}
+
+pub enum MenuItem {
+    Line
+    Do(Act)
+    /// A submenu. The `native` one holds what Windows offers and is filled in when that is known.
+    More { label: str, glyph: Option<Glyph>, picture: u64, items: Vec<MenuItem>, native: bool }
+}
+
+pub struct Card {
+    pub items: Vec<MenuItem>
+    pub x: f32 = 0.0
+    pub y: f32 = 0.0
+    /// What fits in the window; a longer card scrolls.
+    pub h: f32 = 0.0
+    pub scroll: f32 = 0.0
+}
+
+@derive(Copy, Eq)
+pub struct MenuSpot {
+    pub card: u64
+    pub ix: u64
+}
+
+pub struct Menu {
+    pub cards: Vec<Card>
+    /// The entry under the pointer, or the one the arrow keys reached.
+    pub at: Option<MenuSpot> = .None
+    /// The favourite a sidebar menu is about.
+    pub about: str = ""
+    /// The folder whose folders it lists, for the arrows of the path box.
+    pub lists: str = ""
+    pub seq: u64 = 0
+}
+
+pub fn MenuItem.height(i: MenuItem) -> f32 { if i is .Line { MENU_RULE } else { MENU_ROW } }
+
+pub fn Card.full_height(k: Card) -> f32 {
+    let h: f32 = 2.0 * MENU_PAD
+    for i in k.items { h += i.height() }
+    h
+}
+
+/// Where row `ix` starts, in window coordinates.
+pub fn Card.row_top(k: Card, ix: u64) -> f32 {
+    let y = k.y + MENU_PAD - k.scroll
+    for i in 0..ix { y += k.items[i].height() }
+    y
+}
+
+pub fn Card.contains(k: Card, x: f32, y: f32) -> bool { x >= k.x && x < k.x + MENU_W && y >= k.y && y < k.y + k.h }
+
+priv fn Card.row_at(k: Card, y: f32) -> Option<u64> {
+    let top = k.y + MENU_PAD - k.scroll
+    for i in 0..k.items.len() {
+        let end = top + k.items[i].height()
+        if y >= top && y < end { return if k.items[i] is .Line { .None } else { .Some(i) } }
+        top = end
+    }
+    .None
+}
+
+/// The newest card under a point.
+pub fn Menu.card_at(m: Menu, x: f32, y: f32) -> Option<u64> {
+    for k in 0..m.cards.len() {
+        let card = m.cards.len() - 1 - k
+        if m.cards[card].contains(x, y) { return .Some(card) }
+    }
+    .None
+}
+
+pub fn Menu.spot_at(m: Menu, x: f32, y: f32) -> Option<MenuSpot> {
+    let .Some(card) = m.card_at(x, y) else { return .None }
+    let .Some(ix) = m.cards[card].row_at(y) else { return .None }
+    .Some(MenuSpot { card, ix })
+}
+
+/// The rows of a card that are at least partly on show, as (first, end).
+pub fn Card.on_show(k: Card) -> (u64, u64) {
+    let first: u64 = 0
+    while first + 1 < k.items.len() && k.row_top(first + 1) <= k.y { first += 1 }
+    let end = first
+    while end < k.items.len() && k.row_top(end) < k.y + k.h { end += 1 }
+    (first, end)
+}
+
+/// Whether `x` is on the pin at the end of an entry of Windows.
+pub fn Menu.on_pin(m: Menu, at: MenuSpot, x: f32) -> bool {
+    let k = m.cards[at.card]
+    k.items[at.ix] is .Do(act) && !act.pin.is_empty() && x > k.x + MENU_W - 32.0
+}

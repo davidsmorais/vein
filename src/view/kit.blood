@@ -1,0 +1,73 @@
+/// The small pieces everything else is drawn with.
+namespace vein
+
+priv fn rgb(c: u32) -> ui.Color { ui.Color.from_rgb(c, 1.0) }
+
+priv fn px(pt: f32) -> ui.Sizing { .Fixed { pt } }
+
+/// A background colour, let through as far as the background opacity setting says.
+priv fn sheer(a: App, c: u32) -> ui.Color { ui.Color.from_rgb(c, a.bg_opacity.to_f32() / 100.0) }
+
+priv fn face(size: f32, bold: bool) -> ui.Font { ui.Font.sized(size, if bold { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }) }
+
+priv fn ink(mut v: ui.View<Msg>, color: u32, font: ui.Font) -> ui.StyleId { v.style(ui.Style { color: .Some(rgb(color)), font }) }
+
+priv fn fill(mut v: ui.View<Msg>, color: u32, radius: f32) -> ui.StyleId { v.style(ui.Style { bg: .Some(rgb(color)), radius }) }
+
+/// `text` cut to `width` with an ellipsis. The UI toolkit wraps long text and never shortens it.
+priv fn elide(mut v: ui.View<Msg>, text: str, font: ui.Font, width: f32) -> str {
+    let full = v.measure_text(text, font)
+    if full <= width || text.len() < 3 { return text.clone() }
+    let n = (text.len().to_f32() * width / full).to_u64()
+    loop {
+        let cut = text.floor_char_boundary(std.num.min(n, text.len()))
+        if cut < 2 { return "…" }
+        let short = "${text[0..cut]}…"
+        if v.measure_text(short, font) <= width { return short }
+        n = cut - 1
+    }
+}
+
+/// One line of text that never wraps: it is shortened to fit `width`.
+priv fn line(mut v: ui.View<Msg>, key: str, text: str, width: f32, color: u32, font: ui.Font) {
+    let s = elide(mut v, text, font, width - 2.0)
+    let style = ink(mut v, color, font)
+    v.text_box(key, s, px(width), .Hug, style)
+}
+
+/// Places `body` at a point of the surrounding stack.
+priv fn at(mut v: ui.View<Msg>, key: str, x: f32, y: f32, body: |mut ui.View<Msg>| -> ()) {
+    v.col(key, ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: std.num.max(x, 0.0), top: std.num.max(y, 0.0) } }) { mut v => body(mut v) }
+}
+
+priv fn box_at(mut v: ui.View<Msg>, key: str, x: f32, y: f32, w: f32, h: f32, style: ui.Style) {
+    let id = v.style(style)
+    at(mut v, key, x, y) { mut v => v.rect("r", ui.Box { style: id, w: px(w), h: px(h) }) }
+}
+
+priv fn push_button(mut v: ui.View<Msg>, a: App, key: str, label: str, strong: bool, move msg: Msg) {
+    let c = a.palette()
+    let style = v.style(ui.Style {
+        bg: .Some(rgb(if strong { c.accent } else { c.line }))
+        hover_bg: .Some(rgb(if strong { c.accent_hover } else { c.picked }))
+        color: .Some(if strong { rgb(c.on_accent) } else { rgb(c.text) })
+        font: ui.Font.aligned(13.0, ui.FACE_SEMIBOLD, .Center)
+        radius: 7.0
+        pad: ui.Insets.xy(14.0, 8.0)
+    })
+    v.button_box(key, a.t(label), .Hug, px(34.0), style, move msg)
+}
+
+/// An overlay that blocks input hides every key bound behind it, so it binds these itself.
+priv fn overlay_keys(mut v: ui.View<Msg>) {
+    v.key(.Escape, ui.Mods {}, .Do(.Escape))
+    v.key(.Hotkey { id: WAKE_HOTKEY }, ui.Mods {}, .Wake)
+}
+
+/// Like `at` for a box that may start above the surrounding stack, as something scrolled does.
+/// Only a list can place a child at a negative height, so this is a list of one.
+priv fn shifted(mut v: ui.View<Msg>, key: str, x: f32, y: f32, w: f32, h: f32, body: |mut ui.View<Msg>| -> ()) {
+    v.list(key, ui.Box { w: .Fill, h: .Fill }, ui.ListAt { first: 0, end: 1, anchor: 0, top: y, sticky: .None, count: 1 }) { mut v =>
+        v.row_ix(0, ui.Box { h: px(h), pad: ui.Insets { left: x } }) { mut v => v.col("w", ui.Box { w: px(w), h: px(h) }) { mut v => body(mut v) } }
+    }
+}

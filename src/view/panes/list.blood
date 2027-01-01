@@ -1,0 +1,51 @@
+/// The entries of a folder.
+namespace vein
+
+priv fn listing(mut v: ui.View<Msg>, a: App, p: u64) needs { std.sys.Clock } {
+    let c = a.palette()
+    let t = a.tab(p)
+    let r = a.list_rect(p)
+    let h = t.row_height()
+    let cols = t.columns(r.w)
+    let count = (t.shown.len() + cols - 1) / cols
+    let first = std.num.min((t.scroll / h).to_u64(), count)
+    let end = std.num.min(first + (r.h / h).to_u64() + 2, count)
+    let over = a.target.spot == Spot.Blank { pane: p }
+    let style = v.style(ui.Style { bg: .Some(ui.Color.clear()), clip_children: true, border_w: if over { 2.0 } else { 0.0 }, border: .Some(rgb(c.accent)) })
+    v.stack("list", ui.Box { style, h: px(r.h) }) { mut v =>
+        if t.at_home() { home_page(mut v, a, p, r) } else if t.shown.is_empty() { empty_note(mut v, a, t) }
+        v.list("rows", ui.Box { w: .Fill, h: .Fill }, ui.ListAt { first, end, anchor: first, top: first.to_f32() * h - t.scroll, sticky: .None, count }) { mut v =>
+            for row in first..end {
+                if t.columned() {
+                    let e = t.at(row)
+                    name_row(mut v, a, e, row, r.w, row_style(a, t, e, .Row { pane: p, ix: row }))
+                    continue
+                }
+                if !t.tiled() {
+                    details_row(mut v, a, p, row, r.w)
+                    continue
+                }
+                v.row_ix(row, ui.Box { h: px(h), pad: ui.Insets { left: 6.0 } }) { mut v =>
+                    for ix in row * cols..std.num.min(row * cols + cols, t.shown.len()) { tile(mut v, a, p, ix) }
+                }
+            }
+        }
+        if t.thumb(r) is .Some((top, th)) {
+            let busy = a.drag is .Thumb { .. } && a.drag_pane == p
+            box_at(mut v, "thumb", r.w - 9.0, top + 2.0, 6.0, th - 4.0, ui.Style { bg: .Some(rgb(if busy { c.accent } else { c.picked })), radius: 3.0 })
+        }
+        if a.drag is .Marquee { x0, y0, x, y, .. } && a.drag_pane == p {
+            let (ax, ay) = (x0, y0 - t.scroll)
+            let (bx, by) = (x - r.x, y - r.y)
+            let (l, tp) = (std.num.clamp(std.num.min(ax, bx), 0.0, r.w), std.num.clamp(std.num.min(ay, by), 0.0, r.h))
+            let (rt, bt) = (std.num.clamp(std.num.max(ax, bx), 0.0, r.w), std.num.clamp(std.num.max(ay, by), 0.0, r.h))
+            box_at(mut v, "marquee", l, tp, rt - l, bt - tp, ui.Style { bg: .Some(ui.Color.from_rgb(c.accent, 0.18)), border_w: 1.0, border: .Some(rgb(c.accent)), radius: 2.0 })
+        }
+    }
+}
+
+priv fn empty_note(mut v: ui.View<Msg>, a: App, t: Tab) {
+    let text = if t.loading { "Loading..." } else if t.error != 0 { error_text(t.error) } else if t.finding { if is_home(t.path) { "Searching this computer..." } else { "Searching below this folder..." } } else if t.searching() { a.f("Nothing matches \"{}\"", [t.needle.clone()]) } else { "This folder is empty" }
+    let style = ink(mut v, a.palette().muted, face(14.0, false))
+    v.col("empty", ui.Box { w: .Fill, h: .Fill, align: .Center, pad: ui.Insets { top: 60.0 } }) { mut v => v.text("t", a.t(text), style) }
+}

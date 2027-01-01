@@ -1,0 +1,42 @@
+/// A look inside a file: a picture, or its first lines.
+namespace vein
+
+pub enum Glimpse {
+    Picture { full_w: u64, full_h: u64, image: Pixels }
+    Lines { text: str }
+}
+
+const HEAD_BYTES: u32 = 4096
+
+/// More lines than the panel can show in a tall window.
+const MAX_LINES: u64 = 80
+
+pub fn glimpse(path: str, px: u64) -> Option<Glimpse> needs { Nat, std.sys.Fs } {
+    // Empty as well for files that are only online, which reading would download.
+    let head = take_blob(Nat.read_head(path, HEAD_BYTES))
+    if head.is_empty() { return .None }
+    if can_preview(path) {
+        return match move load_preview(path, px) {
+            .Some(got) => .Some(.Picture { full_w: got.0, full_h: got.1, image: move got.2 })
+            .None => .None
+        }
+    }
+    let text = first_lines(head)
+    if text.is_empty() { .None } else { .Some(.Lines { text }) }
+}
+
+/// The lines at the start of `raw`, or nothing when it is not text.
+pub fn first_lines(raw: [u8]) -> str {
+    for b in raw { if b == 0 { return "" } }
+    // The last character may have been cut in the middle.
+    for cut in 0..std.num.min(raw.len(), 4u64) {
+        let .Some(text) = (try std.text.from_utf8_slice(raw[0..raw.len() - cut])).ok() else { continue }
+        let out: Vec<str> = []
+        for l in text.replace("\r", "").replace("\t", "    ").split("\n") {
+            if out.len() == MAX_LINES { break }
+            out.push(l.clone())
+        }
+        return std.text.join(out, "\n")
+    }
+    ""
+}

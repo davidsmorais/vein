@@ -1,0 +1,59 @@
+/// How much each folder on show holds. The folders of the pane asked for last come first, and a new
+/// folder on show ends the work on the one before.
+namespace vein
+
+/// What `Nat.folder_size` answers instead of a size, in step with win/files/folder_size.c.
+const SIZE_UNKNOWN: u64 = std.u64.MAX
+
+const SIZE_STOPPED: u64 = std.u64.MAX - 1
+
+/// Sizes are handed over in batches this far apart, so a list sorted by size is not sorted for each one.
+const BATCH_NS: u64 = 150_000_000
+
+pub struct FolderSize {
+    pub path: str
+    pub bytes: u64
+}
+
+pub fn size_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) needs { Nat, std.sys.Clock } {
+    let todo: [Vec<str>; 2] = [[], []]
+    let done: Vec<FolderSize> = []
+    let told = std.sys.Clock.now()
+    loop {
+        // Before looking at the inbox, so that a stop that comes with new work is not missed.
+        let turn = Nat.size_turn()
+        if todo[0].is_empty() && todo[1].is_empty() {
+            hand_over_sizes(mut done, out)
+            let .Some(req) = (try inbox.recv()).ok() else { return }
+            take_sizes(req, mut todo)
+        }
+        loop {
+            match inbox.try_recv() {
+                .Ok(req) => take_sizes(req, mut todo)
+                .Err(.Empty) => break
+                .Err(.Closed) => return
+            }
+        }
+        let p: u64 = if todo[0].is_empty() { 1 } else { 0 }
+        // The next one is at the end.
+        let .Some(path) = todo[p].try_pop() else { continue }
+        let bytes = Nat.folder_size(path, turn)
+        if bytes == SIZE_STOPPED { todo[p].push(move path) } else if bytes != SIZE_UNKNOWN { done.push(FolderSize { path: move path, bytes }) }
+        if std.sys.Clock.now() - told >= BATCH_NS {
+            hand_over_sizes(mut done, out)
+            told = std.sys.Clock.now()
+        }
+    }
+}
+
+priv fn take_sizes(req: Req, mut todo: [Vec<str>; 2]) {
+    let .Sizes { pane, paths, anew } = req else { return }
+    let next: Vec<str> = [q.clone() for q in paths]
+    next.reverse()
+    if !anew { for q in todo[pane] { if !paths.contains(q) { next.push(q.clone()) } } }
+    todo[pane] = move next
+}
+
+priv fn hand_over_sizes(mut done: Vec<FolderSize>, out: std.sync.Channel<Note>) needs { Nat } {
+    if !done.is_empty() { tell(out, .Sized { sizes: std.mem.take(mut done) }) }
+}

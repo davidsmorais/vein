@@ -1,0 +1,35 @@
+/// The command line: help, the version, and folders for a window that is already open.
+namespace vein
+
+/// Goes with `version` in package.blood.
+pub const VERSION: str = "0.5.0-alpha.1"
+
+/// Answers `--help` and `--version`. True when the program has nothing else to do.
+priv fn answered_in_terminal(first: str) -> bool needs { std.sys.Stdio } {
+    let text = match first {
+        "--help" | "-h" => help_text()
+        "--version" | "-V" => "${app_name()} $VERSION\n"
+        _ => return false
+    }
+    try { std.sys.Stdio.write_out(std.bytes.of_str(text))? } catch { std.sys.IoError { .. } => {} }
+    true
+}
+
+priv fn help_text() -> str {
+    let (what, name) = if std.os.windows() { ("VeinExplorer — a file explorer for Windows", "vein") } else { ("Omavein — a file explorer for Omarchy", "omavein") }
+    "$what\nUsage: $name [OPTIONS] [FOLDER...]\n\nOpens each FOLDER in a tab, or the running window if one is open.\nWith no folder, the home folder (or the last session) opens.\nUse `.` for the current directory: `$name .`\n\n  --help, -h       Show this help\n  --version, -V    Show the version\n"
+}
+
+/// Gives the folders on the command line to the window that is already open. True when it took
+/// one, or when Explorer had to show it.
+priv fn handed_over() -> bool needs { Nat, std.sys.Env } {
+    let handed = false
+    let i: u64 = 0
+    while std.sys.Env.arg(i) is .Some(given) {
+        i += 1
+        if given.starts_with("-") { continue }
+        // Control Panel and the like have no path, so they go back to Explorer.
+        if Nat.elsewhere(given) == 1 || Nat.hand_over(expand_tilde(tidy_path(given))) == 1 { handed = true }
+    }
+    handed
+}

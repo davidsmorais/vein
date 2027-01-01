@@ -1,0 +1,101 @@
+/// The Home page: the user's folders, the drives and the folders opened lately, as cards. Drawing and
+/// the pointer both go by them.
+namespace vein
+
+const HOME_PAD: f32 = 20.0
+const CARD_GAP: f32 = 10.0
+const CARD_MIN_W: f32 = 210.0
+const HOME_HEAD_H: f32 = 38.0
+
+/// The recent folders that fit without crowding the page.
+const HOME_RECENT: u64 = 12
+
+pub enum CardKind {
+    Heading
+    Folder { glyph: Glyph, color: u32 }
+    /// A drive and how full it is, from 0 to 1.
+    Drive { used: f32 }
+}
+
+pub struct HomeCard {
+    pub kind: CardKind
+    pub label: str
+    /// The quiet line below the label.
+    pub note: str = ""
+    pub path: str = ""
+    pub at: ui.Rect = ui.Rect.new(0.0, 0.0, 0.0, 0.0)
+}
+
+/// Places cards in rows from top to bottom.
+priv struct HomePage {
+    width: f32
+    cards: Vec<HomeCard> = []
+    y: f32 = 8.0
+}
+
+priv fn HomePage.section(mut h: HomePage, title: str, cards: [HomeCard], high: f32) {
+    if cards.is_empty() { return }
+    h.cards.push(HomeCard { kind: .Heading, label: title.clone(), at: ui.Rect.new(HOME_PAD, h.y, h.width - HOME_PAD * 2.0, HOME_HEAD_H) })
+    h.y += HOME_HEAD_H
+    let room = std.num.max(h.width - HOME_PAD * 2.0, CARD_MIN_W)
+    let across = std.num.max(((room + CARD_GAP) / (CARD_MIN_W + CARD_GAP)).to_u64(), 1u64)
+    let w = (room - CARD_GAP * (across - 1).to_f32()) / across.to_f32()
+    for i in 0..cards.len() {
+        let k = cards[i].clone()
+        k.at = ui.Rect.new(HOME_PAD + (i % across).to_f32() * (w + CARD_GAP), h.y + (i / across).to_f32() * (high + CARD_GAP), w, high)
+        h.cards.push(move k)
+    }
+    h.y += ((cards.len() + across - 1) / across).to_f32() * (high + CARD_GAP) + 8.0
+}
+
+/// The cards of a page that wide, placed from its top left corner.
+pub fn App.home_cards(a: App, width: f32) -> Vec<HomeCard> {
+    let h = HomePage { width }
+    h.section(a.t("Quick access"), a.quick_cards(), 56.0)
+    h.section(a.t("Drives"), [a.drive_card(d) for d in a.drives], 76.0)
+    h.section(a.t("Recent folders"), a.recent_cards(), 56.0)
+    h.cards
+}
+
+priv fn App.quick_cards(a: App) -> Vec<HomeCard> {
+    [HomeCard { kind: .Folder { glyph: if r.kind is .Tile { glyph, .. } { glyph } else { .Folder }, color: if r.kind is .Tile { color, .. } { color } else { 0 } }, label: r.label.clone(), note: parent(r.path) ?? "", path: r.path.clone() } for r in quick_tiles(a) if !is_home(r.path)]
+}
+
+priv fn App.drive_card(a: App, d: Place) -> HomeCard {
+    let used = if d.total == 0 { 0.0 } else { 1.0 - d.free.to_f32() / d.total.to_f32() }
+    let note = if d.total == 0 { "" } else { a.f("{} free of {}", [size_text(d.free), size_text(d.total)]) }
+    HomeCard { kind: .Drive { used }, label: d.name.clone(), note, path: d.path.clone() }
+}
+
+priv fn App.recent_cards(a: App) -> Vec<HomeCard> {
+    let out: Vec<HomeCard> = []
+    for q in a.recent {
+        if out.len() == HOME_RECENT { break }
+        if is_home(q) || is_bin(q) { continue }
+        out.push(HomeCard { kind: .Folder { glyph: .Folder, color: color_of(q) }, label: base_name(q), note: parent(q) ?? "", path: q.clone() })
+    }
+    out
+}
+
+/// The card of pane `p` under a point of the window.
+pub fn App.home_card_at(a: App, p: u64, x: f32, y: f32) -> Option<u64> {
+    let r = a.list_rect(p)
+    let cards = a.home_cards(r.w)
+    for i in 0..cards.len() { if !(cards[i].kind is .Heading) && cards[i].at.contains(x - r.x, y - r.y + a.tab(p).scroll) { return .Some(i) } }
+    .None
+}
+
+/// The folder behind a card, or nothing if the cards have changed meanwhile.
+pub fn App.home_path(a: App, p: u64, ix: u64) -> str {
+    let cards = a.home_cards(a.list_rect(p).w)
+    if ix < cards.len() { cards[ix].path.clone() } else { "" }
+}
+
+/// Notes how long the page is in every pane that shows it, for scrolling.
+fn App.measure_home(mut a: App) {
+    for p in 0..a.panes.len() {
+        if !a.tab(p).at_home() { continue }
+        let cards = a.home_cards(a.list_rect(p).w)
+        a.panes[p].tabs[a.panes[p].active].page_h = if cards.is_empty() { 0.0 } else { cards[cards.len() - 1].at.bottom() + HOME_PAD }
+    }
+}

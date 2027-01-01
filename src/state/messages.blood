@@ -1,0 +1,65 @@
+/// Everything that can happen to the window.
+namespace vein
+
+@derive(Copy, Eq)
+pub enum Press { Left, Right, Middle }
+
+/// What a chosen colour is for.
+@derive(Copy, Eq)
+pub enum Part { Accent, Background, Icons }
+
+@derive(Copy, Eq)
+pub enum Way { Left, Right, Up, Down, PageUp, PageDown, Home, End }
+
+pub enum Msg {
+    Wake
+    Do(Cmd)
+    Down { x: f32, y: f32, press: Press, clicks: u32, ctrl: bool, shift: bool }
+    Move { x: f32, y: f32, ctrl: bool, shift: bool }
+    Up { x: f32, y: f32, ctrl: bool, shift: bool }
+    DragOff
+    Leave
+    Wheel { x: f32, y: f32, dy: f32 }
+    Tick
+    Text { text: str, ns: u64 }
+    Step { way: Way, shift: bool, ctrl: bool }
+    Go { path: str }
+    SortBy { pane: u64, by: SortBy }
+    MenuOver { at: Option<MenuSpot> }
+    /// The pointer has rested on an entry.
+    MenuRest { seq: u64 }
+    MenuChoose { at: MenuSpot }
+    MenuStep { way: Way }
+    MenuEnter
+    /// Pins an entry of the menu of Windows, or unpins it.
+    MenuPin { at: MenuSpot }
+    MenuWheel { x: f32, y: f32, dy: f32 }
+    Needle { text: str }
+    FindNow { tab: u64, seq: u64 }
+    IndexIdle { seq: u64 }
+    Peek { seq: u64 }
+    Spring { seq: u64 }
+    PathText { text: str }
+    PathGo
+    /// An arrow of the path box: the folders in `path`, at `x`.
+    Steps { path: str, x: f32 }
+    RenameText { change: ui.FieldChange }
+    RenameGo
+    ExtractText { change: ui.FieldChange }
+    ExtractGo
+    Answer { clash: Clash }
+    Paint { theme: Theme }
+    Speak { lang: Lang }
+    Tint { part: Part, color: Option<Accent> }
+    Fade { window: bool, percent: u64 }
+    EraseYes
+    /// Yes to writing over the file a Save dialog named.
+    OverYes
+    ToastEnd { seq: u64 }
+    ShowSettings { tab: SettingsTab }
+    /// Time for the next frame of the flowing drop.
+    Drip
+    FocusList
+    PickText { change: ui.FieldChange }
+    Nothing
+}

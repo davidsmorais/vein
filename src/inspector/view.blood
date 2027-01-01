@@ -1,0 +1,80 @@
+/// Draws the panel with the details of what is selected.
+namespace vein
+
+const INNER: f32 = INSPECTOR_W - 32.0
+
+/// The height the picture of a file may take.
+const PICTURE_H: f32 = 200.0
+
+priv fn inspector(mut v: ui.View<Msg>, a: App) needs { std.sys.Clock } {
+    if a.inspector_w() == 0.0 { return }
+    let c = a.palette()
+    let style = v.style(ui.Style { bg: .Some(sheer(a, c.surface)), clip_children: true })
+    v.col("inspector", ui.Box { style, w: px(INSPECTOR_W), h: .Fill, gap: 10.0, pad: ui.Insets.all(16.0) }) { mut v =>
+        match a.inspected_subject() {
+            .Here => about_here(mut v, a)
+            .One { ix } => about_one(mut v, a, a.tab(a.focus).entries[ix])
+            .Many { count, bytes } => about_many(mut v, a, count, bytes)
+        }
+    }
+}
+
+priv fn about_here(mut v: ui.View<Msg>, a: App) {
+    let t = a.tab(a.focus)
+    big_icon(mut v, a, .Folder)
+    heading(mut v, a, a.place_name(t.path))
+    if t.at_home() { return }
+    fact(mut v, a, "Items", a.items(t.shown.len()))
+    if !is_bin(t.path) { fact(mut v, a, "Location", t.path) }
+}
+
+priv fn about_many(mut v: ui.View<Msg>, a: App, count: u64, bytes: u64) {
+    big_icon(mut v, a, .File)
+    heading(mut v, a, a.f("{} selected", [a.items(count)]))
+    if bytes > 0 { fact(mut v, a, "Total size", size_text(bytes)) }
+}
+
+priv fn about_one(mut v: ui.View<Msg>, a: App, e: Entry) needs { std.sys.Clock } {
+    let k = a.inspector
+    if k.w > 0.0 && !k.image.is_none() && k.fresh.is_none() {
+        let by = std.num.min(std.num.min(INNER / k.w, PICTURE_H / k.h), 1.0)
+        v.col("picture", ui.Box { h: px(PICTURE_H), align: .Center, justify: .Center }) { mut v => v.image("i", ui.Size { w: k.w * by, h: k.h * by }, k.image) }
+    } else { big_icon(mut v, a, e.kind) }
+    heading(mut v, a, e.name)
+    fact(mut v, a, "Type", type_label(e, a.lang))
+    if !e.is_dir() || e.sized { fact(mut v, a, "Size", size_text(e.size)) }
+    if k.full_w > 0 { fact(mut v, a, "Dimensions", "${k.full_w} x ${k.full_h}") }
+    if e.modified > 0 { fact(mut v, a, if e.from.is_empty() { "Modified" } else { "Deleted" }, when_text(e.modified, a.lang)) }
+    let from = if e.from.is_empty() { parent(e.path) ?? "" } else { parent(e.from) ?? "" }
+    if !from.is_empty() { fact(mut v, a, "Location", from) }
+    if !k.text.is_empty() { page(mut v, a, k.text) }
+}
+
+priv fn big_icon(mut v: ui.View<Msg>, a: App, kind: Kind) {
+    v.col("icon", ui.Box { h: px(132.0), align: .Center, justify: .Center }) { mut v => v.image("i", ui.Size { w: 104.0, h: 104.0 }, a.tile(kind, .Large)) }
+}
+
+priv fn heading(mut v: ui.View<Msg>, a: App, text: str) {
+    let style = ink(mut v, a.palette().text, face(15.0, true))
+    v.text_box("name", text, px(INNER), .Hug, style)
+}
+
+/// A label and what goes with it, which may take several lines.
+priv fn fact(mut v: ui.View<Msg>, a: App, label: str, text: str) {
+    let c = a.palette()
+    let style = ink(mut v, c.text, face(12.5, false))
+    v.row(label, ui.Box { gap: 8.0 }) { mut v =>
+        line(mut v, "l", a.t(label), 78.0, c.muted, face(12.5, false))
+        v.text_box("t", text, px(INNER - 86.0), .Hug, style)
+    }
+}
+
+/// The first lines of a text file, on a sheet that takes the rest of the panel.
+priv fn page(mut v: ui.View<Msg>, a: App, text: str) {
+    let c = a.palette()
+    let sheet = v.style(ui.Style { bg: .Some(rgb(c.bg)), radius: 8.0, clip_children: true })
+    v.col("page", ui.Box { style: sheet, h: .Fill, pad: ui.Insets.all(10.0) }) { mut v =>
+        let rows = text.split("\n")
+        for i in 0..rows.len() { line(mut v, "$i", rows[i], INNER - 20.0, c.muted, face(11.0, false)) }
+    }
+}

@@ -1,0 +1,60 @@
+/// Opening, closing and switching tabs.
+namespace vein
+
+pub fn App.new_tab(mut a: App, path: str) -> Tab {
+    let id = a.id()
+    Tab { id, path: path.clone(), only: if a.pick is .Some(k) { k.only() } else { "" } }
+}
+
+pub fn App.open_tab(mut a: App, p: u64, path: str) {
+    let t = a.new_tab(path)
+    t.view = a.tab(p).view
+    t.sort = a.tab(p).sort
+    a.panes[p].tabs.push(move t)
+    a.panes[p].active = a.panes[p].tabs.len() - 1
+    a.focus = p
+    a.settle()
+    a.reload(p)
+}
+
+/// Closing the last tab of a second pane closes the pane; the very last tab stays.
+pub fn App.close_tab(mut a: App, p: u64, ix: u64) {
+    if a.panes[p].tabs.len() == 1 {
+        if a.panes.len() > 1 {
+            let _ = try a.panes.remove(p)
+            a.focus = 0
+            a.settle()
+        }
+        return
+    }
+    let _ = try a.panes[p].tabs.remove(ix)
+    if a.panes[p].active > ix || a.panes[p].active >= a.panes[p].tabs.len() { a.panes[p].active -= 1 }
+    a.settle()
+    a.reload(p)
+}
+
+pub fn App.show_tab(mut a: App, p: u64, ix: u64) {
+    a.focus = p
+    if a.panes[p].active == ix { return }
+    a.panes[p].active = ix
+    a.settle()
+    a.reload(p)
+}
+
+/// Clears whatever only made sense for the tab that was showing.
+fn App.settle(mut a: App) {
+    a.look.state = .Off
+    a.hover = .Nowhere
+    a.typing = .None
+    a.renaming = .None
+    a.menu = .None
+    a.drag = .Idle
+    a.target = Target {}
+    a.dirty = true
+}
+
+/// The pane and tab index of a tab id. Tabs can close while their listing is on its way.
+fn App.find_tab(a: App, id: u64) -> Option<(u64, u64)> {
+    for p in 0..a.panes.len() { for i in 0..a.panes[p].tabs.len() { if a.panes[p].tabs[i].id == id { return .Some((p, i)) } } }
+    .None
+}

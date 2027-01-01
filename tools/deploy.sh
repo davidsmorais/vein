@@ -28,7 +28,7 @@ done
 command -v gh >/dev/null || { echo "error: GitHub CLI (gh) is not installed: https://cli.github.com" >&2; exit 1; }
 
 if [ -z "$TAG" ]; then
-  TAG="$(sed -n 's/.*version: *"\([^"]*\)".*/\1/p' package.blood | head -1)"
+  TAG="v$(sed -n 's/.*version: *"\([^"]*\)".*/\1/p' package.blood | head -1)"
 fi
 VERSION="${TAG#v}"
 
