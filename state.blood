@@ -113,6 +113,7 @@ pub enum Cmd {
     CheckUpdate
     InstallUpdate
     RestartUpdate
+    Language { russian: bool }
     AutoUpdate
     /// From what's new to the whole list.
     ShowChangelog
@@ -272,6 +273,7 @@ pub struct App {
     /// The settings page on show. Not saved.
     pub settings_tab: SettingsTab = .Appearance
     pub update: Update = .Unchecked
+    pub russian: bool = false
     pub auto_update: bool = true
     /// Whether this copy can replace itself; a package manager's can't.
     pub can_update: bool = false
@@ -503,12 +505,12 @@ pub struct SideRow {
 pub fn App.side_rows(a: App) -> Vec<SideRow> {
     let out: Vec<SideRow> = []
     if !a.favourites.is_empty() {
-        out.push(SideRow { label: "Favourites" })
+        out.push(SideRow { label: localized(a.russian, "Favourites") })
         for f in a.favourites { out.push(SideRow { label: base_name(f), path: f.clone(), pinned: true }) }
     }
-    out.push(SideRow { label: "Places" })
+    out.push(SideRow { label: localized(a.russian, "Places") })
     for p in a.places { out.push(SideRow { label: p.name.clone(), path: p.path.clone() }) }
-    out.push(SideRow { label: "Devices" })
+    out.push(SideRow { label: localized(a.russian, "Devices") })
     for d in a.drives {
         let used = if d.total == 0 { 0.0 } else { 1.0 - d.free.to_f32() / d.total.to_f32() }
         out.push(SideRow { label: d.name.clone(), path: d.path.clone(), kind: .Drive, used })
