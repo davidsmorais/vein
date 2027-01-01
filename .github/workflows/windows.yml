@@ -1,0 +1,45 @@
+name: Windows
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+env:
+  BLOOD_VERSION: "0.0.25"
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Blood
+        run: |
+          $installer = "$env:RUNNER_TEMP\install.ps1"
+          Invoke-WebRequest "https://raw.githubusercontent.com/anomalyco/blood/v$env:BLOOD_VERSION/tools/install/install.ps1" -OutFile $installer
+          $root = "$env:RUNNER_TEMP\blood"
+          & $installer -Version $env:BLOOD_VERSION -InstallRoot $root -NoPathUpdate -SkipDoctor
+          "$root\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - name: Fetch packages
+        run: blood pkg fetch
+
+      - name: Test
+        run: blood test
+
+      - name: Build
+        run: |
+          New-Item -ItemType Directory -Force build | Out-Null
+          ./tools/build.ps1 -Release
+          $hash = (Get-FileHash build/VeinExplorer.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  VeinExplorer.exe" | Out-File build/SHA256SUMS.txt -Encoding ascii
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VeinExplorer-Windows
+          if-no-files-found: error
+          path: |
+            build/VeinExplorer.exe
+            build/SHA256SUMS.txt
