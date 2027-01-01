@@ -52,7 +52,10 @@ pub fn App.f(a: App, text: str, parts: [str]) -> str { fill_in(a.lang, text, par
 pub fn App.count(a: App, n: u64, one: str, many: str) -> str { count_in(a.lang, n, one, many) }
 
 /// The keys of a command, named as on a keyboard in that language.
-pub fn App.keys(a: App, c: Cmd) -> str { std.text.join([a.t(k) for k in c.keys().split("+")], "+") }
+pub fn App.keys(a: App, c: Cmd) -> str {
+    if std.os.macos() { return mac_keys_text(c) }
+    std.text.join([a.t(k) for k in c.keys().split("+")], "+")
+}
 
 /// `3 items`, the count most texts need.
 pub fn App.items(a: App, n: u64) -> str { a.count(n, "item", "items") }

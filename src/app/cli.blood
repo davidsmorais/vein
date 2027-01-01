@@ -16,7 +16,7 @@ priv fn answered_in_terminal(first: str) -> bool needs { std.sys.Stdio } {
 }
 
 priv fn help_text() -> str {
-    let (what, name) = if std.os.windows() { ("VeinExplorer — a file explorer for Windows", "vein") } else { ("Omavein — a file explorer for Omarchy", "omavein") }
+    let (what, name) = if std.os.windows() { ("VeinExplorer — a file explorer for Windows", "vein") } else if std.os.macos() { ("VeinExplorer — a file explorer for macOS", "vein") } else { ("Omavein — a file explorer for Omarchy", "omavein") }
     "$what\nUsage: $name [OPTIONS] [FOLDER...]\n\nOpens each FOLDER in a tab, or the running window if one is open.\nWith no folder, the home folder (or the last session) opens.\nUse `.` for the current directory: `$name .`\n\n  --help, -h       Show this help\n  --version, -V    Show the version\n"
 }
 

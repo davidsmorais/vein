@@ -4,11 +4,11 @@ namespace vein
 @derive(Copy, Eq)
 pub enum Accent { Blood, Amber, Moss, Teal, Azure, Violet, Windows }
 
-/// The six presets, then whatever Windows is using.
+/// The six presets, then the colour that Windows or macOS is using. It keeps the name it was first saved with.
 pub const ACCENTS: u64 = 7
 
-/// How many of them to offer: the one from Windows only exists there.
-pub fn accents() -> u64 { if std.os.windows() { ACCENTS } else { ACCENTS - 1 } }
+/// How many of them to offer: a Linux desktop has none of its own.
+pub fn accents() -> u64 { if std.os.linux() { ACCENTS - 1 } else { ACCENTS } }
 
 pub fn accent_at(i: u64) -> Accent {
     let all: [Accent; 7] = [.Blood, .Amber, .Moss, .Teal, .Azure, .Violet, .Windows]
@@ -32,7 +32,7 @@ pub fn accent_named(name: str) -> Accent {
     .Blood
 }
 
-/// The colour to show for an accent. `system` is the Windows accent.
+/// The colour to show for an accent. `system` is the accent of Windows or macOS.
 pub fn Accent.color(x: Accent, system: u32) -> u32 {
     match x {
         .Blood => 0xd4213d

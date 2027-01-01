@@ -28,7 +28,7 @@ pub struct IconAsk {
 /// Whether files with this extension each have an icon of their own.
 fn has_own_icon(ext: str) -> bool {
     match ext {
-        "exe" | "lnk" | "url" | "ico" | "cur" | "ani" | "scr" => true
+        "app" | "exe" | "lnk" | "url" | "ico" | "cur" | "ani" | "scr" => true
         _ => false
     }
 }

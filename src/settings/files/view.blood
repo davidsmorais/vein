@@ -6,7 +6,7 @@ priv fn file_settings(mut v: ui.View<Msg>, a: App) {
     setting(mut v, a, "looks", "Preview images on hover") { mut v => switch(mut v, a, a.previews, .Previews) }
     setting(mut v, a, "sizes", "Show folder sizes") { mut v => switch(mut v, a, a.sizes.on, .FolderSizes) }
     setting(mut v, a, "hidden", "Show hidden files") { mut v => switch(mut v, a, a.hidden, .Hidden) }
-    // On Linux `omavein` is made the default by tools/install.sh.
+    // On Linux `omavein` is made the default by tools/install.sh. macOS keeps Finder for this.
     if !std.os.windows() { return }
     let manager = (a.defaults & DEFAULT_FOLDERS) != 0
     setting(mut v, a, "manager", "Default file manager") { mut v =>

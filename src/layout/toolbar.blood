@@ -22,7 +22,7 @@ pub struct Toolbar {
     pub search_w: f32
 }
 
-const BAR_PAD: f32 = 10.0
+pub const BAR_PAD: f32 = 10.0
 
 /// The height of the path and search boxes, and of the buttons.
 pub const BAR_ITEM_H: f32 = 34.0
@@ -36,17 +36,28 @@ const TIGHT: f32 = 780.0
 const CAPTION_W: f32 = 3.0 * 46.0
 const GRIP_W: f32 = 30.0
 
-/// Whether the toolbar is also the title bar. A picker keeps the usual one, which says what it asks for.
-pub fn App.bar_is_title(a: App) -> bool { std.os.windows() && a.pick.is_none() }
+/// macOS draws its three round buttons on the other side, in the middle of the bar's height.
+const LIGHTS_W: f32 = 76.0
+const LIGHT_SIZE: f32 = 14.0
+pub const LIGHTS: ui.TrafficLightInset = ui.TrafficLightInset { start: 16.0, top: (BAR_H - LIGHT_SIZE) / 2.0 }
 
-/// The width of the bar that its buttons can use.
-priv fn App.bar_w(a: App) -> f32 { if a.bar_is_title() { a.w - CAPTION_W - GRIP_W + BAR_PAD } else { a.w } }
+/// Whether the toolbar is also the title bar. A picker keeps the usual one, which says what it asks for.
+pub fn App.bar_is_title(a: App) -> bool { !std.os.linux() && a.pick.is_none() }
+
+/// Where the first button of the bar starts.
+pub fn App.bar_left(a: App) -> f32 { if a.bar_is_title() && std.os.macos() { LIGHTS_W + GRIP_W } else { BAR_PAD } }
+
+/// How far to the right the buttons can go.
+priv fn App.bar_right(a: App) -> f32 { if a.bar_is_title() && std.os.windows() { a.w - CAPTION_W - GRIP_W } else { a.w - BAR_PAD } }
+
+/// The width of the bar that its buttons can use, with the usual space at both ends.
+priv fn App.bar_w(a: App) -> f32 { a.bar_right() - a.bar_left() + BAR_PAD * 2.0 }
 
 /// The parts of the bar that take clicks, as x, y, width and height. The rest drags the window.
 /// Whatever is open over the bar takes all of it.
 pub fn App.bar_controls(a: App) -> Vec<i32> {
     let over = a.menu.is_some() || !(a.ask is .Nothing) || !(a.drag is .Idle) || !(a.look.state is .Off)
-    if over { return [0, 0, (a.w - CAPTION_W).to_i32(), BAR_H.to_i32()] }
+    if over { return [0, 0, (if std.os.windows() { a.w - CAPTION_W } else { a.w }).to_i32(), BAR_H.to_i32()] }
     let out: Vec<i32> = []
     let b = a.toolbar()
     let y = ((BAR_H - BAR_ITEM_H) / 2.0).to_i32()
@@ -68,10 +79,11 @@ pub fn App.toolbar(a: App) -> Toolbar {
     let wide = a.bar_w()
     let search_w: f32 = if wide > ROOMY { 236.0 } else if wide > TIGHT { 180.0 } else { 140.0 }
     // Both groups end in a gap of 8, and the path box takes what is left.
-    let path_x = BAR_PAD + left.to_f32() * TOOL_STEP + 8.0
-    let search_x = wide - BAR_PAD - search_w
+    let start = a.bar_left()
+    let path_x = start + left.to_f32() * TOOL_STEP + 8.0
+    let search_x = a.bar_right() - search_w
     let right_x = search_x - 8.0 - (tools.len() - left).to_f32() * TOOL_STEP
-    for i in 0..tools.len() { tools[i].x = if i < left { BAR_PAD + i.to_f32() * TOOL_STEP } else { right_x + (i - left).to_f32() * TOOL_STEP } }
+    for i in 0..tools.len() { tools[i].x = if i < left { start + i.to_f32() * TOOL_STEP } else { right_x + (i - left).to_f32() * TOOL_STEP } }
     Toolbar { tools: move tools, left, path_x, path_w: std.num.max(right_x - path_x - 2.0, 60.0), search_x, search_w }
 }
 

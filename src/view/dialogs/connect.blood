@@ -47,7 +47,7 @@ priv fn kind_choice(mut v: ui.View<Msg>, a: App, f: ConnectForm, text: ui.StyleI
 }
 
 priv fn missing_kinds() -> str {
-    if std.os.windows() { "SSH and FTP show here once rclone and WinFsp, two free programs, are installed." } else { "More kinds show here once the gvfs package for them is installed." }
+    if std.os.windows() { "SSH and FTP show here once rclone and WinFsp, two free programs, are installed." } else if std.os.macos() { "SSH and FTP are not available on macOS yet." } else { "More kinds show here once the gvfs package for them is installed." }
 }
 
 priv fn address_field(mut v: ui.View<Msg>, a: App, f: ConnectForm) {

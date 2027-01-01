@@ -154,6 +154,9 @@ pub fn Cmd.keys(c: Cmd) -> str {
     }
 }
 
+/// The keys that go to the search box.
+pub fn find_keys() -> str { if std.os.macos() { mac_signs("Ctrl+F") } else { "Ctrl+F" } }
+
 /// The symbol beside a command in a menu.
 pub fn Cmd.glyph(c: Cmd) -> Option<Glyph> {
     let g: Glyph = match c {

@@ -6,8 +6,8 @@ pub enum Theme { Dark, Darker, Light, Omarchy }
 
 pub const THEMES: u64 = 4
 
-/// How many of them to offer. Omarchy is a Linux desktop, so Windows leaves that one out.
-pub fn themes() -> u64 { if std.os.windows() { THEMES - 1 } else { THEMES } }
+/// How many of them to offer. Omarchy is a Linux desktop, so the others leave that one out.
+pub fn themes() -> u64 { if std.os.linux() { THEMES } else { THEMES - 1 } }
 
 pub fn theme_at(i: u64) -> Theme {
     let all: [Theme; 4] = [.Dark, .Darker, .Light, .Omarchy]
@@ -28,7 +28,7 @@ pub fn Theme.name(t: Theme) -> str {
 pub fn theme_named(name: str) -> Theme {
     for i in 0..themes() { if theme_at(i).name() == name { return theme_at(i) } }
     // Nothing was chosen yet, or it is not for this system.
-    if name.is_empty() && !std.os.windows() { .Omarchy } else { .Dark }
+    if name.is_empty() && std.os.linux() { .Omarchy } else { .Dark }
 }
 
 @derive(Copy, Eq)

@@ -28,11 +28,14 @@ priv fn start(move pick: Option<Pick>) -> App needs { Nat, std.sys.Env, std.sys.
     a
 }
 
-/// This window, as the toolkit wants it described.
+/// This window, as the toolkit wants it described. On macOS it is `tabbed` so that Cmd+W is left to our own tabs.
 priv fn describe(a: App, mut s: ui.app.Shell<ui.app.Main, Msg>) {
     match a.pick {
         .Some(k) => s.window_with(ui.app.MAIN, a.t(k.title), ui.app.WindowSpec { kind: .Standard { initial_size: ui.Size { w: 820.0, h: 560.0 }, min: .Some(ui.Size { w: 680.0, h: 420.0 }), visible: k.placed }, capacity: 2048 })
-        .None => s.window_with(ui.app.MAIN, app_name(), ui.app.WindowSpec { kind: .Standard { initial_size: ui.Size { w: 1180.0, h: 740.0 }, min: .Some(ui.Size { w: 760.0, h: 540.0 }), toolbar: if a.bar_is_title() { .Unified {} } else { .None } }, theme: if a.palette().is_light() { .Light } else { .Dark }, capacity: 4096 })
+        .None => {
+            s.window_with(ui.app.MAIN, app_name(), ui.app.WindowSpec { kind: .Standard { initial_size: ui.Size { w: 1180.0, h: 740.0 }, min: .Some(ui.Size { w: 760.0, h: 540.0 }), toolbar: if a.bar_is_title() && std.os.windows() { .Unified {} } else { .None }, tabbed: std.os.macos() }, theme: if a.palette().is_light() { .Light } else { .Dark }, capacity: 4096 })
+            if std.os.macos() { s.traffic_light_inset(LIGHTS) }
+        }
     }
 }
 
@@ -123,7 +126,7 @@ pub fn main() -> u8 {
                     // An answer that came before there was a window to wake is waiting.
                     Nat.wake()
                 }
-                // Windows does not tell this window when its accent changes, so look again.
+                // The system does not tell this window when its accent changes, so look again.
                 let system = Nat.accent()
                 let changed = system != a.system_accent
                 a.system_accent = system
@@ -138,7 +141,7 @@ pub fn main() -> u8 {
                 if changed { r.invalidate(ui.app.MAIN) }
                 // Answers that came in meanwhile go before the next few pictures.
                 if !a.pictures.due.is_empty() { r.wake_now() }
-                if !std.os.windows() { Nat.watch(2, omarchy_theme_dir() ?? "") }
+                if std.os.linux() { Nat.watch(2, omarchy_theme_dir() ?? "") }
                 watch_panes(a, mut told)
                 live0.store(a.live_search(0), .Release)
                 live1.store(a.live_search(1), .Release)

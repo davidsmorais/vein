@@ -22,11 +22,9 @@ priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
     a.system_accent = Nat.accent()
     a.window_opacity = std.num.clamp(s.window_opacity, WINDOW_OPACITY_MIN, 100u64)
     a.bg_opacity = std.num.clamp(s.bg_opacity, BG_OPACITY_MIN, 100u64)
-    // Only Windows can show these, see `appearance_settings`.
-    if !std.os.windows() {
-        a.window_opacity = 100
-        a.bg_opacity = 100
-    }
+    // Not every system can show these, see `appearance_settings`.
+    if std.os.linux() { a.window_opacity = 100 }
+    if !std.os.windows() { a.bg_opacity = 100 }
     a.side_w = std.num.clamp(s.side_w.to_f32(), SIDE_MIN, SIDE_MAX)
     a.side_hidden = s.side_hidden
     a.tabs_aside = s.tabs_aside

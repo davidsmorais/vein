@@ -100,6 +100,10 @@ priv fn session_dir() -> Option<str> needs { std.sys.Env } {
         let .Some(base) = std.sys.Env.var("APPDATA") else { return .None }
         return .Some(join(base, "VeinExplorer"))
     }
+    if std.os.macos() {
+        let .Some(home) = std.sys.Env.var("HOME") else { return .None }
+        return .Some(join(home, "Library/Application Support/VeinExplorer"))
+    }
     let .Some(base) = config_dir() else { return .None }
     .Some(join(base, "omavein"))
 }

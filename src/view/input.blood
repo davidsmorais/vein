@@ -7,7 +7,8 @@ priv fn react(a: App, move e: ui.InputEvent) -> ui.Reply<Msg> {
     match e.kind {
         .Down { button, clicks } => {
             let press: Press = match button {
-                .Left => .Left
+                // A click with Ctrl is the right button of a Mac.
+                .Left => if std.os.macos() && e.mods.ctrl { .Right } else { .Left }
                 .Right => .Right
                 .Middle => .Middle
             }
@@ -15,7 +16,8 @@ priv fn react(a: App, move e: ui.InputEvent) -> ui.Reply<Msg> {
         }
         // Most moves change nothing, and a message means a redraw.
         .Move => if a.drag is .Idle && a.spot_at(x, y) == a.hover { .Pass } else { .Send(.Move { x, y, ctrl, shift }) }
-        .Up { .. } => .Send(.Up { x, y, ctrl, shift })
+        // While files are dropped, macOS copies with Option and moves with Command.
+        .Up { .. } => if std.os.macos() { .Send(.Up { x, y, ctrl: e.mods.opt, shift: e.mods.cmd || shift }) } else { .Send(.Up { x, y, ctrl, shift }) }
         .Cancel => .Send(.DragOff)
         .Leave => .Send(.Leave)
         // A touchpad already moves smoothly.
@@ -41,8 +43,9 @@ priv fn keys(mut v: ui.View<Msg>, a: App) {
     let chords: [(u32, Cmd); 6] = [('f', .FindEverywhere), ('z', .Redo), ('n', .NewFolder), ('c', .CopyPath), ('b', .Sidebar), ('t', .Terminal)]
     for (ch, cmd) in chords { v.key(.Char { ch }, both, .Do(cmd)) }
     for i in 0..VIEWS { v.key(.Char { ch: '1' + i.to_u32() }, ctrl, .Do(.View { view: view_at(i) })) }
-    v.key(.Tab, ctrl, .Do(.NextTab))
-    v.key(.Tab, both, .Do(.PrevTab))
+    // This one is Ctrl on a Mac too.
+    v.key(.Tab, ui.Mods { cmd: !std.os.macos(), ctrl: std.os.macos() }, .Do(.NextTab))
+    v.key(.Tab, ui.Mods { cmd: !std.os.macos(), ctrl: std.os.macos(), shift: true }, .Do(.PrevTab))
     v.key(.Delete, shift, .Do(.Erase))
     v.key(.Enter, alt, .Do(.Props))
     v.key(.Enter, ctrl, .Do(.OpenTab))
@@ -54,6 +57,21 @@ priv fn keys(mut v: ui.View<Msg>, a: App) {
     for (k, way) in ways {
         v.key(k, none, .Step { way, shift: false, ctrl: false })
         v.key(k, shift, .Step { way, shift: true, ctrl: false })
+        if std.os.macos() && (way is .Up | .Down) { continue }
         v.key(k, ctrl, .Step { way, shift: false, ctrl: true })
     }
+    if std.os.macos() { mac_bindings(mut v) }
+}
+
+/// The keys that people who use a Mac expect, in step with `mac_keys`.
+priv fn mac_bindings(mut v: ui.View<Msg>) {
+    let cmd = ui.Mods { cmd: true }
+    v.key(.Up, cmd, .Do(.Up))
+    v.key(.Down, cmd, .Do(.Open))
+    v.key(.Backspace, cmd, .Do(.Trash))
+    v.key(.Backspace, ui.Mods { cmd: true, opt: true }, .Do(.Erase))
+    let held: [(u32, Cmd); 4] = [('i', .Props), ('[', .Back), (']', .Forward), ('o', .Open)]
+    for (ch, c) in held { v.key(.Char { ch }, cmd, .Do(c)) }
+    let chords: [(u32, Cmd); 2] = [('r', .Rename), ('.', .Hidden)]
+    for (ch, c) in chords { v.key(.Char { ch }, ui.Mods { cmd: true, shift: true }, .Do(c)) }
 }

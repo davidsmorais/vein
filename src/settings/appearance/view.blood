@@ -1,7 +1,7 @@
 /// Settings, Appearance: theme, colours and opacity.
 namespace vein
 
-/// One dot per colour, the Windows one with a light square in it. All but the accent can also be
+/// One dot per colour, the one of the system with a light square in it. All but the accent can also be
 /// left to follow the accent.
 priv fn swatches(mut v: ui.View<Msg>, a: App, part: Part) {
     let c = a.palette()
@@ -56,8 +56,9 @@ priv fn appearance_settings(mut v: ui.View<Msg>, a: App) {
             choice_button(mut v, a, "m$i", m.name(), m == a.pin_mark, .PinMark { mark: m })
         }
     }
-    // Only Windows can fade the window or show what is behind it.
-    if !std.os.windows() { return }
+    if std.os.linux() { return }
     setting(mut v, a, "solid", "Window opacity") { mut v => opacity_slider(mut v, c, "window", a.window_opacity, WINDOW_OPACITY_MIN, true) }
+    // Only Windows can show what is behind the window.
+    if !std.os.windows() { return }
     setting(mut v, a, "sheer", "Background opacity") { mut v => opacity_slider(mut v, c, "bg", a.bg_opacity, BG_OPACITY_MIN, false) }
 }

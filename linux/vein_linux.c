@@ -1,17 +1,12 @@
-// POSIX/Linux glue for VeinExplorer, the counterpart of the files in win/.
-// Same vein_* ABI, same blob/record formats, so native.blood is shared:
-// - listing records: u8 flags (1 dir, 2 hidden, 4 link), u64 size, i64 unix ns, u32 name len, name
+// What VeinExplorer asks of Linux alone; posix/ holds what it shares with macOS. The records:
 // - places/drives:   NUL separated pairs (drives: u64 total, u64 free, u64 kind, path NUL, label NUL)
 // - clipboard blob:  u8 cut, then paths NUL separated (freedesktop text/uri-list via wl-copy)
 // - trash:           freedesktop Trash spec (~/.local/share/Trash) for non-permanent deletes
 // - watching:        inotify, one wd per slot
-// - hand-off:        a Unix socket in $XDG_RUNTIME_DIR lets `vein /folder` reach the running window
 // Drag and drop in/out of other programs and the Windows jump list have no equivalent here:
 // the Blood ui Linux host exposes no data-device/DnD, so those entry points are inert no-ops
 // (internal pane-to-pane drag, which is pure Blood, works as on Windows).
-#define _GNU_SOURCE
-#include <stdint.h>
-#include <stdbool.h>
+#include "../posix/posix.h"
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
@@ -20,186 +15,19 @@
 #include <mntent.h>
 #include <poll.h>
 #include <pthread.h>
-#include <signal.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <sys/inotify.h>
-#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <sys/sysmacros.h>
 #include <sys/types.h>
-#include <sys/un.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 #include <dirent.h>
-#include <pwd.h>
 
-// Provided by Blood's `ui` package, linked into the same program.
-extern uint64_t blood_ui_post_event(uint64_t host, uint64_t kind, uint64_t mods, int64_t a, int64_t b);
-
-#define EV_HOTKEY 11u
-#define WAKE_ID 77
-#define WATCH_SLOTS 3
-#define ERR_CANCELLED 1223u
-#define ERR_NOT_SAME_DEVICE 18u // EXDEV, kept numeric in native.blood
-
-static uint64_t g_host;
-static atomic_int g_wake_pending;
 static atomic_int g_quit;
-
-// ---------------------------------------------------------------- strings and blobs
-
-typedef struct Blob { size_t len, cap; uint8_t *data; } Blob;
-
-static bool blob_put(Blob *b, const void *src, size_t n) {
-    if (b->len + n > b->cap) {
-        size_t cap = b->cap ? b->cap * 2 : 4096;
-        while (cap < b->len + n) cap *= 2;
-        uint8_t *p = realloc(b->data, cap);
-        if (!p) return false;
-        b->data = p; b->cap = cap;
-    }
-    if (n) memcpy(b->data + b->len, src, n);
-    b->len += n;
-    return true;
-}
-static bool blob_puts(Blob *b, const char *s) { return blob_put(b, s, strlen(s) + 1); } // keeps NUL separator
-static Blob *blob_new(void) { return calloc(1, sizeof(Blob)); }
-static void blob_drop(Blob *b) { if (b) { free(b->data); free(b); } }
-// A NUL-terminated copy of a Blood [u8] argument.
-static char *dup_range(const uint8_t *s, size_t n) {
-    char *p = malloc(n + 1);
-    if (!p) return NULL;
-    memcpy(p, s, n); p[n] = 0;
-    return p;
-}
-static const char *env_or(const char *k, const char *fb) { const char *v = getenv(k); return (v && *v) ? v : fb; }
-static char *home_dir(void) {
-    const char *h = getenv("HOME");
-    if (h && *h) return strdup(h);
-    struct passwd *pw = getpwuid(getuid());
-    return strdup(pw && pw->pw_dir ? pw->pw_dir : "/");
-}
-static char *join2(const char *a, const char *b) {
-    size_t la = strlen(a);
-    bool slash = la && a[la - 1] == '/';
-    char *p = malloc(la + strlen(b) + 2);
-    if (!p) return NULL;
-    sprintf(p, slash ? "%s%s" : "%s/%s", a, b);
-    return p;
-}
-static bool path_exists(const char *p) { struct stat st; return p && stat(p, &st) == 0; }
-
-uint64_t vein_blob_len(uint64_t h) { return h ? ((Blob *)(uintptr_t)h)->len : 0; }
-void vein_blob_take(uint64_t h, uint8_t *out, size_t cap) {
-    Blob *b = (Blob *)(uintptr_t)h;
-    if (!b) return;
-    size_t n = b->len < cap ? b->len : cap;
-    if (n) memcpy(out, b->data, n);
-    blob_drop(b);
-}
-
-// ---------------------------------------------------------------- waking the UI
-
-void vein_wake(void) {
-    if (g_host && atomic_exchange(&g_wake_pending, 1) == 0)
-        blood_ui_post_event(g_host, EV_HOTKEY, 0, WAKE_ID, 0);
-}
-void vein_wake_ack(void) { atomic_store(&g_wake_pending, 0); }
-
-// ---------------------------------------------------------------- progress / cancel
-
-static atomic_uint_fast64_t g_done;
-static atomic_int g_cancel;
-void vein_progress_reset(void) { atomic_store(&g_done, 0); atomic_store(&g_cancel, 0); }
-uint64_t vein_progress_done(void) { return atomic_load(&g_done); }
-void vein_cancel(void) { atomic_store(&g_cancel, 1); }
-uint32_t vein_cancelled(void) { return atomic_load(&g_cancel) ? 1u : 0u; }
-static uint64_t now_ms(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return (uint64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000; }
-
-// ---------------------------------------------------------------- listing
-
-// One record: u8 flags (1 dir, 2 hidden, 4 link), u64 size, i64 unix ns, u32 name length, name. Nothing for a file that is gone.
-static void put_record(Blob *b, const char *full, const char *name) {
-    struct stat own, led;
-    if (lstat(full, &own) != 0) return;
-    const char *slash = strrchr(name, '/');
-    bool link = S_ISLNK(own.st_mode);
-    bool isdir = link ? (stat(full, &led) == 0 && S_ISDIR(led.st_mode)) : S_ISDIR(own.st_mode);
-    uint8_t flags = (isdir ? 1 : 0) | ((slash ? slash[1] : name[0]) == '.' ? 2 : 0) | (link ? 4 : 0);
-    uint64_t size = isdir ? 0 : (uint64_t)own.st_size;
-    int64_t ns = (int64_t)own.st_mtime * 1000000000LL + own.st_mtim.tv_nsec;
-    uint32_t name_len = (uint32_t)strlen(name);
-    blob_put(b, &flags, 1); blob_put(b, &size, 8); blob_put(b, &ns, 8); blob_put(b, &name_len, 4);
-    blob_put(b, name, name_len);
-}
-
-uint64_t vein_list(const uint8_t *path, size_t n, uint32_t *err) {
-    *err = 0;
-    char *dir = dup_range(path, n);
-    Blob *b = blob_new();
-    if (!dir || !b) { free(dir); blob_drop(b); *err = ENOMEM; return 0; }
-    DIR *d = opendir(dir);
-    if (!d) { *err = (uint32_t)errno; free(dir); blob_drop(b); return 0; }
-    struct dirent *de;
-    while ((de = readdir(d))) {
-        if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..")) continue;
-        char *full = join2(dir, de->d_name);
-        if (full) put_record(b, full, de->d_name);
-        free(full);
-    }
-    closedir(d);
-    free(dir);
-    return (uint64_t)(uintptr_t)b;
-}
-
-// Reading a folder in steps. Here it is all done in the first one.
-typedef struct Listing { uint64_t blob; uint32_t err; } Listing;
-
-uint64_t vein_list_begin(const uint8_t *path, size_t n) {
-    Listing *l = calloc(1, sizeof *l);
-    if (l) l->blob = vein_list(path, n, &l->err);
-    return (uint64_t)(uintptr_t)l;
-}
-// The records of files named by their whole paths, without those that are gone.
-uint64_t vein_list_these(const uint8_t *list, size_t n) {
-    Listing *l = calloc(1, sizeof *l);
-    Blob *b = blob_new();
-    char *all = dup_range(list, n);
-    for (const char *p = all; l && b && all && p < all + n; p += strlen(p) + 1) put_record(b, p, p);
-    free(all);
-    if (l) l->blob = (uint64_t)(uintptr_t)b; else blob_drop(b);
-    return (uint64_t)(uintptr_t)l;
-}
-uint32_t vein_list_wait(uint64_t h, uint32_t ms) { (void)h; (void)ms; return 1; }
-uint64_t vein_list_end(uint64_t h, uint32_t *err) {
-    Listing *l = (Listing *)(uintptr_t)h;
-    if (!l) { *err = ENOMEM; return 0; }
-    uint64_t blob = l->blob;
-    *err = l->err;
-    free(l);
-    return blob;
-}
-
-// 0 missing, otherwise 1 | 2 dir (stat, follows links) | 4 link (lstat).
-uint32_t vein_kind(const uint8_t *path, size_t n) {
-    char *p = dup_range(path, n);
-    if (!p) return 0;
-    struct stat lst;
-    uint32_t out = 0;
-    if (lstat(p, &lst) == 0) {
-        out = 1;
-        if (S_ISLNK(lst.st_mode)) {
-            out |= 4;
-            struct stat st;
-            if (stat(p, &st) == 0 && S_ISDIR(st.st_mode)) out |= 2;
-        } else if (S_ISDIR(lst.st_mode)) out |= 2;
-    }
-    free(p);
-    return out;
-}
 
 // name NUL path NUL, for each XDG user folder that exists.
 uint64_t vein_places(void) {
@@ -225,10 +53,6 @@ uint64_t vein_places(void) {
 }
 
 // What is said of each drive, in step with `read_drives` in src/workers/errand_lane.blood.
-#define DRIVE_INTERNAL 0u
-#define DRIVE_EXTERNAL 1u
-#define DRIVE_NETWORK 2u
-#define DRIVE_CONNECTED 4u // a bit beside the kind: it can be taken off this computer
 
 static bool is_network_system(const char *type) {
     static const char *const TYPES[] = {"nfs", "nfs4", "cifs", "smb3", "fuse.sshfs", "fuse.rclone", "fuse.curlftpfs", "davfs", "fuse.davfs2"};
@@ -362,7 +186,6 @@ static uint32_t copy_one(const char *from, const char *to) {
     int out = open(to, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, lst.st_mode & 0777 ? lst.st_mode & 0777 : 0644);
     if (out < 0) { int e = errno; close(in); return (uint32_t)e; }
     uint8_t buf[256 * 1024];
-    uint64_t last_wake = now_ms();
     ssize_t r;
     uint32_t err = 0;
     while ((r = read(in, buf, sizeof buf)) > 0) {
@@ -373,10 +196,8 @@ static uint32_t copy_one(const char *from, const char *to) {
             off += w;
         }
         if (err) break;
-        atomic_fetch_add(&g_done, (uint_fast64_t)r);
-        uint64_t t = now_ms();
-        if (t - last_wake > 80) { last_wake = t; vein_wake(); }
-        if (atomic_load(&g_cancel)) { err = ERR_CANCELLED; break; }
+        add_done((uint64_t)r);
+        if (vein_cancelled()) { err = ERR_CANCELLED; break; }
     }
     if (!err && r < 0) err = (uint32_t)errno;
     close(in);
@@ -394,65 +215,6 @@ uint32_t vein_copy_file(const uint8_t *from, size_t fn, const uint8_t *to, size_
 }
 
 // rename(2), refusing to overwrite (rename(2) alone would). EXDEV stays EXDEV for the copy fallback.
-uint32_t vein_move(const uint8_t *from, size_t fn, const uint8_t *to, size_t tn) {
-    char *f = dup_range(from, fn), *t = dup_range(to, tn);
-    uint32_t err = (f && t) ? 0 : ENOMEM;
-    if (!err) {
-        struct stat st;
-        if (lstat(t, &st) == 0) err = EEXIST;
-        else if (rename(f, t) != 0) err = (uint32_t)errno;
-    }
-    free(f); free(t);
-    return err;
-}
-
-uint32_t vein_mkdir(const uint8_t *path, size_t n) {
-    char *p = dup_range(path, n);
-    uint32_t err = p ? (mkdir(p, 0755) == 0 ? 0 : (uint32_t)errno) : ENOMEM;
-    free(p);
-    return err;
-}
-
-// Removes one file, link or empty directory.
-uint32_t vein_remove(const uint8_t *path, size_t n) {
-    char *p = dup_range(path, n);
-    uint32_t err = ENOMEM;
-    if (p) {
-        struct stat lst;
-        if (lstat(p, &lst) != 0) err = (uint32_t)errno;
-        else {
-            int rc = S_ISDIR(lst.st_mode) ? rmdir(p) : unlink(p);
-            err = rc == 0 ? 0 : (uint32_t)errno;
-        }
-    }
-    free(p);
-    return err;
-}
-
-static uint32_t remove_tree(const char *p) {
-    struct stat lst;
-    if (lstat(p, &lst) != 0) return (uint32_t)errno;
-    if (S_ISDIR(lst.st_mode)) {
-        DIR *d = opendir(p);
-        if (d) {
-            struct dirent *de;
-            uint32_t err = 0;
-            while ((de = readdir(d))) {
-                if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..")) continue;
-                char *c = join2(p, de->d_name);
-                uint32_t e = c ? remove_tree(c) : ENOMEM;
-                if (e && !err) err = e;
-                free(c);
-            }
-            closedir(d);
-            if (err) return err;
-        }
-        return rmdir(p) == 0 ? 0 : (uint32_t)errno;
-    }
-    if (unlink(p) == 0) return 0;
-    if (errno == EACCES) { chmod(p, 0600); if (unlink(p) == 0) return 0; }
-    return (uint32_t)errno;
-}
 
 static uint32_t copy_tree(const char *from, const char *to) {
     struct stat lst;
@@ -469,7 +231,7 @@ static uint32_t copy_tree(const char *from, const char *to) {
         uint32_t e = (c && t) ? copy_tree(c, t) : ENOMEM;
         if (e && !err) err = e;
         free(c); free(t);
-        if (atomic_load(&g_cancel)) { err = ERR_CANCELLED; break; }
+        if (vein_cancelled()) { err = ERR_CANCELLED; break; }
     }
     closedir(d);
     return err;
@@ -571,55 +333,6 @@ uint32_t vein_delete(const uint8_t *list, size_t n, uint32_t permanent) {
     return 0;
 }
 
-// ---------------------------------------------------------------- external helpers (fork/exec, no shell)
-
-// Runs argv with `input` on stdin, captures stdout into a Blob (NULL out = discard). Returns exit status or -1.
-static int run_capture(char *const argv[], const char *input, Blob **out) {
-    int inpipe[2] = {-1, -1}, outpipe[2] = {-1, -1};
-    if (input && pipe(inpipe) != 0) return -1;
-    if (out && pipe(outpipe) != 0) return -1;
-    pid_t pid = fork();
-    if (pid < 0) return -1;
-    if (pid == 0) {
-        if (input) { dup2(inpipe[0], 0); close(inpipe[0]); close(inpipe[1]); }
-        if (out) { dup2(outpipe[1], 1); close(outpipe[0]); close(outpipe[1]); }
-        int devnull = open("/dev/null", O_WRONLY);
-        if (devnull >= 0) { if (!out) dup2(devnull, 1); dup2(devnull, 2); }
-        execvp(argv[0], argv);
-        _exit(127);
-    }
-    if (input) {
-        close(inpipe[0]);
-        size_t left = strlen(input);
-        const char *p = input;
-        while (left) { ssize_t w = write(inpipe[1], p, left); if (w <= 0) break; p += w; left -= (size_t)w; }
-        close(inpipe[1]);
-    }
-    Blob *b = NULL;
-    if (out) {
-        close(outpipe[1]);
-        b = blob_new();
-        char buf[8192]; ssize_t r;
-        while ((r = read(outpipe[0], buf, sizeof buf)) > 0) blob_put(b, buf, (size_t)r);
-        close(outpipe[0]);
-        *out = b;
-    }
-    int status = 0;
-    if (waitpid(pid, &status, 0) < 0) return -1;
-    return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
-}
-
-static void spawn_detached(char *const argv[]) {
-    pid_t pid = fork();
-    if (pid == 0) {
-        setsid();
-        int devnull = open("/dev/null", O_RDWR);
-        if (devnull >= 0) { dup2(devnull, 0); dup2(devnull, 1); dup2(devnull, 2); }
-        execvp(argv[0], argv);
-        _exit(127);
-    }
-}
-
 // Asks for one picture via zenity. Returns a blob with its path, or 0 when cancelled/unavailable.
 uint64_t vein_pick_image(const uint8_t *words, size_t n) {
     (void)words; (void)n;
@@ -660,19 +373,6 @@ uint32_t vein_open(const uint8_t *path, size_t n, uint32_t verb) {
 
 // ---------------------------------------------------------------- other programs, new files
 
-// Starts a program in `dir` and leaves it to itself.
-static uint32_t launch_in(const char *dir, char *const argv[]) {
-    pid_t pid = fork();
-    if (pid < 0) return (uint32_t)errno;
-    if (pid == 0) {
-        setsid();
-        if (dir && chdir(dir) != 0) _exit(126);
-        execvp(argv[0], argv);
-        _exit(127);
-    }
-    return 0;
-}
-
 uint32_t vein_terminal(const uint8_t *dir, size_t n) {
     char *d = dup_range(dir, n);
     if (!d) return ENOMEM;
@@ -684,16 +384,6 @@ uint32_t vein_terminal(const uint8_t *dir, size_t n) {
 }
 
 uint32_t vein_explorer(const uint8_t *path, size_t n) { return vein_open(path, n, 2); }
-
-uint32_t vein_new_file(const uint8_t *path, size_t n) {
-    char *p = dup_range(path, n);
-    if (!p) return ENOMEM;
-    int fd = open(p, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
-    uint32_t err = fd < 0 ? (uint32_t)errno : 0;
-    if (fd >= 0) close(fd);
-    free(p);
-    return err;
-}
 
 // ---------------------------------------------------------------- clipboard (text/uri-list)
 
@@ -856,7 +546,6 @@ uint32_t vein_accent(void) { return 0xd4213d; }
 
 // Standing in for the Open dialog and being the default for folders are done through the registry
 // on Windows. Here tools/install.sh sets the default, and there is no dialog to replace.
-#define NOT_SUPPORTED 50u // ERR_NOT_SUPPORTED in native.blood
 uint64_t vein_pick_request(void) { return 0; }
 void vein_pick_place(uint64_t owner) { (void)owner; }
 void vein_pick_end(uint32_t code, const uint8_t *answer, size_t n) { (void)code; (void)answer; (void)n; }
@@ -880,7 +569,6 @@ static char *g_watch_path[WATCH_SLOTS];
 static atomic_uint_least32_t g_watch_hits;
 static pthread_t g_watch_thread;
 
-#define WATCH_DRIVES 8u         // in step with native.blood
 #define SERVERS_EVERY_MS 2000u  // how often to look whether a server came or went
 
 // Something that changes when a server is connected or goes, which the list of mounts doesn't tell.
@@ -958,139 +646,7 @@ void vein_watch(uint32_t slot, const uint8_t *path, size_t n) {
 }
 uint32_t vein_watch_take(void) { return atomic_exchange(&g_watch_hits, 0); }
 
-// The working directory as a blob (path plus its NUL), empty on failure.
-uint64_t vein_cwd(void) {
-    char buf[PATH_MAX];
-    Blob *b = blob_new();
-    if (b && getcwd(buf, sizeof buf)) blob_puts(b, buf);
-    return (uint64_t)(uintptr_t)b;
-}
-
-// ---------------------------------------------------------------- hand-off socket (one window per launch group)
-
-static Blob g_inbox;
-static pthread_mutex_t g_inbox_lock = PTHREAD_MUTEX_INITIALIZER;
-static int g_listen_fd = -1;
-static pthread_t g_inbox_thread;
-
-static char *socket_path(void) {
-    const char *rt = getenv("XDG_RUNTIME_DIR");
-    if (rt && *rt) return join2(rt, "omavein.sock");
-    char buf[256];
-    snprintf(buf, sizeof buf, "/tmp/omavein-%d.sock", (int)getuid());
-    return strdup(buf);
-}
-static char *absolute_path(const char *p) {
-    if (p[0] == '/') {
-        char *rp = realpath(p, NULL);
-        return rp ? rp : strdup(p);
-    }
-    char cwd[PATH_MAX];
-    if (!getcwd(cwd, sizeof cwd)) return strdup(p);
-    char *j = join2(cwd, p);
-    char *rp = j ? realpath(j, NULL) : NULL;
-    if (rp) { free(j); return rp; }
-    return j;
-}
-static int connect_socket(const char *sp) {
-    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    if (fd < 0) return -1;
-    struct sockaddr_un sa = {.sun_family = AF_UNIX};
-    if (strlen(sp) >= sizeof sa.sun_path) { close(fd); return -1; }
-    strcpy(sa.sun_path, sp);
-    if (connect(fd, (struct sockaddr *)&sa, sizeof sa) != 0) { close(fd); return -1; }
-    return fd;
-}
-static void *inbox_main(void *arg) {
-    (void)arg;
-    while (!atomic_load(&g_quit)) {
-        struct pollfd pfd = {.fd = g_listen_fd, .events = POLLIN};
-        if (poll(&pfd, 1, 200) <= 0 || !(pfd.revents & POLLIN)) continue;
-        int c = accept4(g_listen_fd, NULL, NULL, SOCK_CLOEXEC);
-        if (c < 0) continue;
-        char buf[65536];
-        ssize_t n;
-        Blob *b = blob_new();
-        while ((n = read(c, buf, sizeof buf)) > 0) blob_put(b, buf, (size_t)n);
-        close(c);
-        if (!b || !b->len) { blob_drop(b); continue; }
-        blob_put(b, "", 1);
-        pthread_mutex_lock(&g_inbox_lock);
-        for (char *p = (char *)b->data; p && *p;) {
-            char *nl = strchr(p, '\n');
-            if (nl) *nl = 0;
-            char *abs = absolute_path(p);
-            if (abs) { blob_puts(&g_inbox, abs); free(abs); }
-            if (!nl) break;
-            p = nl + 1;
-        }
-        pthread_mutex_unlock(&g_inbox_lock);
-        vein_wake();
-        blob_drop(b);
-    }
-    return NULL;
-}
-
-uint32_t vein_running(void) {
-    char *sp = socket_path();
-    int fd = sp ? connect_socket(sp) : -1;
-    free(sp);
-    if (fd >= 0) close(fd);
-    return fd >= 0 ? 1u : 0u;
-}
-
-// Gives a folder to the window that is already open. Returns 0 when there is none to take it.
-uint32_t vein_hand_over(const uint8_t *path, size_t n) {
-    char *p = dup_range(path, n);
-    char *sp = socket_path();
-    if (!p || !sp) { free(p); free(sp); return 0; }
-    int fd = connect_socket(sp);
-    free(sp);
-    if (fd < 0) { free(p); return 0; }
-    char *abs = absolute_path(p);
-    free(p);
-    const char *sendp = abs ? abs : "";
-    size_t len = strlen(sendp);
-    ssize_t w = write(fd, sendp, len);
-    if (w == (ssize_t)len && write(fd, "\n", 1) == 1) { close(fd); free(abs); return 1; }
-    close(fd); free(abs);
-    return 0;
-}
-
-uint64_t vein_inbox_take(void) {
-    pthread_mutex_lock(&g_inbox_lock);
-    if (!g_inbox.len) { pthread_mutex_unlock(&g_inbox_lock); return 0; }
-    Blob *b = blob_new();
-    if (b) { *b = g_inbox; memset(&g_inbox, 0, sizeof g_inbox); }
-    pthread_mutex_unlock(&g_inbox_lock);
-    return (uint64_t)(uintptr_t)b;
-}
-
 // ---------------------------------------------------------------- updates
-
-// 'F' and a result, or 'E' and why there is none.
-static uint64_t update_reply(char kind, const char *text) {
-    Blob *b = blob_new();
-    if (!b) return 0;
-    blob_put(b, &kind, 1);
-    blob_put(b, text, strlen(text) + 1);
-    return (uint64_t)(uintptr_t)b;
-}
-
-// The newest release's tag, read from where `releases/latest` redirects to.
-uint64_t vein_update_check(void) {
-    char *const argv[] = {"curl", "-fsSIL", "--max-time", "20", "-o", "/dev/null", "-w", "%{url_effective}",
-                          "https://github.com/davidsmorais/vein/releases/latest", NULL};
-    Blob *b = NULL;
-    uint64_t out = 0;
-    if (run_capture(argv, NULL, &b) == 0 && b && b->len) {
-        blob_put(b, "", 1);
-        const char *tag = strstr((const char *)b->data, "/releases/tag/");
-        if (tag) out = update_reply('F', tag + strlen("/releases/tag/"));
-    }
-    blob_drop(b);
-    return out ? out : update_reply('E', "GitHub could not be reached.");
-}
 
 // The package manager owns the program here, so it is only ever checked for.
 uint32_t vein_update_can(void) { return 0; }
@@ -1241,37 +797,19 @@ uint32_t vein_net_disconnect(const uint8_t *path, size_t n) {
 // ---------------------------------------------------------------- lifetime
 
 uint32_t vein_start(uint64_t host) {
-    g_host = host;
+    wake_start(host);
     if (!host) return 1;
     atomic_store(&g_quit, 0);
     g_ino_fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
     if (g_ino_fd >= 0) pthread_create(&g_watch_thread, NULL, watch_main, NULL);
-    // Claim the hand-off socket. If another VeinExplorer already owns it, this window is a second one.
-    char *sp = socket_path();
-    if (sp) {
-        int probe = connect_socket(sp);
-        if (probe >= 0) close(probe);
-        else {
-            unlink(sp); // stale socket from a crashed instance
-            int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-            struct sockaddr_un sa = {.sun_family = AF_UNIX};
-            if (fd >= 0 && strlen(sp) < sizeof sa.sun_path) {
-                strcpy(sa.sun_path, sp);
-                if (bind(fd, (struct sockaddr *)&sa, sizeof sa) == 0 && listen(fd, 4) == 0) {
-                    g_listen_fd = fd;
-                    pthread_create(&g_inbox_thread, NULL, inbox_main, NULL);
-                } else close(fd);
-            } else if (fd >= 0) close(fd);
-        }
-        free(sp);
-    }
+    inbox_start();
     return 0;
 }
 
 void vein_stop(void) {
     atomic_store(&g_quit, 1);
-    g_host = 0;
-    if (g_listen_fd >= 0) { close(g_listen_fd); g_listen_fd = -1; char *sp = socket_path(); if (sp) { unlink(sp); free(sp); } }
+    wake_start(0);
+    inbox_stop();
     if (g_ino_fd >= 0) { pthread_join(g_watch_thread, NULL); close(g_ino_fd); g_ino_fd = -1; }
 }
 
@@ -1281,19 +819,6 @@ void vein_stop(void) {
 uint64_t vein_copy_tree(const uint8_t *from, size_t fn, const uint8_t *to, size_t tn) { (void)from; (void)fn; (void)to; (void)tn; return 0; }
 uint64_t vein_copy_files(const uint8_t *pairs, size_t n) { (void)pairs; (void)n; return 0; }
 uint64_t vein_erase(const uint8_t *list, size_t n) { (void)list; (void)n; return 0; }
-uint64_t vein_read_head(const uint8_t *path, size_t n, uint32_t most) {
-    Blob *b = blob_new();
-    char *p = dup_range(path, n);
-    int fd = p ? open(p, O_RDONLY | O_CLOEXEC | O_NONBLOCK) : -1;
-    struct stat st;
-    uint8_t *buf = fd >= 0 && !fstat(fd, &st) && S_ISREG(st.st_mode) ? malloc(most) : NULL;
-    ssize_t got = buf ? read(fd, buf, most) : 0;
-    if (b && got > 0) blob_put(b, buf, (size_t)got);
-    free(buf);
-    if (fd >= 0) close(fd);
-    free(p);
-    return (uint64_t)(uintptr_t)b;
-}
 // There is no index here: a search of everything walks from `/`.
 uint64_t vein_file_icon(const uint8_t *path, size_t n, uint32_t px, uint32_t own) { (void)path; (void)n; (void)px; (void)own; return 0; }
 uint64_t vein_index_open(void) { return 0; }
