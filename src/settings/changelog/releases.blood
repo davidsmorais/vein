@@ -12,6 +12,24 @@ pub struct Release {
 pub fn releases() -> Vec<Release> {
     [
         Release {
+            version: "0.5.0-alpha.2"
+            date: "2026-12-31"
+            added: [
+                "Network drives: connect shared folders, SSH and FTP with the + beside Devices."
+                "Colour tags for files and folders, each colour with its own page in the sidebar."
+                "Drives split into internal, external and network, with icons to choose from."
+                "Files show the icon of their program, on Windows. Settings, Appearance brings the droplets back."
+                "A beating heart and the circulatory system as backgrounds, and a star to mark bookmarks."
+            ]
+            changed: [
+                "The preview of a picture is as large as the monitor allows."
+            ]
+            fixed: [
+                "Deleting from a drive without a Recycle Bin asks first."
+                "The list of drives refreshes by itself, on Windows."
+            ]
+        }
+        Release {
             version: "0.5.0-alpha.1"
             date: "2026-12-31"
             added: [

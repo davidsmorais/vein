@@ -3,6 +3,14 @@ namespace vein
 
 pub fn spanish_news(text: str) -> Option<str> {
     let out = match text {
+        "Network drives: connect shared folders, SSH and FTP with the + beside Devices." => "Unidades de red: conecta carpetas compartidas, SSH y FTP con el + junto a Dispositivos."
+        "Colour tags for files and folders, each colour with its own page in the sidebar." => "Etiquetas de colores para archivos y carpetas, cada color con su página en la barra lateral."
+        "Drives split into internal, external and network, with icons to choose from." => "Unidades separadas en internas, externas y de red, con iconos a elegir."
+        "Files show the icon of their program, on Windows. Settings, Appearance brings the droplets back." => "Los archivos muestran el icono de su programa, en Windows. En Ajustes, Apariencia puedes volver a las gotas."
+        "A beating heart and the circulatory system as backgrounds, and a star to mark bookmarks." => "Un corazón que late y el sistema circulatorio como fondos, y una estrella para marcar los favoritos."
+        "The preview of a picture is as large as the monitor allows." => "La vista previa de una imagen es tan grande como permite el monitor."
+        "Deleting from a drive without a Recycle Bin asks first." => "Borrar en una unidad sin Papelera pregunta antes."
+        "The list of drives refreshes by itself, on Windows." => "La lista de unidades se actualiza sola, en Windows."
         "Home page, details panel, columns view and a search of the whole computer." => "Página de inicio, panel de detalles, vista de columnas y búsqueda en todo el equipo."
         "Sidebar with quick access tiles, a folder tree, the Recycle Bin, a shelf and vertical tabs." => "Barra lateral con acceso rápido en mosaico, árbol de carpetas, Papelera, estante y pestañas verticales."
         "Menus with icons and submenus, and on Windows the entries other programs add. Pin the ones you use." => "Menús con iconos y submenús, y en Windows las opciones que añaden otros programas. Ancla las que uses."
