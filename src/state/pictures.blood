@@ -51,7 +51,7 @@ pub fn App.device_tile(a: App, d: DeviceIcon) -> ui.ImageId { a.pictures.device_
 /// The picture of a symbol, in the colour of the text.
 pub fn App.glyph(a: App, g: Glyph) -> ui.ImageId { a.pictures.symbol(a.pictures.glyphs, g) }
 
-/// The picture of a symbol, in white. Only those that `place_look` gives have one.
+/// The picture of a symbol, in white. Only those that `first_pictures` marks have one.
 pub fn App.mark(a: App, g: Glyph) -> ui.ImageId { a.pictures.symbol(a.pictures.marks, g) }
 
 priv fn Pictures.symbol(p: Pictures, set: [ui.ImageId], g: Glyph) -> ui.ImageId {

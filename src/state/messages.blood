@@ -51,11 +51,8 @@ pub enum Msg {
     RenameGo
     ExtractText { change: ui.FieldChange }
     ExtractGo
-    /// The dialog for network drives: its address, its kind, its picture, and yes.
-    ConnectText { change: ui.FieldChange }
-    ConnectWith { kind: NetKind }
-    ConnectIcon { icon: DeviceIcon }
-    ConnectGo
+    /// Something in the dialog for network drives.
+    Network(NetMsg)
     Answer { clash: Clash }
     Paint { theme: Theme }
     Speak { lang: Lang }

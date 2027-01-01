@@ -26,6 +26,7 @@ pub struct Saved {
     pub tags: Vec<str> = []
     /// See `App.device_icons`.
     pub device_icons: Vec<str> = []
+    pub connections: Vec<SavedConnection> = []
     pub hidden: bool = false
     /// Empty means the one that fits this system, see `theme_named`.
     pub theme: str = ""
@@ -81,6 +82,7 @@ pub fn blended(move mine: Saved, base: Saved, disk: Saved, second: bool) -> Save
     s.recent.truncate(MAX_RECENT)
     s.unlisted = shared(s.unlisted, base.unlisted, disk.unlisted)
     s.tags = shared(s.tags, base.tags, disk.tags)
+    s.connections = shared_connections(s.connections, base.connections, disk.connections)
     s.backdrop_images = shared(s.backdrop_images, base.backdrop_images, disk.backdrop_images)
     if second {
         s.panes = disk.panes.clone()

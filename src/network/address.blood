@@ -3,14 +3,15 @@ namespace vein
 
 /// In step with `NET_` in win/network/network.h, linux/vein_linux.c and mac/network/connect.m.
 @derive(Copy, Eq)
-pub enum NetKind { Share, Ssh, Ftp }
+pub enum NetKind { Share, Ssh, Dav, Ftp }
 
-pub const NET_KINDS: u64 = 3
+pub const NET_KINDS: u64 = 4
 
 pub fn net_kind_at(i: u64) -> NetKind {
     match i {
         1 => .Ssh
-        2 => .Ftp
+        2 => .Dav
+        3 => .Ftp
         _ => .Share
     }
 }
@@ -19,30 +20,53 @@ pub fn NetKind.index(k: NetKind) -> u64 {
     match k {
         .Share => 0
         .Ssh => 1
-        .Ftp => 2
+        .Dav => 2
+        .Ftp => 3
     }
 }
 
 pub fn NetKind.name(k: NetKind) -> str {
     match k {
-        .Share => "Shared folder (SMB)"
-        .Ssh => "SSH"
+        .Share => "Shared folder"
+        .Ssh => "SFTP"
+        .Dav => "WebDAV"
         .Ftp => "FTP"
     }
 }
 
-/// What an address of that kind looks like.
-pub fn NetKind.example(k: NetKind) -> str {
+/// What it is for, in a sentence.
+pub fn NetKind.about(k: NetKind) -> str {
     match k {
-        .Share => if std.os.windows() { "\\\\server\\folder" } else { "server/folder" }
-        .Ssh => "user@server:22/folder"
-        .Ftp => "server/folder"
+        .Share => if std.os.windows() { "Add a shared folder, with its own drive letter or without one" } else { "Add a folder that another computer shares (SMB)" }
+        .Ssh => "Browse a server over SSH"
+        .Dav => "Browse a WebDAV server over https (Nextcloud, NAS, ...)"
+        .Ftp => if std.os.macos() { "Read a server over FTP, which encrypts nothing. macOS can't write to it" } else { "Browse a server over FTP, which encrypts nothing" }
+    }
+}
+
+/// How its addresses start. History is saved with it.
+pub fn NetKind.scheme(k: NetKind) -> str {
+    match k {
+        .Share => "smb"
+        .Ssh => "sftp"
+        .Dav => "https"
+        .Ftp => "ftp"
+    }
+}
+
+/// The port of a server that says nothing else. Shared folders have no choice.
+pub fn NetKind.usual_port(k: NetKind) -> u64 {
+    match k {
+        .Share => 0
+        .Ssh => 22
+        .Dav => 443
+        .Ftp => 21
     }
 }
 
 /// Why an address can't be one.
 @derive(Copy, Eq)
-pub enum BadAddress { Odd, NoServer, NoFolder, BadPort }
+pub enum BadAddress { Odd, NoServer, NoFolder, BadPort, Unsafe }
 
 pub fn BadAddress.text(b: BadAddress) -> str {
     match b {
@@ -50,6 +74,7 @@ pub fn BadAddress.text(b: BadAddress) -> str {
         .NoServer => "Type the address of the server first."
         .NoFolder => "Type the shared folder too, after the name of the server."
         .BadPort => "The port has to be a number from 1 to 65535."
+        .Unsafe => "WebDAV only connects over https, which keeps the password secret."
     }
 }
 
@@ -65,9 +90,19 @@ pub struct NetAddress {
 
 const PORT_MAX: u64 = 65535
 
+/// The address as it is written and read back. Without a folder it ends after the server.
+pub fn NetAddress.text(at: NetAddress) -> str {
+    let host = if at.host.contains(":") { "[${at.host}]" } else { at.host.clone() }
+    let port = if at.port == 0 { "" } else { ":${at.port}" }
+    if at.kind is .Share && std.os.windows() { return "\\\\$host\\${at.path.replace("/", "\\")}" }
+    let user = if at.user.is_empty() { "" } else { "${at.user}@" }
+    let folder = if at.path.is_empty() || at.path.starts_with("/") { at.path.clone() } else { "/${at.path}" }
+    "${at.kind.scheme()}://$user$host$port$folder"
+}
+
 /// Reads an address, or answers why it can't be one. A scheme in front of it, like `ftp://`, wins over `kind`.
 pub fn read_address(kind: NetKind, typed: str) -> NetAddress fails { BadAddress } {
-    let (real, rest) = without_scheme(kind, typed.trim().replace("\\", "/"))
+    let (real, rest) = without_scheme(kind, typed.trim().replace("\\", "/"))?
     if rest.contains("\"") { fail BadAddress.Odd }
     while rest.starts_with("/") { rest = rest[1..rest.len()].clone() }
     let (place, path) = cut(rest, "/")
@@ -80,12 +115,14 @@ pub fn read_address(kind: NetKind, typed: str) -> NetAddress fails { BadAddress 
     NetAddress { kind: real, user, host, port, path }
 }
 
-priv fn without_scheme(kind: NetKind, address: str) -> (NetKind, str) {
+priv fn without_scheme(kind: NetKind, address: str) -> (NetKind, str) fails { BadAddress } {
     let at = address.find("://") catch { _ => return (kind, address.clone()) }
     let rest = address[at + 3..address.len()].clone()
     match std.text.lower(address[0..at]) {
         "smb" => (.Share, rest)
         "ssh" | "sftp" => (.Ssh, rest)
+        "https" | "davs" => (.Dav, rest)
+        "http" | "dav" => fail BadAddress.Unsafe
         "ftp" => (.Ftp, rest)
         _ => (kind, rest)
     }
@@ -117,9 +154,14 @@ priv fn split_port(server: str) -> (str, u64) fails { BadAddress } {
         tail = after
     }
     if tail.is_empty() { return (host, 0) }
-    let port = std.text.parse_u64(tail) catch { _ => fail BadAddress.BadPort }
+    (host, read_port(tail)?)
+}
+
+/// A port as it is typed.
+pub fn read_port(typed: str) -> u64 fails { BadAddress } {
+    let port = std.text.parse_u64(typed.trim()) catch { _ => fail BadAddress.BadPort }
     if port == 0 || port > PORT_MAX { fail BadAddress.BadPort }
-    (host, port)
+    port
 }
 
 /// Whether `host` can be the name of a server. One that starts with a dash would be read as an

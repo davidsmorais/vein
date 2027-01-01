@@ -2,9 +2,18 @@
 namespace vein
 
 pub struct ConnectForm {
-    pub kind: NetKind
-    pub field: ui.TextField
+    pub kind: NetKind = .Share
+    /// One for each `NetField`.
+    pub fields: Vec<ui.TextField>
+    /// The drive letter to use, like `Z:`. Only Windows has them.
+    pub letter: str = ""
+    pub no_letter: bool = false
+    /// Sign in with a key file and not with a password.
+    pub by_key: bool = false
+    pub remember: bool = false
     pub icon: DeviceIcon = .Network
+    /// The earlier connections are on show.
+    pub history: bool = false
     /// What went wrong the last time.
     pub error: str = ""
     /// The server is being asked.
@@ -13,17 +22,24 @@ pub struct ConnectForm {
     pub stranger: str = ""
 }
 
+pub fn ConnectForm.value(f: ConnectForm, field: NetField) -> str { f.fields[field.index()].value.trim().clone() }
+
+/// The bit of `App.net_kinds` for a computer that can keep passwords, beside those of the kinds.
+pub const NET_KEEPS_PASSWORDS: u32 = 256
+
 /// The kinds that work on this computer.
 pub fn App.net_kinds_here(a: App) -> Vec<NetKind> { [net_kind_at(i) for i in 0..NET_KINDS if (a.net_kinds & (1u32 << i.to_u32())) != 0] }
+
+pub fn App.can_keep_passwords(a: App) -> bool { (a.net_kinds & NET_KEEPS_PASSWORDS) != 0 }
 
 fn App.act_on_network(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) -> bool {
     match cmd {
         .Connect => {
-            a.ask = .Connect(ConnectForm { kind: .Share, field: ui.TextField {} })
+            a.ask = .Connect(ConnectForm { fields: blank_fields() })
             a.look.state = .Off
             // What is installed may have changed since the last time.
             a.reqs.push(.NetKinds)
-            c.focus(focus_address())
+            c.focus(focus_net(.Server))
         }
         .Disconnect => {
             // Windows lets go of no drive that a tab here still looks at.
@@ -36,7 +52,7 @@ fn App.act_on_network(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) -> 
 }
 
 /// Changes the dialog, if it is open.
-priv fn App.edit_form(mut a: App, change: |mut ConnectForm| -> ()) {
+fn App.edit_form(mut a: App, change: |mut ConnectForm| -> ()) {
     if !(a.ask is .Connect(_)) { return }
     if std.mem.replace(mut a.ask, .Nothing) is .Connect(old) {
         let form = old.clone()
@@ -45,58 +61,105 @@ priv fn App.edit_form(mut a: App, change: |mut ConnectForm| -> ()) {
     }
 }
 
-/// Which kinds work is known now. The dialog starts with the first of them.
-fn App.net_kinds_known(mut a: App, bits: u32, mut c: ui.Cmds<Msg>) {
+/// Which kinds work and which drive letters are free is known now.
+fn App.net_kinds_known(mut a: App, bits: u32, letters: [str], mut c: ui.Cmds<Msg>) {
     let field_was_missing = a.net_kinds_here().is_empty()
     a.net_kinds = bits
+    a.free_letters = [l.clone() for l in letters]
     let here = a.net_kinds_here()
     if here.is_empty() { return }
-    a.edit_form() { mut f => if !here.contains(f.kind) { f.kind = here[0] } }
+    let letter = a.letter_or_free("")
+    a.edit_form() { mut f =>
+        if !here.contains(f.kind) { f.kind = here[0] }
+        if !has_path(letters, f.letter) { f.letter = letter.clone() }
+    }
     // The focus asked for when the dialog opened had no field to go to.
-    if field_was_missing && a.ask is .Connect(_) { c.focus(focus_address()) }
+    if field_was_missing && a.ask is .Connect(_) { c.focus(focus_net(.Server)) }
 }
 
-fn App.connect_edit(mut a: App, change: ui.FieldChange) {
-    a.edit_form() { mut f => let _ = f.field.apply_change(change) }
+/// `wanted` if no drive has it, or else the first free one.
+fn App.letter_or_free(a: App, wanted: str) -> str {
+    if has_path(a.free_letters, wanted) || a.free_letters.is_empty() { return wanted.clone() }
+    a.free_letters[0].clone()
+}
+
+fn App.connect_letter(mut a: App, next: bool) {
+    let free = a.free_letters.clone()
+    let n = free.len()
+    if n == 0 { return }
+    a.edit_form() { mut f =>
+        let at: u64 = 0
+        for i in 0..n { if free[i] == f.letter { at = i } }
+        f.letter = free[(at + if next { 1 } else { n - 1 }) % n].clone()
+        f.no_letter = false
+    }
+}
+
+fn App.connect_edit(mut a: App, field: NetField, change: ui.FieldChange) {
+    a.edit_form() { mut f =>
+        let i = field.index()
+        let real = if field is .Secret { unhidden_change(f.fields[i], change) } else { change.clone() }
+        let _ = f.fields[i].apply_change(real)
+    }
 }
 
 fn App.connect_with(mut a: App, kind: NetKind, mut c: ui.Cmds<Msg>) {
     a.edit_form() { mut f =>
         f.kind = kind
         f.error = ""
+        f.history = false
     }
-    c.focus(focus_address())
+    c.focus(focus_net(.Server))
 }
 
-fn App.connect_icon(mut a: App, icon: DeviceIcon, mut c: ui.Cmds<Msg>) {
-    a.edit_form() { mut f => f.icon = icon }
-    // Enter goes on to connect.
-    c.focus(focus_address())
+/// The address in the dialog. What a full address says itself wins over the other fields.
+priv fn ConnectForm.address(f: ConnectForm) -> NetAddress fails { BadAddress } {
+    let at = read_address(f.kind, f.value(.Server))?
+    if at.user.is_empty() { at.user = f.value(.User) }
+    if at.kind is .Share { return at }
+    if at.port == 0 && !f.value(.Port).is_empty() { at.port = read_port(f.value(.Port))? }
+    if at.path.is_empty() { at.path = folder_of(at.kind, f.value(.Folder))? }
+    at
 }
 
-/// Asks the server, with the address in the dialog. After a question about its keys this is the yes.
+/// A folder as the server takes it: from its root with SSH, and from the top of what it offers with the others.
+priv fn folder_of(kind: NetKind, typed: str) -> str fails { BadAddress } {
+    let folder = typed.replace("\\", "/")
+    if folder.contains("\"") { fail BadAddress.Odd }
+    while folder.starts_with("/") { folder = folder[1..folder.len()].clone() }
+    while folder.ends_with("/") { folder = folder[0..folder.len() - 1].clone() }
+    if kind is .Ssh && !typed.is_empty() { "/$folder" } else { folder }
+}
+
+/// Asks the server, with what is in the dialog. After a question about its keys this is the yes.
 fn App.connect_go(mut a: App) {
     let .Connect(form) = a.ask else { return }
     if form.busy || a.net_kinds_here().is_empty() { return }
-    let (icon, trusted) = (form.icon, form.stranger.clone())
-    let address = read_address(form.kind, form.field.value) catch {
+    let address = form.address() catch {
         why => {
             a.edit_form() { mut f => f.error = why.text() }
             return
         }
     }
-    let words: Vec<str> = [a.f("Connect to {}", [address.host.clone()]), a.t(if address.kind is .Ssh { "User name and password. Leave the password empty to use your SSH key." } else { "User name and password. FTP sends both without encryption." })]
-    a.reqs.push(.Connect(NetAsk { address: move address, trusted, icon, words }))
+    let kind = address.kind
+    let by_key = form.by_key && kind is .Ssh
+    let letterless = form.no_letter && kind is .Share
+    a.reqs.push(.Connect(NetAsk {
+        address: move address
+        letter: if letterless { "" } else { form.letter.clone() }
+        secret: form.fields[NetField.Secret.index()].value.clone()
+        key_file: if by_key { form.value(.KeyFile) } else { "" }
+        remember: form.remember
+        trusted: form.stranger.clone()
+        icon: form.icon
+    }))
     a.edit_form() { mut f =>
-        f.kind = address_kind(f)
+        f.kind = kind
         f.error = ""
         f.stranger = ""
         f.busy = true
     }
 }
-
-/// The kind the address in the dialog says itself, or the one chosen.
-priv fn address_kind(f: ConnectForm) -> NetKind { if (try read_address(f.kind, f.field.value)).ok() is .Some(found) { found.kind } else { f.kind } }
 
 fn App.connect_answered(mut a: App, move ask: NetAsk, move answer: NetAnswer, mut c: ui.Cmds<Msg>) {
     let waiting = a.ask is .Connect(form) && form.busy
@@ -104,12 +167,10 @@ fn App.connect_answered(mut a: App, move ask: NetAsk, move answer: NetAnswer, mu
     match answer {
         .Ready { path } => {
             a.set_device_icon(path, if ask.icon is .Network { .None } else { .Some(ask.icon) })
-            a.reqs.push(.Drives)
+            a.note_connection(ask)
             a.say(a.f("Connected to {}", [ask.address.host.clone()]), false, mut c)
-            if !waiting { return }
-            a.ask = .Nothing
-            a.go(a.focus, path)
-            c.focus(focus_area())
+            a.reqs.push(.Drives)
+            if waiting { a.show_connected(path, mut c) }
         }
         .Stopped => {}
         .Stranger { keys } => a.edit_form() { mut f => f.stranger = keys.clone() }
@@ -118,6 +179,18 @@ fn App.connect_answered(mut a: App, move ask: NetAsk, move answer: NetAnswer, mu
             if waiting { a.edit_form() { mut f => f.error = why.clone() } } else { a.say(why, true, mut c) }
         }
     }
+}
+
+/// The dialog of Windows has connected `path`, or nothing if the user gave up.
+fn App.system_connected(mut a: App, path: str, mut c: ui.Cmds<Msg>) {
+    a.reqs.push(.Drives)
+    if !path.is_empty() && a.ask is .Connect(_) { a.show_connected(path, mut c) }
+}
+
+priv fn App.show_connected(mut a: App, path: str, mut c: ui.Cmds<Msg>) {
+    a.ask = .Nothing
+    a.go(a.focus, path)
+    c.focus(focus_area())
 }
 
 fn App.disconnected(mut a: App, path: str, error: u32, mut c: ui.Cmds<Msg>) {

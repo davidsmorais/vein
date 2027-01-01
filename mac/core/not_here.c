@@ -36,3 +36,7 @@ uint32_t vein_elsewhere(const uint8_t *place, size_t n) { (void)place; (void)n; 
 uint64_t vein_bin_list(void) { return 0; }
 uint64_t vein_bin_erase(const uint8_t *list, size_t n) { (void)list; (void)n; return 0; }
 uint32_t vein_bin_empty(void) { return NOT_SUPPORTED; }
+
+// Drive letters, and the dialog Windows has for network drives.
+uint32_t vein_net_letters(void) { return 0; }
+uint64_t vein_net_dialog(void) { return 0; }

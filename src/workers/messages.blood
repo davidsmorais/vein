@@ -33,6 +33,10 @@ pub enum Req {
     /// Which kinds of network drive work here.
     NetKinds
     Connect(NetAsk)
+    /// The same with the dialog that Windows has for it.
+    ConnectBySystem
+    /// Takes the password of a server off this computer.
+    ForgetPassword(NetAsk)
     Disconnect { path: str }
     /// Opens a file with the program it belongs to.
     Open { path: str }
@@ -79,8 +83,9 @@ pub enum Note {
     BackdropGone { path: str }
     Shrunk { path: str, image: Pixels }
     Drives { drives: Vec<Place>, places: Vec<Place> }
-    /// One bit for each `NetKind`.
-    NetKinds { bits: u32 }
+    /// As in `App.net_kinds` and `App.free_letters`.
+    NetKinds { bits: u32, letters: Vec<str> }
+    ConnectedBySystem { path: str }
     Connected { ask: NetAsk, answer: NetAnswer }
     Disconnected { path: str, error: u32 }
     /// A file that could not be opened.

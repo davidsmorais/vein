@@ -94,7 +94,7 @@ priv fn post(mut a: App, l: Lanes) needs { Nat } {
             .Drives | .Open { .. } => l.errands.send(r.clone())
             .Sizes { .. } => l.sizes.send(r.clone())
             .Icons { .. } => l.icons.send(r.clone())
-            .NetKinds | .Connect(_) | .Disconnect { .. } => l.network.send(r.clone())
+            .NetKinds | .Connect(_) | .ConnectBySystem | .ForgetPassword(_) | .Disconnect { .. } => l.network.send(r.clone())
             .Check | .Install { .. } => l.updates.send(r.clone())
         }
         // The folder being worked on may be one that nobody looks at any more.

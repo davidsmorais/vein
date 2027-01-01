@@ -53,5 +53,8 @@ bool drive_awake(const wchar_t *path);   // drives.c
 #define DRIVE_CONNECTED 4u // a bit beside the kind: it can be taken off this computer
 #define DRIVE_NO_BIN 8u    // another one: what is deleted there is gone at once
 
+// share.c
+void share_list(Blob *b); // connected folders without a letter, as records of `vein_drives`
+
 // mount.c
 bool mount_name(wchar_t letter, wchar_t *name, size_t cap);

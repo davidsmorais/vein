@@ -117,10 +117,7 @@ priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
             a.finish_extract(mut c)
             c.focus(focus_area())
         }
-        .ConnectText { change } => a.connect_edit(change)
-        .ConnectWith { kind } => a.connect_with(kind, mut c)
-        .ConnectIcon { icon } => a.connect_icon(icon, mut c)
-        .ConnectGo => a.connect_go()
+        .Network(m) => a.on_network(move m, mut c)
         .Speak { lang } => {
             a.lang = lang
             a.dirty = true

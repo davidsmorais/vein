@@ -1,0 +1,106 @@
+/// The earlier connections, to make them again with one click. Passwords are never in here: the
+/// system keeps them, and only when the user asks for it.
+namespace vein
+
+@derive(std.Json)
+pub struct SavedConnection {
+    /// The scheme of its kind.
+    pub kind: str
+    pub host: str
+    pub port: u64 = 0
+    pub path: str = ""
+    pub user: str = ""
+    /// Empty for a shared folder without one.
+    pub letter: str = ""
+    pub key_file: str = ""
+    pub icon: str = ""
+    /// It was made with a password that nobody kept, so it has to be typed again.
+    pub asks_password: bool = false
+    /// The system keeps its password.
+    pub remembered: bool = false
+}
+
+pub const MAX_CONNECTIONS: u64 = 20
+
+pub fn SavedConnection.address(s: SavedConnection) -> NetAddress { NetAddress { kind: kind_of_scheme(s.kind), user: s.user.clone(), host: s.host.clone(), port: s.port, path: s.path.clone() } }
+
+priv fn kind_of_scheme(scheme: str) -> NetKind {
+    for i in 0..NET_KINDS { if net_kind_at(i).scheme() == scheme { return net_kind_at(i) } }
+    .Share
+}
+
+pub fn SavedConnection.device_icon(s: SavedConnection) -> DeviceIcon { device_icon_named(s.icon) ?? .Network }
+
+priv fn same_connection(a: SavedConnection, b: SavedConnection) -> bool { a.kind == b.kind && a.port == b.port && a.user == b.user && std.text.eq_fold(a.host, b.host) && a.path == b.path }
+
+priv fn has_connection(list: [SavedConnection], s: SavedConnection) -> bool {
+    for l in list { if same_connection(l, s) { return true } }
+    false
+}
+
+/// This window's history with what other windows added or removed since `base`, the one both last saw.
+pub fn shared_connections(mine: [SavedConnection], base: [SavedConnection], disk: [SavedConnection]) -> Vec<SavedConnection> {
+    let out = [m.clone() for m in mine if has_connection(disk, m) || !has_connection(base, m)]
+    for d in disk { if !has_connection(mine, d) && !has_connection(base, d) { out.push(d.clone()) } }
+    out.truncate(MAX_CONNECTIONS)
+    out
+}
+
+/// Puts a connection that worked at the front of the history.
+fn App.note_connection(mut a: App, ask: NetAsk) {
+    let at = ask.address
+    let before = a.connection_to(at)
+    let typed = !ask.secret.is_empty()
+    let kept = (typed && ask.remember) || (!typed && before is .Some(b) && b.remembered)
+    let made = SavedConnection { kind: at.kind.scheme(), host: at.host.clone(), port: at.port, path: at.path.clone(), user: at.user.clone(), letter: ask.letter.clone(), key_file: ask.key_file.clone(), icon: ask.icon.name(), asks_password: typed && !ask.remember, remembered: kept }
+    let list: Vec<SavedConnection> = [made.clone()]
+    for s in a.connections { if !same_connection(s, made) && list.len() < MAX_CONNECTIONS { list.push(s.clone()) } }
+    a.connections = move list
+    a.dirty = true
+}
+
+priv fn App.connection_to(a: App, at: NetAddress) -> Option<SavedConnection> {
+    for s in a.connections { if same_connection(s, SavedConnection { kind: at.kind.scheme(), host: at.host.clone(), port: at.port, path: at.path.clone(), user: at.user.clone() }) { return .Some(s.clone()) } }
+    .None
+}
+
+/// Fills the dialog with an earlier connection and makes it, unless its password is missing.
+fn App.reconnect(mut a: App, ix: u64, mut c: ui.Cmds<Msg>) {
+    if ix >= a.connections.len() { return }
+    let s = a.connections[ix].clone()
+    if !a.net_kinds_here().contains(s.address().kind) {
+        a.edit_form() { mut f => f.error = "This computer can't make that kind of connection now." }
+        return
+    }
+    let letter = a.letter_or_free(s.letter)
+    a.edit_form() { mut f => f.fill(s, letter) }
+    if s.asks_password { c.focus(focus_net(.Secret)) } else { a.connect_go() }
+}
+
+priv fn ConnectForm.fill(mut f: ConnectForm, s: SavedConnection, letter: str) {
+    let at = s.address()
+    f.kind = at.kind
+    f.fields = blank_fields()
+    let port = if s.port == 0 { "" } else { "${s.port}" }
+    let server = if at.kind is .Share { share_text(at) } else { s.host.clone() }
+    for (field, text) in [(NetField.Server, server), (.Port, port), (.Folder, if at.kind is .Share { "" } else { s.path.clone() }), (.User, s.user.clone()), (.KeyFile, s.key_file.clone())] { f.fields[field.index()].set(text) }
+    f.letter = letter.clone()
+    f.no_letter = at.kind is .Share && s.letter.is_empty()
+    f.by_key = !s.key_file.is_empty()
+    f.remember = s.remembered
+    f.icon = s.device_icon()
+    f.history = false
+    f.error = if s.asks_password { "Type the password to connect again." } else { "" }
+}
+
+/// Without the user, who has a field of their own.
+priv fn share_text(at: NetAddress) -> str { NetAddress { kind: at.kind, host: at.host.clone(), path: at.path.clone() }.text() }
+
+/// Takes a connection off the history, and its password off this computer.
+fn App.forget_connection(mut a: App, ix: u64) {
+    if ix >= a.connections.len() { return }
+    let gone = a.connections[ix].clone()
+    a.connections = [a.connections[i].clone() for i in 0..a.connections.len() if i != ix]
+    if gone.remembered { a.reqs.push(.ForgetPassword(NetAsk { address: gone.address() })) }
+    a.dirty = true
+}

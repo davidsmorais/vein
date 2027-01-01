@@ -1,0 +1,39 @@
+/// What happens in the dialog that connects network drives, and where each of it goes.
+namespace vein
+
+pub enum NetMsg {
+    Edit { field: NetField, change: ui.FieldChange }
+    Kind { kind: NetKind }
+    Icon { icon: DeviceIcon }
+    /// The free drive letter after the one chosen, or before it.
+    Letter { next: bool }
+    /// A shared folder without a letter of its own, or with one again.
+    NoLetter
+    /// Signing in with a key file or with a password.
+    ByKey { on: bool }
+    Remember
+    Go
+    /// The dialog Windows has for this.
+    SystemDialog
+    /// To the earlier connections, and back.
+    History
+    Again { ix: u64 }
+    Forget { ix: u64 }
+}
+
+fn App.on_network(mut a: App, move m: NetMsg, mut c: ui.Cmds<Msg>) {
+    match move m {
+        .Edit { field, change } => a.connect_edit(field, change)
+        .Kind { kind } => a.connect_with(kind, mut c)
+        .Icon { icon } => a.edit_form() { mut f => f.icon = icon }
+        .Letter { next } => a.connect_letter(next)
+        .NoLetter => a.edit_form() { mut f => f.no_letter = !f.no_letter }
+        .ByKey { on } => a.edit_form() { mut f => f.by_key = on }
+        .Remember => a.edit_form() { mut f => f.remember = !f.remember }
+        .Go => a.connect_go()
+        .SystemDialog => a.reqs.push(.ConnectBySystem)
+        .History => a.edit_form() { mut f => f.history = !f.history }
+        .Again { ix } => a.reconnect(ix, mut c)
+        .Forget { ix } => a.forget_connection(ix)
+    }
+}

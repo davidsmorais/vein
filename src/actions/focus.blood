@@ -13,4 +13,9 @@ pub fn focus_rename() -> ui.Id { ui.key("root").child("rename").child("field") }
 
 pub fn focus_extract() -> ui.Id { ui.key("root").child("ask").child("card").child("dest") }
 
-pub fn focus_address() -> ui.Id { ui.key("root").child("ask").child("card").child("address") }
+/// A field of the dialog that connects network drives.
+pub fn focus_net(f: NetField) -> ui.Id {
+    let fields = ui.key("root").child("ask").child("card").child("fields")
+    let around = if f is .Server | .Port { fields.child("place") } else { fields }
+    around.child(f.key()).child("f")
+}

@@ -3,6 +3,7 @@
 #include <winnetwk.h>
 #include <winsvc.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #define CLOSE_TRIES 5
 #define CLOSE_STEP_MS 200
@@ -19,20 +20,66 @@ bool shares_here(void) {
 }
 
 void share_connect(const NetAsk *ask, NetAnswer *answer) {
-    wchar_t local[] = L"?:", remote[1300];
-    if (!free_letter(local)) { answer->code = blood_err(ERROR_NO_MORE_DEVICES); return; }
+    wchar_t local[] = {ask->letter, L':', 0}, remote[1300];
     swprintf(remote, 1300, L"\\\\%ls\\%ls", ask->host, ask->path);
-    NETRESOURCEW share = {.dwType = RESOURCETYPE_DISK, .lpLocalName = local, .lpRemoteName = remote};
-    // Windows brings the drive back at the next sign-in, as it does for those it connects itself.
-    DWORD err = WNetAddConnection3W(g_hwnd, &share, NULL, ask->user[0] ? ask->user : NULL, CONNECT_INTERACTIVE | CONNECT_UPDATE_PROFILE);
+    for (wchar_t *p = remote; *p; p++) if (*p == L'/') *p = L'\\';
+    NETRESOURCEW share = {.dwType = RESOURCETYPE_DISK, .lpLocalName = ask->letter ? local : NULL, .lpRemoteName = remote};
+    // Windows asks for what is missing, and is left out of it once a password was typed: the
+    // dialog says itself that it was wrong.
+    DWORD flags = ask->password[0] ? 0 : CONNECT_INTERACTIVE;
+    // It also brings the drive back at the next sign-in, as it does for those it connects itself.
+    if (ask->letter) flags |= CONNECT_UPDATE_PROFILE;
+    DWORD err = WNetAddConnection3W(g_hwnd, &share, ask->password[0] ? ask->password : NULL, ask->user[0] ? ask->user : NULL, flags);
     if (err == ERROR_CANCELLED) { answer->outcome = NET_STOPPED; return; }
     if (err) { answer->code = blood_err(err); return; }
     answer->outcome = NET_READY;
-    swprintf(answer->text, NET_TEXT, L"%ls\\", local);
+    if (ask->letter) swprintf(answer->text, NET_TEXT, L"%ls\\", local); else wcscpy_s(answer->text, NET_TEXT, remote);
 }
 
-uint32_t share_end(wchar_t letter) {
-    wchar_t local[] = {letter, L':', 0};
+// The dialog Windows has for connecting a shared folder. Answers the root of the new drive, or nothing.
+uint64_t vein_net_dialog(void) {
+    NETRESOURCEW share = {.dwType = RESOURCETYPE_DISK};
+    CONNECTDLGSTRUCTW how = {.cbStructure = sizeof how, .hwndOwner = g_hwnd, .lpConnRes = &share, .dwFlags = CONNDLG_PERSIST};
+    Blob *b = blob_new();
+    if (b && WNetConnectionDialog1W(&how) == NO_ERROR && how.dwDevNum) {
+        wchar_t root[] = {(wchar_t)(L'A' + how.dwDevNum - 1), L':', L'\\', 0};
+        blob_put_wide(b, root);
+    }
+    return (uint64_t)(uintptr_t)b;
+}
+
+static void put_letterless(Blob *b, const wchar_t *remote) {
+    uint64_t unknown = 0, kind = DRIVE_NETWORK | DRIVE_CONNECTED | DRIVE_NO_BIN;
+    const wchar_t *last = wcsrchr(remote, L'\\');
+    blob_put(b, &unknown, 8);
+    blob_put(b, &unknown, 8);
+    blob_put(b, &kind, 8);
+    blob_put_wide(b, remote);
+    blob_put_wide(b, last ? last + 1 : remote);
+}
+
+// Adds the connected folders that have no drive letter to the records of `vein_drives`.
+void share_list(Blob *b) {
+    HANDLE all;
+    DWORD size = 16384;
+    NETRESOURCEW *found = malloc(size);
+    if (!found || WNetOpenEnumW(RESOURCE_CONNECTED, RESOURCETYPE_DISK, 0, NULL, &all) != NO_ERROR) { free(found); return; }
+    for (;;) {
+        DWORD count = (DWORD)-1, bytes = size;
+        if (WNetEnumResourceW(all, &count, found, &bytes) != NO_ERROR) break;
+        for (DWORD i = 0; i < count; i++) {
+            bool lettered = found[i].lpLocalName && found[i].lpLocalName[0];
+            if (!lettered && found[i].lpRemoteName && !wcsncmp(found[i].lpRemoteName, L"\\\\", 2)) put_letterless(b, found[i].lpRemoteName);
+        }
+    }
+    WNetCloseEnum(all);
+    free(found);
+}
+
+// `name` is a drive like `Z:`, or the address of a folder that has none.
+uint32_t share_end(const wchar_t *name) {
+    wchar_t local[1300];
+    wcsncpy_s(local, 1300, name, _TRUNCATE);
     DWORD err = ERROR_OPEN_FILES;
     // The folders this window was showing take a moment to close.
     for (int i = 0; i < CLOSE_TRIES && (err == ERROR_OPEN_FILES || err == ERROR_DEVICE_IN_USE); i++) {

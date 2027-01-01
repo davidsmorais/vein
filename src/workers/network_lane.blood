@@ -4,11 +4,16 @@ namespace vein
 /// Everything needed to connect, and what comes back with the answer.
 pub struct NetAsk {
     pub address: NetAddress
+    /// The drive letter to use, or none for a shared folder without one.
+    pub letter: str = ""
+    /// The password, or the one of the key file. Empty for the one the system keeps, if it does.
+    pub secret: str = ""
+    pub key_file: str = ""
+    /// Whether the system should keep the password.
+    pub remember: bool = false
     /// The keys of the server the user has agreed to.
     pub trusted: str = ""
     pub icon: DeviceIcon = .Network
-    /// The title and the message of the question for a password.
-    pub words: Vec<str> = []
 }
 
 pub enum NetAnswer {
@@ -25,11 +30,13 @@ pub enum NetAnswer {
 pub fn network_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) needs { Nat } {
     while (try inbox.recv()).ok() is .Some(req) {
         match req {
-            .NetKinds => tell(out, .NetKinds { bits: Nat.net_kinds() })
+            .NetKinds => tell(out, .NetKinds { bits: Nat.net_kinds(), letters: free_letters() })
             .Connect(ask) => {
                 let answer = net_connect(ask)
                 tell(out, .Connected { ask: ask.clone(), answer: move answer })
             }
+            .ConnectBySystem => tell(out, .ConnectedBySystem { path: system_connect() })
+            .ForgetPassword(ask) => Nat.net_forget(ask.address.kind.index().to_u32(), packed(ask))
             .Disconnect { path } => {
                 let error = Nat.net_disconnect(path)
                 tell(out, .Disconnected { path: path.clone(), error })
@@ -39,11 +46,35 @@ pub fn network_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) n
     }
 }
 
-/// The request and the answer are in step with `vein_net_connect`.
-priv fn net_connect(ask: NetAsk) -> NetAnswer needs { Nat } {
+const LETTERS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+/// Every free drive letter, the last one first, as the first ones belong to disks that come and go.
+priv fn free_letters() -> Vec<str> needs { Nat } {
+    let bits = Nat.net_letters()
+    let out: Vec<str> = []
+    for i in 0..LETTERS.len() {
+        let at = LETTERS.len() - 1 - i
+        if (bits & (1u32 << at.to_u32())) != 0 { out.push("${LETTERS[at..at + 1]}:") }
+    }
+    out
+}
+
+/// Lets the user connect a drive with the dialog of Windows, and answers the folder it is at.
+priv fn system_connect() -> str needs { Nat } {
+    let paths = unpack_paths(take_blob(Nat.net_dialog()), 0)
+    if paths.is_empty() { "" } else { paths[0].clone() }
+}
+
+/// What the C side is asked, in step with `read_ask` in win/network/connect.c and its like.
+priv fn packed(ask: NetAsk) -> Vec<u8> {
     let at = ask.address
     let port = if at.port == 0 { "" } else { "${at.port}" }
-    let raw = take_blob(Nat.net_connect(at.kind.index().to_u32(), pack_paths([at.host.clone(), port, at.user.clone(), at.path.clone(), ask.trusted.clone(), ask.words[0].clone(), ask.words[1].clone()])))
+    pack_paths([at.host.clone(), port, at.user.clone(), at.path.clone(), ask.trusted.clone(), ask.letter.clone(), ask.secret.clone(), ask.key_file.clone(), if ask.remember { "1" } else { "" }])
+}
+
+/// The answer is in step with `vein_net_connect`.
+priv fn net_connect(ask: NetAsk) -> NetAnswer needs { Nat } {
+    let raw = take_blob(Nat.net_connect(ask.address.kind.index().to_u32(), packed(ask)))
     if raw.len() < 9 { return .Refused { code: ERR_NOT_SUPPORTED, detail: "" } }
     let text = utf8(raw[8..raw.len() - 1])
     match read_le(raw, 0, 4) {

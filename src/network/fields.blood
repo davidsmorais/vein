@@ -1,0 +1,75 @@
+/// The text fields of the dialog that connects network drives.
+namespace vein
+
+@derive(Copy, Eq)
+pub enum NetField { Server, Port, Folder, User, Secret, KeyFile }
+
+const NET_FIELDS: u64 = 6
+
+pub fn NetField.index(f: NetField) -> u64 {
+    match f {
+        .Server => 0
+        .Port => 1
+        .Folder => 2
+        .User => 3
+        .Secret => 4
+        .KeyFile => 5
+    }
+}
+
+/// The name that focus finds the field by.
+pub fn NetField.key(f: NetField) -> str {
+    match f {
+        .Server => "server"
+        .Port => "port"
+        .Folder => "folder"
+        .User => "user"
+        .Secret => "secret"
+        .KeyFile => "keyfile"
+    }
+}
+
+/// Empty fields, one for each `NetField`.
+pub fn blank_fields() -> Vec<ui.TextField> { [ui.TextField {} for _ in 0..NET_FIELDS] }
+
+/// What stands for a letter of a password.
+const HIDDEN_LETTER: str = "•"
+
+/// The field as it is shown for a password: a dot for each letter, with the same selection.
+pub fn hidden_field(real: ui.TextField) -> ui.TextField {
+    let shown = real.clone()
+    shown.value = hidden_letters(letters_before(real.value, real.value.len()))
+    shown.selection.anchor = letters_before(real.value, real.selection.anchor) * HIDDEN_LETTER.len()
+    shown.selection.caret = letters_before(real.value, real.selection.caret) * HIDDEN_LETTER.len()
+    shown
+}
+
+/// A change to the dots as a change to the letters they stand for.
+pub fn unhidden_change(real: ui.TextField, change: ui.FieldChange) -> ui.FieldChange {
+    let c = change.clone()
+    c.selection.anchor = byte_of_letter(real.value, change.selection.anchor / HIDDEN_LETTER.len())
+    c.selection.caret = byte_of_letter(real.value, change.selection.caret / HIDDEN_LETTER.len())
+    c
+}
+
+priv fn hidden_letters(n: u64) -> str {
+    let out = ""
+    for _ in 0..n { out.push(HIDDEN_LETTER) }
+    out
+}
+
+priv fn letters_before(s: str, at: u64) -> u64 {
+    let n: u64 = 0
+    for i in 0..std.num.min(at, s.len()) { if s.is_char_boundary(i) { n += 1 } }
+    n
+}
+
+priv fn byte_of_letter(s: str, letter: u64) -> u64 {
+    let (at, n): (u64, u64) = (0, 0)
+    while n < letter && at < s.len() {
+        at += 1
+        while at < s.len() && !s.is_char_boundary(at) { at += 1 }
+        n += 1
+    }
+    at
+}

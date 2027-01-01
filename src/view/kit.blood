@@ -58,6 +58,21 @@ priv fn push_button(mut v: ui.View<Msg>, a: App, key: str, label: str, strong: b
     v.button_box(key, a.t(label), .Hug, px(34.0), style, move msg)
 }
 
+const CHECK_SIDE: f32 = 18.0
+
+/// A box to tick, with what it means beside it.
+priv fn check_box(mut v: ui.View<Msg>, a: App, key: str, label: str, on: bool, move msg: Msg) {
+    let c = a.palette()
+    let box = v.style(ui.Style { bg: .Some(rgb(if on { c.accent } else { c.bg })), border_w: 1.0, border: .Some(rgb(if on { c.accent } else { c.picked })), radius: 4.0 })
+    let text = ink(mut v, c.text, face(13.0, false))
+    v.row(key, ui.Box { h: px(28.0), gap: 9.0, align: .Center }) { mut v =>
+        v.row("b", ui.Box { style: box, w: px(CHECK_SIDE), h: px(CHECK_SIDE), align: .Center, justify: .Center }) { mut v => if on { v.image("m", ui.Size { w: 12.0, h: 12.0 }, a.mark(.Check)) } }
+        v.text("t", a.t(label), text)
+    }
+    v.on_click(move msg)
+    v.describe_switch(on)
+}
+
 /// An overlay that blocks input hides every key bound behind it, so it binds these itself.
 priv fn overlay_keys(mut v: ui.View<Msg>) {
     v.key(.Escape, ui.Mods {}, .Do(.Escape))

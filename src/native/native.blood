@@ -23,6 +23,11 @@ pub shareable extern service Nat {
     fn net_kinds() -> u32 = "vein_net_kinds"
     fn net_connect(kind: u32, request: [u8]) -> u64 = "vein_net_connect"
     fn net_disconnect(path: [u8]) -> u32 = "vein_net_disconnect"
+    /// One bit for each drive letter that nothing uses.
+    fn net_letters() -> u32 = "vein_net_letters"
+    /// The dialog of Windows; answers the folder it connected.
+    fn net_dialog() -> u64 = "vein_net_dialog"
+    fn net_forget(kind: u32, request: [u8]) = "vein_net_forget"
     fn progress_reset() = "vein_progress_reset"
     fn progress_done() -> u64 = "vein_progress_done"
     fn cancel() = "vein_cancel"

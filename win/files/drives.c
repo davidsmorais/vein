@@ -155,5 +155,6 @@ uint64_t vein_drives(void) {
         if (here && !g_drives[i].total && GetDriveTypeW(root) != DRIVE_REMOTE) continue;
         put_drive(b, i);
     }
+    share_list(b);
     return (uint64_t)(uintptr_t)b;
 }

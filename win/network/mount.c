@@ -1,4 +1,4 @@
-// SSH and FTP servers as drives, by way of rclone and WinFsp, two free programs that the user
+// SFTP, WebDAV and FTP servers as drives, by way of rclone and WinFsp, two free programs that the user
 // installs. One rclone runs for each drive and stays when the window closes; a small file says which.
 #include "network.h"
 #include <stdio.h>
@@ -159,15 +159,53 @@ static void set_key(Variables *v) {
     }
 }
 
-static void set_server(Variables *v, const NetAsk *ask, const wchar_t *user, const wchar_t *veiled) {
-    bool ssh = ask->kind == NET_SSH;
+// What rclone calls each kind, in the order of `NET_`. A shared folder never gets here.
+static const wchar_t *const BACKENDS[] = {L"", L"sftp", L"webdav", L"ftp"};
+static const unsigned PORTS[] = {0, 22, 443, 21};
+
+static unsigned port_of(const NetAsk *ask) { return ask->port ? ask->port : PORTS[ask->kind]; }
+
+static void set_option(Variables *v, const wchar_t *backend, const wchar_t *name, const wchar_t *value) {
+    wchar_t variable[64];
+    swprintf(variable, 64, L"RCLONE_%ls_%ls", backend, name);
+    if (value[0]) set(v, variable, value);
+}
+
+static void set_ssh(Variables *v, const NetAsk *ask, const wchar_t *veiled, const wchar_t *algorithms) {
+    wchar_t home[MAX_PATH] = {0}, hosts[MAX_PATH], port[8];
+    swprintf(port, 8, L"%u", port_of(ask));
+    set_option(v, L"SFTP", L"HOST", ask->host);
+    set_option(v, L"SFTP", L"PORT", port);
+    set_option(v, L"SFTP", L"USER", ask->user);
+    if (ask->key_file[0]) {
+        set_option(v, L"SFTP", L"KEY_FILE", ask->key_file);
+        set_option(v, L"SFTP", L"KEY_FILE_PASS", veiled);
+    } else if (veiled[0]) set_option(v, L"SFTP", L"PASS", veiled);
+    else set_key(v);
+    GetEnvironmentVariableW(L"USERPROFILE", home, MAX_PATH);
+    swprintf(hosts, MAX_PATH, L"%ls\\.ssh\\known_hosts", home);
+    set_option(v, L"SFTP", L"KNOWN_HOSTS_FILE", hosts);
+    set_option(v, L"SFTP", L"HOST_KEY_ALGORITHMS", algorithms);
+    set_option(v, L"SFTP", L"SHELL_TYPE", L"none"); // nothing is run on the server, only files are asked for
+}
+
+static void set_webdav(Variables *v, const NetAsk *ask, const wchar_t *veiled) {
+    wchar_t url[320];
+    swprintf(url, 320, wcschr(ask->host, L':') ? L"https://[%ls]:%u" : L"https://%ls:%u", ask->host, port_of(ask));
+    set_option(v, L"WEBDAV", L"URL", url);
+    set_option(v, L"WEBDAV", L"VENDOR", L"other");
+    set_option(v, L"WEBDAV", L"USER", ask->user);
+    set_option(v, L"WEBDAV", L"PASS", veiled);
+}
+
+static void set_ftp(Variables *v, const NetAsk *ask, const wchar_t *veiled) {
     wchar_t port[8];
-    swprintf(port, 8, L"%u", ask->port ? ask->port : ssh ? 22u : 21u);
-    set(v, ssh ? L"RCLONE_SFTP_HOST" : L"RCLONE_FTP_HOST", ask->host);
-    set(v, ssh ? L"RCLONE_SFTP_PORT" : L"RCLONE_FTP_PORT", port);
-    if (user[0]) set(v, ssh ? L"RCLONE_SFTP_USER" : L"RCLONE_FTP_USER", user);
-    if (veiled[0]) set(v, ssh ? L"RCLONE_SFTP_PASS" : L"RCLONE_FTP_PASS", veiled);
-    else if (ssh) set_key(v);
+    swprintf(port, 8, L"%u", port_of(ask));
+    set_option(v, L"FTP", L"HOST", ask->host);
+    set_option(v, L"FTP", L"PORT", port);
+    // Without one rclone would send the name of the Windows account.
+    set_option(v, L"FTP", L"USER", ask->user[0] ? ask->user : L"anonymous");
+    set_option(v, L"FTP", L"PASS", veiled);
 }
 
 static void set_mount(Variables *v, const wchar_t *log) {
@@ -214,7 +252,7 @@ static void start_mount(const NetAsk *ask, const wchar_t *rclone, Variables *v, 
     wchar_t command[2600], name[400];
     DWORD pid = 0;
     swprintf(name, 400, user[0] ? L"%ls@%ls" : L"%ls%ls", user, ask->host);
-    swprintf(command, 2600, L"\"%ls\" mount \":%ls:%ls\" %lc:", rclone, ask->kind == NET_SSH ? L"sftp" : L"ftp", ask->path, letter);
+    swprintf(command, 2600, L"\"%ls\" mount \":%ls:%ls\" %lc:", rclone, BACKENDS[ask->kind], ask->path, letter);
     DeleteFileW(log);
     HANDLE program = child_start(command, v->text, &pid);
     if (!program) { answer->code = blood_err(GetLastError()); return; }
@@ -230,30 +268,30 @@ static void start_mount(const NetAsk *ask, const wchar_t *rclone, Variables *v, 
     CloseHandle(program);
 }
 
-void mount_connect(const NetAsk *ask, NetAnswer *answer) {
-    wchar_t rclone[MAX_PATH], log[MAX_PATH], letter, algorithms[512] = L"", user[256], password[512] = {0}, veiled[1024] = {0};
-    if (!find_rclone(rclone)) { answer->code = blood_err(ERROR_FILE_NOT_FOUND); return; }
-    if (!free_letter(&letter) || !note_path(letter, L"log", log)) { answer->code = blood_err(ERROR_NO_MORE_DEVICES); return; }
-    if (ask->kind == NET_SSH && !host_trusted(ask, algorithms, 512, answer)) return;
-    wcscpy_s(user, 256, ask->user);
-    bool given = ask_password(ask, user, 256, password, 512);
-    bool ready = given && (!password[0] || veil(rclone, password, veiled, 1024));
+// The password typed, or the one Windows keeps for this server, in the form rclone takes.
+static bool ready_password(const NetAsk *ask, const wchar_t *rclone, wchar_t *veiled, size_t cap) {
+    wchar_t password[512];
+    wcscpy_s(password, 512, ask->password);
+    if (!password[0]) credential_find(ask, password, 512);
+    bool ok = !password[0] || veil(rclone, password, veiled, cap);
     SecureZeroMemory(password, sizeof password);
-    if (!given) { answer->outcome = NET_STOPPED; return; }
-    if (!ready) { answer->code = blood_err(ERROR_INVALID_PASSWORD); return; }
+    return ok;
+}
+
+void mount_connect(const NetAsk *ask, NetAnswer *answer) {
+    wchar_t rclone[MAX_PATH], log[MAX_PATH], algorithms[512] = L"", veiled[1024] = {0};
+    if (!find_rclone(rclone)) { answer->code = blood_err(ERROR_FILE_NOT_FOUND); return; }
+    if (!ask->letter || !note_path(ask->letter, L"log", log)) { answer->code = blood_err(ERROR_NO_MORE_DEVICES); return; }
+    if (ask->key_file[0] && !is_file(ask->key_file)) { answer->code = blood_err(ERROR_FILE_NOT_FOUND); return; }
+    if (ask->kind == NET_SSH && !host_trusted(ask, algorithms, 512, answer)) return;
+    if (!ready_password(ask, rclone, veiled, 1024)) { answer->code = blood_err(ERROR_INVALID_PASSWORD); return; }
     Variables v = own_variables();
     set_mount(&v, log);
-    set_server(&v, ask, user, veiled);
+    if (ask->kind == NET_SSH) set_ssh(&v, ask, veiled, algorithms);
+    else if (ask->kind == NET_DAV) set_webdav(&v, ask, veiled);
+    else set_ftp(&v, ask, veiled);
     SecureZeroMemory(veiled, sizeof veiled);
-    if (ask->kind == NET_SSH) {
-        wchar_t home[MAX_PATH] = {0}, hosts[MAX_PATH];
-        GetEnvironmentVariableW(L"USERPROFILE", home, MAX_PATH);
-        swprintf(hosts, MAX_PATH, L"%ls\\.ssh\\known_hosts", home);
-        set(&v, L"RCLONE_SFTP_KNOWN_HOSTS_FILE", hosts);
-        set(&v, L"RCLONE_SFTP_HOST_KEY_ALGORITHMS", algorithms);
-        set(&v, L"RCLONE_SFTP_SHELL_TYPE", L"none"); // nothing is run on the server, only files are asked for
-    }
     answer->text[0] = 0;
-    start_mount(ask, rclone, &v, letter, log, user, answer);
+    start_mount(ask, rclone, &v, ask->letter, log, ask->user, answer);
     drop_variables(&v);
 }

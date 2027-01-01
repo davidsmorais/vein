@@ -77,7 +77,8 @@ pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Nat } {
             a.drives = move drives
             a.places = move places
         }
-        .NetKinds { bits } => a.net_kinds_known(bits, mut c)
+        .NetKinds { bits, letters } => a.net_kinds_known(bits, letters, mut c)
+        .ConnectedBySystem { path } => a.system_connected(path, mut c)
         .Connected { ask, answer } => a.connect_answered(move ask, move answer, mut c)
         .Disconnected { path, error } => a.disconnected(path, error, mut c)
         .Began { total } => {

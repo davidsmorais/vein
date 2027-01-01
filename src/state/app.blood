@@ -53,8 +53,12 @@ pub struct App {
     pub drives: Vec<Place> = []
     /// The pictures chosen for drives, as they are saved: `Cloud|Z:\`.
     pub device_icons: Vec<str> = []
-    /// Which kinds of network drive work here, one bit for each `NetKind`.
+    /// Which kinds of network drive work here, one bit for each `NetKind`, and `NET_KEEPS_PASSWORDS`.
     pub net_kinds: u32 = 0
+    /// The drive letters that nothing uses, like `Z:`. None outside Windows.
+    pub free_letters: Vec<str> = []
+    /// Network drives connected before, newest first.
+    pub connections: Vec<SavedConnection> = []
     pub tags: Tags = Tags {}
     pub favourites: Vec<str> = []
     /// Folders opened lately, newest first.

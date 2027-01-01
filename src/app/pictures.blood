@@ -65,8 +65,9 @@ priv fn App.first_pictures(a: App) -> Vec<(PictureSet, u64)> {
     let shown: Vec<Glyph> = [.Search, .Trash, .More, .Close]
     for t in a.toolbar().tools { shown.push(t.glyph) }
     let marked: Vec<Glyph> = place_glyphs()
-    // The cross on the small pictures of the settings.
+    // The cross on the small pictures of the settings, and the tick of a ticked box.
     marked.push(.Close)
+    marked.push(.Check)
     for i in 0..a.pictures.symbols.len() {
         let g = a.pictures.symbols[i]
         if marked.contains(g) { first.push((.Mark, i)) }

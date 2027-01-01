@@ -657,10 +657,16 @@ void vein_update_settle(void) {}
 // ---------------------------------------------------------------- folders of other computers
 
 // In step with `NetKind` in src/network/address.blood and `net_connect` in src/workers/network_lane.blood.
-enum { NET_SHARE, NET_SSH, NET_FTP, NET_KINDS };
+enum { NET_SHARE, NET_SSH, NET_DAV, NET_FTP, NET_KINDS };
 enum { NET_READY, NET_STOPPED, NET_STRANGER, NET_REFUSED };
 
-static const char *const NET_SCHEMES[NET_KINDS] = {"smb", "sftp", "ftp"};
+static const char *const NET_SCHEMES[NET_KINDS] = {"smb", "sftp", "davs", "ftp"};
+
+// The program that talks to the servers of each kind.
+static const char *const NET_HELPERS[NET_KINDS] = {"gvfsd-smb", "gvfsd-sftp", "gvfsd-dav", "gvfsd-ftp"};
+
+// Beside the bits of the kinds: this computer can keep passwords.
+#define NET_KEEPS_PASSWORDS 256u
 
 static bool on_path(const char *program) {
     char *all = strdup(env_or("PATH", "/usr/bin")), *rest = NULL;
@@ -678,11 +684,12 @@ static bool on_path(const char *program) {
 uint32_t vein_net_kinds(void) {
     static const char *const DIRS[] = {"/usr/lib/gvfs", "/usr/libexec", "/usr/libexec/gvfs"};
     uint32_t kinds = 0;
-    if (!on_path("gio") || !on_path("zenity")) return 0;
+    if (!on_path("gio")) return 0;
+    if (on_path("secret-tool")) kinds |= NET_KEEPS_PASSWORDS;
     for (int k = 0; k < NET_KINDS; k++) {
         for (size_t d = 0; d < sizeof DIRS / sizeof DIRS[0]; d++) {
             char path[96];
-            snprintf(path, sizeof path, "%s/gvfsd-%s", DIRS[d], NET_SCHEMES[k]);
+            snprintf(path, sizeof path, "%s/%s", DIRS[d], NET_HELPERS[k]);
             if (access(path, X_OK) == 0) kinds |= 1u << k;
         }
     }
@@ -753,37 +760,87 @@ static char *local_folder(const char *address) {
     return found;
 }
 
-// See vein_net_connect in win/network/connect.c for what it gets and answers.
+// The password the system keeps for an address, or NULL.
+static Blob *kept_password(const char *address) {
+    char *const argv[] = {"secret-tool", "lookup", "service", "VeinExplorer", "address", (char *)address, NULL};
+    Blob *found = NULL;
+    if (run_capture(argv, NULL, &found) == 0 && found && found->len) return found;
+    blob_drop(found);
+    return NULL;
+}
+
+static void keep_password(const char *address, const char *password) {
+    char *const argv[] = {"secret-tool", "store", "--label=VeinExplorer", "service", "VeinExplorer", "address", (char *)address, NULL};
+    run_capture(argv, password, NULL);
+}
+
+// Mounts an address. Without a password the SSH agent signs in, or nobody in particular does.
+static int mount_address(const char *address, const char *user, const char *password) {
+    char *const named[] = {"gio", "mount", (char *)address, NULL};
+    char *const nobody[] = {"gio", "mount", "-a", (char *)address, NULL};
+    if (!*password) return run_capture(*user ? named : nobody, "\n", NULL);
+    Blob *line = blob_new();
+    if (!line) return ENOMEM;
+    blob_put(line, password, strlen(password));
+    blob_put(line, "\n", 2);
+    int failed = run_capture(named, (char *)line->data, NULL);
+    if (line->data) explicit_bzero(line->data, line->len);
+    blob_drop(line);
+    return failed;
+}
+
+// What the window asks for, in step with `packed` in src/workers/network_lane.blood.
+enum { HOST, PORT, USER, PATH, TRUSTED, LETTER, PASSWORD, KEY_FILE, REMEMBER, FIELDS };
+
+// Points `field` at each of the texts in a copy of the request, which the caller wipes and frees.
+static char *read_request(const uint8_t *request, size_t n, char *field[FIELDS]) {
+    char *all = dup_range(request, n), *at = all;
+    for (int i = 0; all && i < FIELDS; i++) { field[i] = at < all + n ? at : all + n; at += strlen(field[i]) + 1; }
+    return all;
+}
+
+static void drop_request(char *all, size_t n) {
+    if (all) explicit_bzero(all, n);
+    free(all);
+}
+
+// See vein_net_connect in win/network/connect.c for what it answers.
 uint64_t vein_net_connect(uint32_t kind, const uint8_t *request, size_t n) {
-    enum { HOST, PORT, USER, PATH, TRUSTED, TITLE, MESSAGE, FIELDS };
-    char *all = dup_range(request, n), *field[FIELDS];
-    if (!all || kind >= NET_KINDS) { free(all); return net_answer(NET_REFUSED, ENOMEM, ""); }
-    char *at = all;
-    for (int i = 0; i < FIELDS; i++) { field[i] = at < all + n ? at : all + n; at += strlen(field[i]) + 1; }
-    if (kind == NET_SSH && !host_known(field[HOST], field[PORT])) {
-        free(all);
-        return net_answer(NET_REFUSED, 0, "unknown host: connect once with ssh");
-    }
-    char *const ask[] = {"zenity", "--password", "--title", field[TITLE], NULL};
-    Blob *password = NULL;
-    int asked = run_capture(ask, NULL, &password);
-    char *address = net_address(kind, field[HOST], field[PORT], field[USER], field[PATH]);
-    uint64_t answer = net_answer(NET_STOPPED, 0, "");
-    if (asked == 0 && password && address) {
-        blob_put(password, "", 1);
-        char *const mount[] = {"gio", "mount", address, NULL};
-        int failed = run_capture(mount, (char *)password->data, NULL);
+    char *field[FIELDS], *all = kind < NET_KINDS ? read_request(request, n, field) : NULL;
+    char *address = all ? net_address(kind, field[HOST], field[PORT], field[USER], field[PATH]) : NULL;
+    uint64_t answer = 0;
+    if (!address) answer = net_answer(NET_REFUSED, ENOMEM, "");
+    else if (kind == NET_SSH && !host_known(field[HOST], field[PORT])) answer = net_answer(NET_REFUSED, 0, "unknown host: connect once with ssh");
+    else {
+        bool typed = *field[PASSWORD];
+        Blob *kept = typed ? NULL : kept_password(address);
+        if (kept) blob_put(kept, "", 1);
+        int failed = mount_address(address, field[USER], kept ? (char *)kept->data : field[PASSWORD]);
+        if (kept && kept->data) explicit_bzero(kept->data, kept->len);
+        blob_drop(kept);
         char *folder = local_folder(address);
-        blob_drop((Blob *)(uintptr_t)answer);
+        // Only a password that worked is worth keeping.
+        if (folder && typed && *field[REMEMBER]) keep_password(address, field[PASSWORD]);
         answer = folder ? net_answer(NET_READY, 0, folder) : net_answer(NET_REFUSED, 0, failed ? "permission denied" : "not found");
         free(folder);
     }
-    if (password && password->data) explicit_bzero(password->data, password->len);
-    blob_drop(password);
     free(address);
-    free(all);
+    drop_request(all, n);
     return answer;
 }
+
+void vein_net_forget(uint32_t kind, const uint8_t *request, size_t n) {
+    char *field[FIELDS], *all = kind < NET_KINDS ? read_request(request, n, field) : NULL;
+    char *address = all ? net_address(kind, field[HOST], field[PORT], field[USER], field[PATH]) : NULL;
+    char *const argv[] = {"secret-tool", "clear", "service", "VeinExplorer", "address", address, NULL};
+    if (address) run_capture(argv, NULL, NULL);
+    free(address);
+    drop_request(all, n);
+}
+
+// Only Windows has drive letters and a dialog of its own for this.
+uint32_t vein_net_letters(void) { return 0; }
+uint64_t vein_net_dialog(void) { return 0; }
 
 uint32_t vein_net_disconnect(const uint8_t *path, size_t n) {
     char *p = dup_range(path, n);
