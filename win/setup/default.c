@@ -514,6 +514,16 @@ uint32_t vein_default_set(uint32_t which, uint32_t on) {
     return blood_err((uint32_t)s);
 }
 
+// Called before this copy is uninstalled: nothing in Windows may go on pointing at it.
+void vein_default_leave(void) {
+    const wchar_t *exe = own_exe();
+    wchar_t *in_charge = read_text(SETTINGS, L"Exe");
+    bool ours = in_charge && exe[0] && !_wcsicmp(in_charge, exe);
+    free(in_charge);
+    for (size_t i = 0; ours && i < 3; i++) vein_default_set(k_switches[i], 0);
+    if (cli_installed(exe)) vein_cli_set(0);
+}
+
 // Called when the window opens: follows a program that was moved, and brings in a newer DLL.
 void vein_default_refresh(void) {
     wchar_t *old = read_text(SETTINGS, L"Exe");

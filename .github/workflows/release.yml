@@ -35,7 +35,9 @@ jobs:
           ref: refs/tags/${{ env.TAG }}
           fetch-depth: 0
 
+      # A fork tries its own pre-releases from any branch.
       - name: Check the tag is on main
+        if: ${{ !github.event.repository.fork }}
         run: |
           git merge-base --is-ancestor HEAD origin/main
           if ($LASTEXITCODE -ne 0) {
@@ -61,15 +63,17 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force build | Out-Null
           ./tools/build.ps1 -Release
-          $hash = (Get-FileHash build/VeinExplorer.exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  VeinExplorer.exe" | Out-File build/SHA256SUMS.txt -Encoding ascii
+          ./tools/build-setup.ps1
+          Get-ChildItem build/*.exe | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } |
+            Out-File build/SHA256SUMS.txt -Encoding ascii
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
+          IS_FORK: ${{ github.event.repository.fork }}
         run: |
           # The program comes from the tag. The changelog comes from main, so later fixes to it are published.
-          git checkout origin/main -- CHANGELOG.md
+          if ($env:IS_FORK -ne 'true') { git checkout origin/main -- CHANGELOG.md }
 
           $version = $env:TAG -replace '^v'
           $notes = foreach ($line in Get-Content CHANGELOG.md) {
@@ -82,7 +86,7 @@ jobs:
           }
           $notes | Set-Content build/notes.md
 
-          $assets = "build/VeinExplorer.exe", "build/SHA256SUMS.txt", "CHANGELOG.md"
+          $assets = "build/VeinExplorer.exe", "build/VeinExplorer-$version-setup.exe", "build/SHA256SUMS.txt", "CHANGELOG.md"
           # A version like 1.2.0-alpha.1 is a pre-release, so that nobody is offered it as the latest.
           [string[]]$kind = if ($version.Contains("-")) { "--prerelease" } else { @() }
           gh release view $env:TAG *> $null
@@ -92,3 +96,31 @@ jobs:
           } else {
             gh release create $env:TAG $assets --title "VeinExplorer $env:TAG" --notes-file build/notes.md --verify-tag @kind
           }
+
+  macos:
+    needs: release
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+
+      - name: Install Blood
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/anomalyco/blood/v$BLOOD_VERSION/tools/install/install.sh" -o "$RUNNER_TEMP/install.sh"
+          sh "$RUNNER_TEMP/install.sh"
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch, test and build
+        run: |
+          mkdir -p build
+          blood pkg fetch
+          blood test
+          blood build --release -o build/vein
+          ./tools/build-pkg.sh build/vein build
+          (cd build && shasum -a 256 *.pkg > SHA256SUMS-macos.txt)
+
+      - name: Upload to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" build/*.pkg build/SHA256SUMS-macos.txt --clobber

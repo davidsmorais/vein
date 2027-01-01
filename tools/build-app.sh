@@ -12,6 +12,9 @@ trap 'rm -rf "$icons"' EXIT
 
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$icons/vein.iconset"
 install -m 755 "$1" "$app/Contents/MacOS/VeinExplorer"
+# The `vein` command travels inside. The installer puts its folder on the PATH, see build-pkg.sh.
+mkdir -p "$app/Contents/Resources/bin"
+install -m 755 "$root/packaging/macos/vein" "$app/Contents/Resources/bin/vein"
 # macOS only accepts numbers as the version, so what comes after the dash is left out.
 sed "s/@VERSION@/${version%%-*}/" "$root/packaging/macos/Info.plist" > "$app/Contents/Info.plist"
 

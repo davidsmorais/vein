@@ -5,7 +5,7 @@ Publishes VeinExplorer to a tagged GitHub release.
 
 .DESCRIPTION
 Starts the Release workflow on GitHub Actions and waits for it. The workflow builds
-VeinExplorer.exe from the tag and attaches it to that tag's release with
+VeinExplorer.exe, its installer and the macOS package from the tag and attaches them to that tag's release with
 SHA256SUMS.txt and CHANGELOG.md. The tag's changelog entry becomes the release notes.
 The changelog is read from main. Running this again replaces the files.
 

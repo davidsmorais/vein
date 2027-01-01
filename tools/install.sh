@@ -121,26 +121,6 @@ mkdir -p build
 build_app
 
 # --- install -------------------------------------------------------------
-install -Dm755 build/omavein "$PREFIX/bin/omavein"
-ln -sf omavein "$PREFIX/bin/vein" # alias, kept since 0.1
-install -Dm644 docs/logo.png "$PREFIX/share/icons/hicolor/256x256/apps/omavein.png"
-install -Dm644 packaging/omavein.desktop "$PREFIX/share/applications/omavein.desktop"
-rm -f "$PREFIX/share/applications/vein.desktop" "$PREFIX/share/icons/hicolor/256x256/apps/vein.png"
-command -v update-desktop-database >/dev/null && update-desktop-database "$PREFIX/share/applications" 2>/dev/null || true
-command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -f "$PREFIX/share/icons/hicolor" >/dev/null 2>&1 || true
-
-if [ "$SET_DEFAULT" = 1 ]; then
-  xdg-mime default omavein.desktop inode/directory
-  command -v gio >/dev/null && gio mime inode/directory omavein.desktop || true
-  echo "Omavein is now the default handler for folders (xdg-mime + gio)."
-fi
-
-case ":$PATH:" in
-  *":$PREFIX/bin:"*) ;;
-  *) echo "warning: $PREFIX/bin is not on your PATH; add it or use the full path." >&2 ;;
-esac
-
-echo "Installed: $PREFIX/bin/omavein (alias: vein)"
-echo "Usage:     omavein [FOLDER...]   # e.g. omavein ~/Downloads, omavein . (here), omavein /tmp"
-echo "           omavein --help"
-[ "$SET_DEFAULT" = 1 ] || echo "Tip: --set-default makes Omavein the default file explorer for folders."
+./tools/stage-linux.sh build/omavein build/linux
+[ "$SET_DEFAULT" = 1 ] && set -- --set-default "$PREFIX" || set -- "$PREFIX"
+./build/linux/install.sh "$@"

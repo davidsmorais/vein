@@ -53,6 +53,7 @@ pub fn main() -> u8 {
     provide { std.sys.Host, std.tasks.PoolTasks, ui.WindowHost, Nat } {
         let first = std.sys.Env.arg(0) ?? ""
         if answered_in_terminal(first) { return 0 }
+        if installer_answer(first) is .Some(code) { return code }
         let picking = first == "--pick"
         let pick: Option<Pick> = if picking { parse_pick(take_blob(Nat.pick_request())) } else { .None }
         if picking {

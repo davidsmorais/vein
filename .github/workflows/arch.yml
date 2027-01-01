@@ -83,11 +83,7 @@ jobs:
           version="${TAG#v}"
           ./tools/build-appimage.sh build/omavein "build/Omavein-$version-x86_64.AppImage"
           dist="build/omavein-$version-linux-x86_64"
-          mkdir -p "$dist/lib" "$dist/share/applications" "$dist/share/icons/hicolor/256x256/apps"
-          install -Dm755 build/omavein "$dist/omavein"
-          install -Dm755 /usr/local/lib/libwgpu_native.so "$dist/lib/libwgpu_native.so"
-          install -Dm644 packaging/omavein.desktop "$dist/share/applications/omavein.desktop"
-          install -Dm644 docs/logo.png "$dist/share/icons/hicolor/256x256/apps/omavein.png"
+          ./tools/stage-linux.sh build/omavein "$dist" /usr/local/lib/libwgpu_native.so
           tar -czf "build/omavein-$version-linux-x86_64.tar.gz" -C build "omavein-$version-linux-x86_64"
           cp build/omavein "build/omavein-linux-x86_64"
           chmod +x "build/omavein-linux-x86_64"

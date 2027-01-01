@@ -112,6 +112,7 @@ pub shareable extern service Nat {
     fn default_state() -> u32 = "vein_default_state"
     fn default_set(which: u32, on: u32) -> u32 = "vein_default_set"
     fn default_refresh() = "vein_default_refresh"
+    fn default_leave() = "vein_default_leave"
     fn cli_set(on: u32) -> u32 = "vein_cli_set"
     fn elsewhere(place: [u8]) -> u32 = "vein_elsewhere"
     fn cwd() -> u64 = "vein_cwd"

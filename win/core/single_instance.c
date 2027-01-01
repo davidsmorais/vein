@@ -10,6 +10,7 @@
 
 #define INBOX_CLASS L"VeinExplorerInbox"
 #define INBOX_MAGIC 0x5645494Eu
+#define OPEN_MARK L"VeinExplorerOpen" // packaging/windows/setup.iss waits for it to be gone
 
 // Paths other launches handed over, NUL separated. Only touched on the window's thread.
 static Blob g_inbox;
@@ -66,6 +67,7 @@ uint64_t vein_inbox_take(void) {
 // Called once the main window is there: a window made earlier would fix the scaling mode before the
 // toolkit sets it.
 void inbox_start(void) {
+    CreateMutexW(NULL, FALSE, OPEN_MARK); // every window has its own, and it goes with the program
     if (inbox_find()) return;
     WNDCLASSW wc = {.lpfnWndProc = inbox_proc, .hInstance = GetModuleHandleW(NULL), .lpszClassName = INBOX_CLASS};
     RegisterClassW(&wc);

@@ -31,8 +31,20 @@ omavein .                     # the current directory
 omavein --help                # --version / -V works too (`vein` is kept as an alias)
 ```
 
-Releases also attach an AppImage and a binary tarball for easy installs
-without building (the AUR package `vein-bin` installs the tarball). There
+To install without building, download `omavein-<version>-linux-x86_64.tar.gz`
+from a [release](https://github.com/davidsmorais/vein/releases), and run the
+installer inside. It works for your user alone, without sudo:
+
+```sh
+tar xzf omavein-*-linux-x86_64.tar.gz
+./omavein-*-linux-x86_64/install.sh       # --set-default opens folders with it
+./omavein-*-linux-x86_64/install.sh --uninstall
+```
+
+It puts the program in `~/.local`, adds it to the launcher, and adds
+`~/.local/bin` to the `PATH` of bash, zsh or fish if it isn't there.
+
+Releases also attach an AppImage, and the AUR package `vein-bin` installs the tarball. There
 is also an Omarchy plugin — a bar droplet that opens your places in
 Omavein — at [omarchy-plugin-omavein](https://github.com/davidsmorais/omarchy-plugin-omavein)
 (`omarchy plugin add https://github.com/davidsmorais/omarchy-plugin-omavein`).
@@ -57,13 +69,22 @@ taskbar jump list.
 
 ### Windows
 
-Download `VeinExplorer.exe` from the [latest release](https://github.com/davidsmorais/vein/releases/latest) and run it, on Windows 10 or 11 (64-bit). For Linux, see above. It runs on its own, so you can move it anywhere and pin it to the taskbar. It is not code-signed, so Windows may warn you the first time.
+On Windows 10 or 11 (64-bit), download one of these from the [releases](https://github.com/davidsmorais/vein/releases):
 
-For the `vein` command in PowerShell or cmd, open **Settings > Integration** and choose **Make default**: that adds VeinExplorer to your user `PATH` as `vein` (a small `vein.cmd` in `%LOCALAPPDATA%\VeinExplorer\bin` that starts the real program). Open a new terminal afterwards, then `vein .` opens the folder the terminal is in, and `vein subfolder` works too.
+- `VeinExplorer-<version>-setup.exe` installs it for your user, without an administrator. It adds the Start menu entry and the `vein` command, and it is uninstalled from the Windows settings. Your own settings stay.
+- `VeinExplorer.exe` runs on its own, so you can move it anywhere and pin it to the taskbar.
+
+They are not code-signed, so Windows may warn you the first time.
+
+Without the installer, for the `vein` command in PowerShell or cmd, open **Settings > Integration** and choose **Make default**: that adds VeinExplorer to your user `PATH` as `vein` (a small `vein.cmd` in `%LOCALAPPDATA%\VeinExplorer\bin` that starts the real program). Open a new terminal afterwards, then `vein .` opens the folder the terminal is in, and `vein subfolder` works too.
 
 ### macOS
 
-There is no download yet: build it on a Mac with macOS 14 or newer. You need the Xcode command line tools (`xcode-select --install`) and Blood 0.0.30.
+On a Mac with Apple silicon and macOS 14 or newer, download `VeinExplorer-<version>-macos-arm64.pkg` from the [releases](https://github.com/davidsmorais/vein/releases) and open it. It puts VeinExplorer in Applications and adds the `vein` command to new terminals. It isn't signed by an Apple developer, so macOS stops it the first time: open **System Settings > Privacy & Security** and choose **Open Anyway**.
+
+To uninstall it, delete the app and `/etc/paths.d/VeinExplorer`.
+
+To build it instead, you need the Xcode command line tools (`xcode-select --install`) and Blood 0.0.30:
 
 ```sh
 git clone https://github.com/davidsmorais/vein.git
@@ -72,13 +93,14 @@ blood pkg fetch
 blood build --release -o build/vein
 ./tools/build-app.sh build/vein build    # wraps it into build/VeinExplorer.app
 open build/VeinExplorer.app
+./tools/build-pkg.sh build/vein build    # or the installer
 ```
 
 It starts with the **System** theme, which looks like the rest of the Mac: its colours, light or dark as you have it, its accent colour and the real icons of folders and drives. **Settings > Appearance** has the blood-themed ones too.
 
 The keys are the ones of Finder where it has them, such as ⌘↑ for up, ⌘⌫ for the Trash and ⌘I for Get Info. The menus at the top of the screen have them all, and open the settings (⌘,).
 
-These do not work on macOS yet: SSH and FTP drives, opening the Trash like a folder (undo does bring back what you deleted), being the default for folders and file dialogs, and installing updates by itself.
+FTP drives can be read but not written, because that is all macOS does with them. These do not work on macOS yet: SSH drives, opening the Trash like a folder (undo does bring back what you deleted), being the default for folders and file dialogs, and installing updates by itself.
 
 ### Build it yourself on Windows
 
@@ -312,6 +334,7 @@ Deleting uses the Recycle Bin. Where there is none, as on network drives, it ask
 | `mac/setup/` | Updates |
 | `src/app/`, `src/main.blood` | Starting up, the main loop and shutting down |
 | `win/dialog/` | The picker window's helpers, and the DLL other programs load in place of the Open and Save dialogs |
+| `packaging/` | What the installers and packages of each system are made of |
 | `tests/` | Tests |
 
 ```powershell
@@ -331,7 +354,7 @@ Add the version's entry to `CHANGELOG.md`, set `version` in `package.blood` and 
 ./tools/deploy.ps1
 ```
 
-GitHub Actions builds `VeinExplorer.exe` from the tag and attaches it to that tag's [release](https://github.com/davidsmorais/vein/releases), with its checksum and the changelog. Use `-Tag` to pick another tag and `-DryRun` to check without publishing. Running it again replaces the files. A version with a `-` is published as a pre-release, and stays out of the AUR.
+GitHub Actions builds `VeinExplorer.exe`, its installer and the macOS package from the tag and attaches them to that tag's [release](https://github.com/davidsmorais/vein/releases), with their checksums and the changelog. The installer is made by `tools/build-setup.ps1` with [Inno Setup 6](https://jrsoftware.org/isinfo.php). In a fork, pushing the tag is enough, and it can be on any branch. Use `-Tag` to pick another tag and `-DryRun` to check without publishing. Running it again replaces the files. A version with a `-` is published as a pre-release, and stays out of the AUR.
 
 The same deploy also starts the Arch Linux workflow, which builds the Linux binary and AppImage (`Omavein-<version>-x86_64.AppImage`, `omavein-<version>-linux-x86_64.tar.gz`), attaches them to the same release, and — when the `AUR_SSH_PRIVATE_KEY` secret is set — updates the `vein-bin` package on the AUR. On Linux use the equivalent `./tools/deploy.sh [--tag TAG] [--dry-run]`; to publish `vein-bin` from your machine instead, register an SSH key on your AUR account and run `./tools/aur-publish.sh`.
 

@@ -560,6 +560,7 @@ uint64_t vein_fetch(const uint8_t *url, size_t n) { (void)url; (void)n; return 0
 uint32_t vein_default_state(void) { return 0; }
 uint32_t vein_default_set(uint32_t which, uint32_t on) { (void)which; (void)on; return NOT_SUPPORTED; }
 void vein_default_refresh(void) {}
+void vein_default_leave(void) {}
 uint32_t vein_cli_set(uint32_t on) { (void)on; return NOT_SUPPORTED; }
 uint32_t vein_elsewhere(const uint8_t *place, size_t n) { (void)place; (void)n; return 0; }
 

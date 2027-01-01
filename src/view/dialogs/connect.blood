@@ -207,4 +207,3 @@ priv fn stranger_question(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
     v.text_box("k", f.stranger, px(CONNECT_W), .Hug, keys)
     dialog_buttons(mut v, a, [main_button("Trust it and connect", .Network(.Go)), cancel_button("Cancel")])
 }
-

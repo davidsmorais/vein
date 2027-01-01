@@ -2,7 +2,7 @@
 namespace vein
 
 /// Goes with `version` in package.blood.
-pub const VERSION: str = "0.5.0-alpha.2"
+pub const VERSION: str = "0.5.0-alpha.3"
 
 /// Answers `--help` and `--version`. True when the program has nothing else to do.
 priv fn answered_in_terminal(first: str) -> bool needs { std.sys.Stdio } {
@@ -13,6 +13,19 @@ priv fn answered_in_terminal(first: str) -> bool needs { std.sys.Stdio } {
     }
     try { std.sys.Stdio.write_out(std.bytes.of_str(text))? } catch { std.sys.IoError { .. } => {} }
     true
+}
+
+/// What the installer for Windows asks for, without opening a window: the `vein` command, and before
+/// uninstalling, to let go of everything Windows opens with this copy. Nothing when it is something else.
+priv fn installer_answer(first: str) -> Option<u8> needs { Nat } {
+    match first {
+        "--set-up" => .Some(if Nat.cli_set(1) == 0 { 0 } else { 1 })
+        "--clean-up" => {
+            Nat.default_leave()
+            .Some(0)
+        }
+        _ => .None
+    }
 }
 
 priv fn help_text() -> str {
