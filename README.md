@@ -100,7 +100,7 @@ Windows 10 or 11 (64-bit) is necessary. Download one of these files from the [re
 - **`VeinExplorer-<version>-setup.exe`** installs the program for your user. An administrator is not necessary. The installer adds the Start menu entry and the `vein` command. To uninstall the program, use the Windows settings. The uninstaller does not delete your settings.
 - **`VeinExplorer.exe`** operates without an installation. You can move the file to any folder and pin it to the taskbar.
 
-These files do not have a code signature. Thus, Windows can show a warning the first time.
+These files do not have a code signature. Thus, Windows can show a warning or block them. Read [Security warnings](#security-warnings-on-windows-and-macos).
 
 If you do not use the installer, you can add the `vein` command from the program:
 
@@ -115,7 +115,7 @@ A Mac with Apple silicon and macOS 14 or newer is necessary.
 
 1. Download `VeinExplorer-<version>-macos-arm64.pkg` from the [releases](https://github.com/davidsmorais/vein/releases).
 2. Open the file. The installer puts VeinExplorer in Applications and adds the `vein` command to new terminals.
-3. The package does not have an Apple developer signature. Thus, macOS stops it the first time. Open **System Settings > Privacy & Security** and click **Open Anyway**.
+3. The package does not have an Apple developer signature. Thus, macOS stops it the first time. Open **System Settings > Privacy & Security** and click **Open Anyway**. Read [Security warnings](#security-warnings-on-windows-and-macos).
 
 To uninstall the program, delete the app and the file `/etc/paths.d/VeinExplorer`.
 
@@ -143,6 +143,30 @@ You can read FTP drives, but you cannot write to them, because macOS only reads 
 - The Trash as a folder. You can use undo to restore deleted files.
 - VeinExplorer as the default program for folders and file dialogs.
 - The automatic installation of updates.
+
+### Security warnings on Windows and macOS
+
+Windows, macOS or an antivirus program can show a warning about VeinExplorer, or block it. The files do not have a code signature, and Apple did not verify them. The project is also new, and few people use its files. Thus, the system does not know who made them.
+
+- **Windows:** SmartScreen can show "Windows protected your PC". Microsoft Defender can also identify a file as malware. For example, it identified the setup program of version 0.5.0-alpha.4 as `Trojan:Win32/Bearfoos.A!ml`. The letters `ml` refer to machine learning. We think that this result is incorrect, but Microsoft did not confirm it.
+- **macOS:** the system stops the package, because it cannot verify the developer.
+
+You do not have to trust the files. If you are not sure, do not open them, and do not set your antivirus to off. You can do these checks:
+
+1. **Read the code.** All the source code of VeinExplorer is in this repository. GitHub Actions builds the files of each release, and you can read [the steps](.github/workflows/release.yml).
+2. **Compare the checksum.** Each release has the checksums of its files. If the values are different, delete the file.
+
+   ```powershell
+   Get-FileHash .\VeinExplorer.exe                     # Windows: compare with SHA256SUMS.txt
+   ```
+
+   ```sh
+   shasum -a 256 VeinExplorer-*.pkg                    # macOS: compare with SHA256SUMS-macos.txt
+   ```
+
+3. **Build the program.** Use the steps for [Windows](#build-the-program-on-windows) or [macOS](#macos). Your program also has no signature, thus an antivirus program can also show a warning about it.
+
+If your antivirus program blocks a file, [open an issue](https://github.com/davidsmorais/vein/issues) with the version, the name of the file and the name of the threat.
 
 ### Build the program on Windows
 
