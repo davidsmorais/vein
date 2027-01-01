@@ -15,7 +15,7 @@ priv fn tab_strip(mut v: ui.View<Msg>, a: App, p: u64) {
                 bg: .Some(if a.target.spot == spot { rgb(c.accent) } else if on { sheer(a, c.bg) } else if a.hover == spot { rgb(c.hover) } else { ui.Color.clear() })
                 radii: .Some(ui.CornerRadii { tl: 8.0, tr: 8.0, br: 0.0, bl: 0.0 })
             })
-            let mark = v.style(ui.Style { bg: .Some(if lit { rgb(c.accent) } else { ui.Color.clear() }) })
+            let mark = v.style(ui.Style { bg: .Some(if lit && !a.is_native() { rgb(c.accent) } else { ui.Color.clear() }) })
             let close = a.can_close(p)
             v.col("t${t.id}", ui.Box { style: one, w: px(w), h: .Fill }) { mut v =>
                 v.rect("mark", ui.Box { style: mark, h: px(2.0) })

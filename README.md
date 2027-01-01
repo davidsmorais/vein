@@ -74,7 +74,9 @@ blood build --release -o build/vein
 open build/VeinExplorer.app
 ```
 
-The keys are the ones of Finder where it has them, such as ⌘↑ for up, ⌘⌫ for the Trash and ⌘I for Get Info. The menus show them.
+It starts with the **System** theme, which looks like the rest of the Mac: its colours, light or dark as you have it, its accent colour and the real icons of folders and drives. **Settings > Appearance** has the blood-themed ones too.
+
+The keys are the ones of Finder where it has them, such as ⌘↑ for up, ⌘⌫ for the Trash and ⌘I for Get Info. The menus at the top of the screen have them all, and open the settings (⌘,).
 
 These do not work on macOS yet: SSH and FTP drives, opening the Trash like a folder (undo does bring back what you deleted), being the default for folders and file dialogs, and installing updates by itself.
 
@@ -169,7 +171,7 @@ Press **+** beside **Devices** to connect a shared folder (SMB), an SSH server o
 
 ### 🎨 Themes and background
 
-The gear opens settings. Pick Dark, Darker or Light, or on Linux **Omarchy**, which follows your current Omarchy theme live. Keep the dithered drawing, choose your own picture or turn the background off. See [Settings](#%EF%B8%8F-settings) for the rest.
+The gear opens settings. Pick Dark, Darker or Light. On Linux, **Omarchy** follows your current Omarchy theme live, and on macOS **System** follows the look of the Mac. Keep the dithered drawing, choose your own picture or turn the background off. See [Settings](#%EF%B8%8F-settings) for the rest.
 
 - **Drawing:** a drop of blood, a beating heart or the circulatory system. Switch the animation on to see it move. It rests while the window is not focused.
 - **Your pictures:** the ones you choose are kept to pick again. If one was moved or deleted, VeinExplorer says so and goes back to the drawing.
@@ -305,7 +307,7 @@ Deleting uses the Recycle Bin. Where there is none, as on network drives, it ask
 | `linux/` | The helpers only Linux needs |
 | `mac/core/` | What the macOS helpers share, and the calls macOS has no answer for yet |
 | `mac/files/` | Drives, watching, copying, folder sizes and the Trash |
-| `mac/desktop/` | Title bar, clipboard, drag and drop, icons, other programs |
+| `mac/desktop/` | Title bar, menus, colours, clipboard, drag and drop, icons, other programs |
 | `mac/network/` | Connecting shared folders |
 | `mac/setup/` | Updates |
 | `src/app/`, `src/main.blood` | Starting up, the main loop and shutting down |

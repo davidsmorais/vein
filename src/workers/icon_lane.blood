@@ -1,4 +1,4 @@
-/// Asks Windows for the icons of files, one after the other.
+/// Asks the system for the icons of files, one after the other.
 namespace vein
 
 pub fn icon_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) needs { Nat } {
@@ -8,9 +8,9 @@ pub fn icon_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) need
     }
 }
 
-/// The icon at the size asked for, or nothing if Windows has none for that file.
+/// The icon at the size asked for, or nothing if the system has none for that file.
 priv fn find_icon(k: IconAsk) -> Option<Pixels> needs { Nat } {
-    let h = Nat.file_icon(k.path, k.px.to_u32(), if k.own { 1 } else { 0 })
+    let h = Nat.file_icon(k.path, k.px.to_u32(), k.of.code())
     if h == 0 { return .None }
     let raw = take_blob(h)
     if raw.len() < 4 { return .None }

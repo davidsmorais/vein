@@ -24,8 +24,13 @@ pub fn App.is_drive(a: App, path: str) -> bool { a.drive_at(path).is_some() }
 
 /// The picture of a drive: the one chosen for it, or the one of its kind.
 pub fn App.device_icon(a: App, path: str) -> DeviceIcon {
-    for m in a.device_icons { if read_icon_mark(m) is .Some((icon, drive)) && same_path(drive, path) { return icon } }
+    if a.chosen_device_icon(path) is .Some(icon) { return icon }
     if a.drive_at(path) is .Some(d) { d.kind.icon() } else { .Disk }
+}
+
+fn App.chosen_device_icon(a: App, path: str) -> Option<DeviceIcon> {
+    for m in a.device_icons { if read_icon_mark(m) is .Some((icon, drive)) && same_path(drive, path) { return .Some(icon) } }
+    .None
 }
 
 /// Remembers a picture for a drive, or goes back to the one of its kind.

@@ -2,6 +2,13 @@
 namespace vein
 
 priv fn quick_tile(mut v: ui.View<Msg>, a: App, r: SideRow, ix: u64, glyph: Glyph, color: u32) {
+    if a.is_native() {
+        plain_row(mut v, a, r, ix, 8.0) { mut v, room =>
+            v.image("g", ui.Size { w: 16.0, h: 16.0 }, a.hue(glyph))
+            line(mut v, "t", r.label, room - 24.0, a.palette().text, face(13.0, false))
+        }
+        return
+    }
     let c = a.palette()
     let here = same_path(r.path, a.tab(a.focus).path)
     let over = a.hover == (Spot.Side { ix })

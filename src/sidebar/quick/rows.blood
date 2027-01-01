@@ -9,6 +9,10 @@ const TILE_ROOM: f32 = 200.0
 
 priv fn quick_rows(a: App, mut s: SideRows) {
     if !s.head(a, .Quick) { return }
+    if a.is_native() {
+        for tile in quick_tiles(a) { s.add(tile.clone()) }
+        return
+    }
     let across: u64 = if s.width >= TILE_ROOM { 2 } else { 1 }
     let w = (s.width - 20.0 - TILE_GAP * (across - 1).to_f32()) / across.to_f32()
     let tiles = quick_tiles(a)
@@ -36,7 +40,7 @@ priv fn quick_tiles(a: App) -> Vec<SideRow> {
     out
 }
 
-priv fn App.is_place(a: App, path: str) -> bool {
+fn App.is_place(a: App, path: str) -> bool {
     for p in a.places { if same_path(p.path, path) { return true } }
     false
 }

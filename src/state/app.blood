@@ -79,6 +79,8 @@ pub struct App {
     pub pin_mark: PinMark = .Drop
     /// The Windows accent colour, as last read.
     pub system_accent: u32 = 0xd4213d
+    /// The colours of macOS, see `App.native_palette`.
+    pub system_look: Option<Palette> = .None
     pub window_opacity: u64 = 100
     pub bg_opacity: u64 = 100
     /// The sidebar width asked for; `side` gives the one that fits the window.

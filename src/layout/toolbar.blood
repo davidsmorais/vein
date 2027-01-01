@@ -66,6 +66,10 @@ pub fn App.bar_controls(a: App) -> Vec<i32> {
     for (x, w) in spans { for n in [x.to_i32(), y, w.to_i32(), BAR_ITEM_H.to_i32()] { out.push(n) } }
     out
 }
+
+/// What macOS has in the menus at the top of the screen, and so leaves out of its toolbars.
+priv fn App.is_in_menus(a: App, t: Tool) -> bool { a.is_native() && a.pick.is_none() && t.cmd is .Up | .Refresh | .Paste | .Bookmark | .Settings }
+
 pub fn App.toolbar(a: App) -> Toolbar {
     let t = a.tab(a.focus)
     let tools: Vec<Tool> = []
@@ -74,8 +78,9 @@ pub fn App.toolbar(a: App) -> Toolbar {
     tools.push(Tool { key: "forward", tip: "Forward", glyph: .Forward, cmd: .Forward, on: !t.fwd.is_empty() })
     tools.push(Tool { key: "up", tip: "Up one folder", glyph: .Up, cmd: .Up, on: a.above(t.path).is_some() })
     if a.bar_w() > TIGHT { tools.push(Tool { key: "refresh", tip: "Refresh", glyph: .Refresh, cmd: .Refresh }) }
+    tools = [tool.clone() for tool in tools if !a.is_in_menus(tool)]
     let left = tools.len()
-    for tool in a.right_tools(t) { tools.push(tool.clone()) }
+    for tool in a.right_tools(t) { if !a.is_in_menus(tool) { tools.push(tool.clone()) } }
     let wide = a.bar_w()
     let search_w: f32 = if wide > ROOMY { 236.0 } else if wide > TIGHT { 180.0 } else { 140.0 }
     // Both groups end in a gap of 8, and the path box takes what is left.

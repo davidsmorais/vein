@@ -16,13 +16,12 @@ priv fn dialog(mut v: ui.View<Msg>, a: App) {
                 .Clash { dest, count, .. } => {
                     v.text("t", if count == 1 { a.t("That name is already taken") } else { a.f("{} names are already taken", ["$count"]) }, title)
                     v.text("b", a.f(if count == 1 { "{} already has an item with the same name. Replaced files go to the {}." } else { "{} already has items with the same name. Replaced files go to the {}." }, [base_name(dest), a.t(bin_name())]), text)
-                    v.spacer("s", px(1.0), px(6.0))
-                    v.row("go", ui.Box { gap: 8.0 }) { mut v =>
-                        push_button(mut v, a, "keep", "Keep both", true, .Answer { clash: .KeepBoth })
-                        push_button(mut v, a, "replace", "Replace", false, .Answer { clash: .Replace })
-                        push_button(mut v, a, "skip", "Skip", false, .Answer { clash: .Skip })
-                        push_button(mut v, a, "no", "Cancel", false, .Do(.Escape))
-                    }
+                    dialog_buttons(mut v, a, [
+                        main_button("Keep both", .Answer { clash: .KeepBoth })
+                        DialogButton { key: "replace", label: "Replace", msg: .Answer { clash: .Replace } }
+                        DialogButton { key: "skip", label: "Skip", msg: .Answer { clash: .Skip } }
+                        cancel_button("Cancel")
+                    ])
                 }
                 .Erase { paths } => {
                     let all = paths.is_empty()
@@ -48,11 +47,7 @@ priv fn dialog(mut v: ui.View<Msg>, a: App) {
                     v.on_key(.Enter, ui.Mods {}, .ExtractGo)
                     v.on_key(.Escape, ui.Mods {}, .Do(.Escape))
                     v.text("w", a.t("Nothing is replaced: if a file with the same name is already there, the extraction stops."), text)
-                    v.spacer("s", px(1.0), px(6.0))
-                    v.row("go", ui.Box { gap: 8.0 }) { mut v =>
-                        push_button(mut v, a, "yes", "Extract", true, .ExtractGo)
-                        push_button(mut v, a, "no", "Cancel", false, .Do(.Escape))
-                    }
+                    dialog_buttons(mut v, a, [main_button("Extract", .ExtractGo), cancel_button("Cancel")])
                 }
                 .Connect(form) => connect_dialog(mut v, a, form)
                 .Settings => settings(mut v, a)
@@ -68,9 +63,5 @@ priv fn yes_or_no(mut v: ui.View<Msg>, a: App, title: str, body: str, yes: str, 
     let c = a.palette()
     v.text("t", title, ink(mut v, c.text, face(17.0, true)))
     v.text("b", body, ink(mut v, c.muted, face(13.5, false)))
-    v.spacer("s", px(1.0), px(6.0))
-    v.row("go", ui.Box { gap: 8.0 }) { mut v =>
-        push_button(mut v, a, "yes", yes, true, move on_yes)
-        push_button(mut v, a, "no", no, false, .Do(.Escape))
-    }
+    dialog_buttons(mut v, a, [main_button(yes, move on_yes), cancel_button(no)])
 }

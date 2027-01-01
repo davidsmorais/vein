@@ -26,7 +26,7 @@ priv fn home_card(mut v: ui.View<Msg>, a: App, k: HomeCard, spot: Spot) {
     })
     let room = k.at.w - 70.0
     v.row("c", ui.Box { style, h: .Fill, align: .Center, gap: 12.0, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
-        home_badge(mut v, a, k.kind)
+        home_badge(mut v, a, k.kind, k.path)
         v.col("w", ui.Box { w: px(room), gap: 3.0 }) { mut v =>
             line(mut v, "n", k.label, room, c.text, face(13.0, true))
             if k.kind is .Drive { used, .. } {
@@ -39,9 +39,13 @@ priv fn home_card(mut v: ui.View<Msg>, a: App, k: HomeCard, spot: Spot) {
     }
 }
 
-priv fn home_badge(mut v: ui.View<Msg>, a: App, kind: CardKind) {
-    if kind is .Drive { icon, .. } { v.image("i", ui.Size { w: 32.0, h: 32.0 }, a.device_tile(icon)) }
+priv fn home_badge(mut v: ui.View<Msg>, a: App, kind: CardKind, path: str) {
+    if kind is .Drive { .. } { v.image("i", ui.Size { w: 32.0, h: 32.0 }, a.drive_card_icon(path)) }
     let .Folder { glyph, color } = kind else { return }
+    if a.is_native() && a.has_system_folders() {
+        v.image("i", ui.Size { w: 32.0, h: 32.0 }, a.folder_card_icon(path))
+        return
+    }
     let badge = v.style(ui.Style { bg: .Some(rgb(color)), radius: 8.0 })
     v.row("b", ui.Box { style: badge, w: px(32.0), h: px(32.0), align: .Center, justify: .Center }) { mut v => v.image("g", ui.Size { w: 19.0, h: 19.0 }, a.mark(glyph)) }
 }

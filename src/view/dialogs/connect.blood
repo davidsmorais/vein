@@ -25,7 +25,7 @@ priv fn connect_dialog(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
     let text = ink(mut v, a.palette().muted, face(13.0, false))
     kind_choice(mut v, a, f)
     if a.net_kinds_here().is_empty() {
-        close_row(mut v, a)
+        dialog_buttons(mut v, a, [cancel_button("Close")])
         return
     }
     v.text("about", a.t(f.kind.about()), text)
@@ -151,11 +151,9 @@ priv fn icon_cell(mut v: ui.View<Msg>, a: App, icon: DeviceIcon, now: DeviceIcon
 }
 
 priv fn connect_buttons(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
-    v.row("go", ui.Box { gap: 8.0, pad: ui.Insets { top: 6.0 } }) { mut v =>
-        push_button(mut v, a, "yes", if f.busy { "Connecting..." } else { "Connect" }, true, .Network(.Go))
-        push_button(mut v, a, "no", "Cancel", false, .Do(.Escape))
-        if f.kind is .Share && std.os.windows() { push_button(mut v, a, "system", "Use the Windows dialog...", false, .Network(.SystemDialog)) }
-    }
+    let buttons: Vec<DialogButton> = [main_button(if f.busy { "Connecting..." } else { "Connect" }, .Network(.Go)), cancel_button("Cancel")]
+    if f.kind is .Share && std.os.windows() { buttons.push(DialogButton { key: "system", label: "Use the Windows dialog...", msg: .Network(.SystemDialog) }) }
+    dialog_buttons(mut v, a, move buttons)
 }
 
 const HISTORY_ROW: f32 = 46.0
@@ -171,7 +169,7 @@ priv fn connect_history(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
         let bad = ink(mut v, a.palette().accent, face(13.0, true))
         v.text_box("e", a.t(f.error), px(CONNECT_W), .Hug, bad)
     }
-    close_row(mut v, a)
+    dialog_buttons(mut v, a, [cancel_button("Close")])
 }
 
 priv fn history_row(mut v: ui.View<Msg>, a: App, i: u64, s: SavedConnection) {
@@ -207,10 +205,6 @@ priv fn stranger_question(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
     v.text_box("b", a.t("You have never connected to it from this computer. If one of these keys is the one its owner gave you, go on. If not, somebody may be posing as it."), px(CONNECT_W), .Hug, text)
     v.spacer("g", px(1.0), px(4.0))
     v.text_box("k", f.stranger, px(CONNECT_W), .Hug, keys)
-    v.row("go", ui.Box { gap: 8.0, pad: ui.Insets { top: 6.0 } }) { mut v =>
-        push_button(mut v, a, "yes", "Trust it and connect", true, .Network(.Go))
-        push_button(mut v, a, "no", "Cancel", false, .Do(.Escape))
-    }
+    dialog_buttons(mut v, a, [main_button("Trust it and connect", .Network(.Go)), cancel_button("Cancel")])
 }
 
-priv fn close_row(mut v: ui.View<Msg>, a: App) { v.row("go", ui.Box { pad: ui.Insets { top: 6.0 } }) { mut v => push_button(mut v, a, "no", "Close", false, .Do(.Escape)) } }

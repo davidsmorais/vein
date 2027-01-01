@@ -31,7 +31,9 @@ priv fn path_bar(mut v: ui.View<Msg>, a: App, left: f32, width: f32) {
         used += w
         first -= 1
     }
-    let style = v.style(ui.Style { bg: .Some(rgb(c.bg)), hover_border: .Some(rgb(c.picked)), border_w: 1.0, border: .Some(rgb(c.line)), radius: 7.0 })
+    // On a Mac the path stands on the bar itself, where other programs have their title.
+    let plain = a.is_native()
+    let style = v.style(ui.Style { bg: .Some(if plain { ui.Color.clear() } else { rgb(c.bg) }), hover_border: .Some(rgb(c.picked)), border_w: 1.0, border: .Some(if plain { ui.Color.clear() } else { rgb(c.line) }), radius: 7.0 })
     let step = v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(rgb(c.text)), hover_bg: .Some(rgb(c.line)), radius: 5.0, font, pad: ui.Insets.xy(7.0, 4.0) })
     let sep = ink(mut v, c.accent, font)
     v.row("crumbs", ui.Box { style, w: px(width), h: px(34.0), align: .Center, pad: ui.Insets.xy(4.0, 0.0) }) { mut v =>

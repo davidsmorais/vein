@@ -31,9 +31,5 @@ priv fn whats_new(mut v: ui.View<Msg>, a: App) {
         let all = releases()
         release_notes(mut v, a, "r", all[0])
     }
-    v.spacer("s1", px(1.0), px(4.0))
-    v.row("go", ui.Box { gap: 8.0 }) { mut v =>
-        push_button(mut v, a, "done", "Got it", true, .Do(.Escape))
-        push_button(mut v, a, "all", "All changes", false, .Do(.ShowChangelog))
-    }
+    dialog_buttons(mut v, a, [main_button("Got it", .Do(.Escape)), DialogButton { key: "all", label: "All changes", msg: .Do(.ShowChangelog) }])
 }

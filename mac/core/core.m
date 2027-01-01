@@ -66,10 +66,12 @@ uint32_t vein_start(uint64_t host) {
     inbox_start();
     drop_target_start();
     title_bar_start();
+    system_colors_start();
     return 0;
 }
 
 void vein_stop(void) {
+    system_colors_stop();
     title_bar_stop();
     open_stop();
     connect_stop();

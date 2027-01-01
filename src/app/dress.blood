@@ -7,6 +7,8 @@ priv struct Told {
     faded: u64 = 100
     controls: Vec<i32> = []
     cursor: ui.PointerCursor = .Default
+    /// The language of the menus at the top of the screen.
+    menus: Option<Lang> = .None
     watched: Vec<str> = ["", ""]
 }
 
@@ -25,10 +27,24 @@ priv fn dress(a: App, mut told: Told) needs { Nat } {
             told.controls = move controls
         }
     }
+    if std.os.macos() && told.menus != .Some(a.lang) {
+        told.menus = .Some(a.lang)
+        Nat.menu_bar(pack_paths(a.menu_words()))
+    }
     if told.faded != a.window_opacity {
         told.faded = a.window_opacity
         Nat.opacity(told.faded.to_u32())
     }
+}
+
+/// Takes in the colours of the system, which does not always tell this window that they changed.
+/// Answers whether they did.
+fn App.look_at_system(mut a: App) -> bool needs { Nat } {
+    let (accent, look) = (Nat.accent(), system_palette())
+    if accent == a.system_accent && look == a.system_look { return false }
+    a.system_accent = accent
+    a.system_look = look
+    true
 }
 
 /// The cursor for what is under the pointer.

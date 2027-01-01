@@ -1,4 +1,5 @@
-/// The icons of the programs that files open with, in place of the drops.
+/// The icons of the programs that files open with, in place of the drops. On macOS, folders and
+/// drives have those of the system too.
 namespace vein
 
 /// The window holds 1024 pictures at most, and draws with some 300 others. Past this many, all are
@@ -10,6 +11,9 @@ const LIST_ICON: f32 = 20.0
 
 const TILE_ICON: f32 = 104.0
 
+/// On the cards of the Home page.
+const CARD_ICON: f32 = 32.0
+
 pub struct ProgramIcons {
     pub on: bool = true
     /// By `icon_key`. The ones with no icon of their own are in `asked` and not here.
@@ -17,12 +21,17 @@ pub struct ProgramIcons {
     pub asked: Set<str> = Set.new()
 }
 
-/// An icon to look for. `own` asks the file itself, and not only its type.
+/// Whose icon to look for.
+@derive(Copy, Eq)
+pub enum IconOf { Type, Itself, AnyFolder }
+
+pub fn IconOf.code(o: IconOf) -> u32 { match o { .Type => 0, .Itself => 1, .AnyFolder => 2 } }
+
 pub struct IconAsk {
     pub key: str
     pub path: str
     pub px: u64
-    pub own: bool
+    pub of: IconOf
 }
 
 /// Whether files with this extension each have an icon of their own.
@@ -39,6 +48,32 @@ fn icon_key(path: str, px: u64) -> str {
     if has_own_icon(ext) { "$px $path" } else { "$px .$ext" }
 }
 
+/// Whether folders and drives show as the system shows them.
+fn App.has_system_folders(a: App) -> bool { std.os.macos() && a.programs.on }
+
+/// Whether a folder may have a picture of its own, as drives and the folders every user has do.
+/// All the others are alike, and are asked about only once.
+fn App.is_landmark(a: App, path: str) -> bool { a.is_drive(path) || a.is_place(path) || parent(path) is .Some(up) && is_root(up) }
+
+fn App.folder_key(a: App, path: str, px: u64) -> str { if a.is_landmark(path) { "$px $path" } else { "$px folder" } }
+
+/// The picture of a folder in lists.
+pub fn App.folder_icon(a: App, path: str) -> ui.ImageId { a.file_icon(path, .Folder) }
+
+/// The picture of a drive: the one chosen for it, or the one of the system or of its kind.
+pub fn App.drive_icon(a: App, path: str) -> ui.ImageId {
+    let drawn = a.device(a.device_icon(path))
+    if a.chosen_device_icon(path).is_some() { drawn } else { a.program_icon(path, .Drive, a.list_icon_px()) ?? drawn }
+}
+
+/// The same on a card of the Home page.
+pub fn App.drive_card_icon(a: App, path: str) -> ui.ImageId {
+    let drawn = a.device_tile(a.device_icon(path))
+    if a.chosen_device_icon(path).is_some() { drawn } else { a.program_icon(path, .Drive, a.card_icon_px()) ?? drawn }
+}
+
+pub fn App.folder_card_icon(a: App, path: str) -> ui.ImageId { a.program_icon(path, .Folder, a.card_icon_px()) ?? a.tile(.Folder, .Icons) }
+
 /// The picture of a file in lists.
 pub fn App.file_icon(a: App, path: str, kind: Kind) -> ui.ImageId { a.program_icon(path, kind, a.list_icon_px()) ?? a.icon(kind) }
 
@@ -46,11 +81,14 @@ pub fn App.file_icon(a: App, path: str, kind: Kind) -> ui.ImageId { a.program_ic
 pub fn App.file_tile(a: App, path: str, kind: Kind, view_kind: ViewKind) -> ui.ImageId { a.program_icon(path, kind, a.tile_icon_px()) ?? a.tile(kind, view_kind) }
 
 priv fn App.program_icon(a: App, path: str, kind: Kind, px: u64) -> Option<ui.ImageId> {
-    if !a.programs.on || kind is .Folder | .Drive { return .None }
+    if kind is .Folder | .Drive { return if a.has_system_folders() { a.programs.pictures.get(a.folder_key(path, px)) } else { .None } }
+    if !a.programs.on { return .None }
     a.programs.pictures.get(icon_key(path, px))
 }
 
 fn App.list_icon_px(a: App) -> u64 { (LIST_ICON * a.scale).to_u64() }
+
+fn App.card_icon_px(a: App) -> u64 { (CARD_ICON * a.scale).to_u64() }
 
 fn App.tile_icon_px(a: App) -> u64 { (TILE_ICON * a.scale).to_u64() }
 

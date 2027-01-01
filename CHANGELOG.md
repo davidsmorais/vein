@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - VeinExplorer runs on macOS 14 and newer, built from the source: tabs, two panes, previews, the Trash with undo, drag and drop, shared folders (SMB) and the keys of Finder. SSH and FTP drives and the Trash as a folder are not there yet.
-
+- On macOS, a System theme with the colours, accent and icons of the Mac, light or dark, and menus at the top of the screen for every command.
 - The network window has a tab for each kind of drive, remembers the connections you made and can keep their passwords in the safe store of the system.
 - Settings have twelve pages, a box that finds a setting, marks for what you changed and a button that puts a page back as it was.
 - Mix any accent, background or icon colour with red, green and blue. Keep up to three favourites or change the presets. Pink is a preset.

@@ -13,6 +13,8 @@ pub enum PictureSet {
     Glyph
     /// Symbols in white, on coloured tiles.
     Mark
+    /// Symbols in the accent colour, beside the folders of a Mac's sidebar.
+    Hue
     /// Drives, in lists and on cards.
     Device
     DeviceTile
@@ -26,6 +28,7 @@ pub struct Pictures {
     pub symbols: Vec<Glyph> = []
     pub glyphs: Vec<ui.ImageId> = []
     pub marks: Vec<ui.ImageId> = []
+    pub hues: Vec<ui.ImageId> = []
     pub devices: Vec<ui.ImageId> = []
     pub device_tiles: Vec<ui.ImageId> = []
     /// Still to be drawn, the most wanted last.
@@ -53,6 +56,10 @@ pub fn App.glyph(a: App, g: Glyph) -> ui.ImageId { a.pictures.symbol(a.pictures.
 
 /// The picture of a symbol, in white. Only those that `first_pictures` marks have one.
 pub fn App.mark(a: App, g: Glyph) -> ui.ImageId { a.pictures.symbol(a.pictures.marks, g) }
+
+/// The picture of a symbol, in the accent colour. Only those of `place_glyphs` have one, and only
+/// while the window is as macOS draws its own.
+pub fn App.hue(a: App, g: Glyph) -> ui.ImageId { a.pictures.symbol(a.pictures.hues, g) }
 
 priv fn Pictures.symbol(p: Pictures, set: [ui.ImageId], g: Glyph) -> ui.ImageId {
     for i in 0..set.len() { if p.symbols[i] == g { return set[i] } }

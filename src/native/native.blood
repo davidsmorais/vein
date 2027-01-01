@@ -62,8 +62,8 @@ pub shareable extern service Nat {
     fn bin_erase(paths: [u8]) -> u64 = "vein_bin_erase"
     fn bin_empty() -> u32 = "vein_bin_empty"
     fn open(path: [u8], verb: u32) -> u32 = "vein_open"
-    /// The picture of a file, or of its type unless `own`; see win/desktop/file_icon.c. 0 when it has none.
-    fn file_icon(path: [u8], px: u32, own: u32) -> u64 = "vein_file_icon"
+    /// The picture of a file; `of` is one of `IconOf`. 0 when it has none.
+    fn file_icon(path: [u8], px: u32, of: u32) -> u64 = "vein_file_icon"
     fn terminal(dir: [u8]) -> u32 = "vein_terminal"
     fn explorer(path: [u8]) -> u32 = "vein_explorer"
     fn new_file(path: [u8]) -> u32 = "vein_new_file"
@@ -84,6 +84,10 @@ pub shareable extern service Nat {
     fn monitor() -> u64 = "vein_monitor"
     fn opacity(percent: u32) = "vein_opacity"
     fn accent() -> u32 = "vein_accent"
+    /// See `system_palette`. 0 when this system has none to give.
+    fn system_colors(mut out: [u32]) -> u32 = "vein_system_colors"
+    /// The menus at the top of the screen of a Mac, see src/app/menu_bar.blood.
+    fn menu_bar(words: [u8]) = "vein_menu_bar"
     fn drag_out(paths: [u8]) -> u32 = "vein_drag_out"
     fn drag_leaving() -> u32 = "vein_drag_leaving"
     fn drop_poll(mut out: [i32]) = "vein_drop_poll"

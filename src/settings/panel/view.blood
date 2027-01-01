@@ -25,8 +25,7 @@ priv fn settings(mut v: ui.View<Msg>, a: App) {
     settings_tabs(mut v, a)
     v.spacer("s0", px(1.0), px(4.0))
     v.scroll("page", ui.Box { w: px(CARD_TEXT_W + CARD_PAD / 2.0), h: px(a.page_h()), gap: 2.0 }) { mut v => if a.panel.needle.trim().is_empty() { settings_page(mut v, a) } else { found_settings(mut v, a) } }
-    v.spacer("s1", px(1.0), px(4.0))
-    push_button(mut v, a, "done", "Done", true, .Do(.Escape))
+    dialog_buttons(mut v, a, [main_button("Done", .Do(.Escape))])
 }
 
 priv fn settings_heading(mut v: ui.View<Msg>, a: App) {

@@ -543,6 +543,8 @@ uint64_t vein_monitor(void) { return 0; } // a Wayland window is not told where 
 void vein_opacity(uint32_t percent) { (void)percent; }
 void vein_title_bar(uint32_t height, const int32_t *controls, uint64_t n) { (void)height; (void)controls; (void)n; }
 uint32_t vein_accent(void) { return 0xd4213d; }
+uint32_t vein_system_colors(uint32_t *out, size_t n) { (void)out; (void)n; return 0; }
+void vein_menu_bar(const uint8_t *words, size_t n) { (void)words; (void)n; }
 
 // Standing in for the Open dialog and being the default for folders are done through the registry
 // on Windows. Here tools/install.sh sets the default, and there is no dialog to replace.

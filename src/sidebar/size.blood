@@ -10,7 +10,7 @@ pub const SIDE_MAX: f32 = 420.0
 /// How close to the sidebar's edge the pointer takes hold of it.
 pub const SIDE_GRIP: f32 = 4.0
 
-pub const SIDE_ROW: f32 = 30.0
+pub const SIDE_ROW: f32 = if std.os.macos() { 28.0 } else { 30.0 }
 
 /// The name of a group of drives.
 pub const SIDE_GROUP: f32 = 22.0

@@ -27,7 +27,7 @@ pub fn App.place_name(a: App, path: str) -> str {
 fn App.tab_name(a: App, t: Tab) -> str { if t.searching() { a.f("Search: {}", [t.needle.clone()]) } else { a.place_name(t.path) } }
 
 fn App.tab_icon(a: App, t: Tab) -> ui.ImageId {
-    if is_tag(t.path) { a.glyph(.Tag) } else if is_bin(t.path) { a.glyph(.Trash) } else if is_home(t.path) { a.glyph(.Home) } else { if is_root(t.path) { a.device(a.device_icon(t.path)) } else { a.icon(.Folder) } }
+    if is_tag(t.path) { a.glyph(.Tag) } else if is_bin(t.path) { a.glyph(.Trash) } else if is_home(t.path) { a.glyph(.Home) } else { if is_root(t.path) { a.drive_icon(t.path) } else { a.folder_icon(t.path) } }
 }
 
 /// The name an entry of `t` is shown under. In the Recycle Bin the file itself has another one.

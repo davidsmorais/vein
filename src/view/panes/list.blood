@@ -17,7 +17,7 @@ priv fn listing(mut v: ui.View<Msg>, a: App, p: u64) needs { std.sys.Clock } {
             for row in first..end {
                 if t.columned() {
                     let e = t.at(row)
-                    name_row(mut v, a, e, row, r.w, row_style(a, t, e, .Row { pane: p, ix: row }))
+                    name_row(mut v, a, e, row, r.w, row_style(a, p, row), a.entry_look(p, row).text)
                     continue
                 }
                 if !t.tiled() {

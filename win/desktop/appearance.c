@@ -59,3 +59,7 @@ void vein_caption(uint32_t light, uint32_t back, uint32_t text, uint32_t see) {
     DwmSetWindowAttribute(g_hwnd, 36 /* DWMWA_TEXT_COLOR */, &t, sizeof t);
 }
 
+
+// Windows says little more about its look than the accent colour, and has no menus at the top of the screen.
+uint32_t vein_system_colors(uint32_t *out, size_t n) { (void)out; (void)n; return 0; }
+void vein_menu_bar(const uint8_t *words, size_t n) { (void)words; (void)n; }

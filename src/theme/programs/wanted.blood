@@ -10,6 +10,7 @@ fn App.ask_for_icons(mut a: App) {
         if a.tab(p).columned() { a.want_beside(p, mut wanted) }
     }
     a.want_inspected(mut wanted)
+    a.want_places(mut wanted)
     for q in a.shelf { if !has_path(a.shelf_dirs, q) { a.want_icon(q, a.list_icon_px(), mut wanted) } }
     for k in wanted { let _ = a.programs.asked.insert(k.key.clone()) }
     if !wanted.is_empty() { a.reqs.push(.Icons { wanted: move wanted }) }
@@ -20,7 +21,7 @@ priv fn App.want_listed(a: App, p: u64, mut wanted: Vec<IconAsk>) {
     let t = a.tab(p)
     let (first, end) = t.entries_on_show(a.list_rect(p))
     let px = if t.tiled() { a.tile_icon_px() } else { a.list_icon_px() }
-    for ix in first..end { if !t.at(ix).is_dir() { a.want_icon(t.at(ix).path, px, mut wanted) } }
+    for ix in first..end { a.want_entry(t.at(ix), px, mut wanted) }
 }
 
 /// The files of the columns beside the list.
@@ -29,7 +30,7 @@ priv fn App.want_beside(a: App, p: u64, mut wanted: Vec<IconAsk>) {
         let entries = a.column_entries(k.dir)
         let first = (a.column_scroll(k, entries) / ROW_H).to_u64()
         for ix in first..std.num.min(first + (k.at.h / ROW_H).to_u64() + 2, entries.len()) {
-            if !entries[ix].is_dir() { a.want_icon(entries[ix].path, a.list_icon_px(), mut wanted) }
+            a.want_entry(entries[ix], a.list_icon_px(), mut wanted)
         }
     }
 }
@@ -38,15 +39,38 @@ priv fn App.want_beside(a: App, p: u64, mut wanted: Vec<IconAsk>) {
 priv fn App.want_inspected(a: App, mut wanted: Vec<IconAsk>) {
     if a.inspector_w() == 0.0 { return }
     let .One { ix } = a.inspected_subject() else { return }
-    let e = a.tab(a.focus).entries[ix]
-    if !e.is_dir() { a.want_icon(e.path, a.tile_icon_px(), mut wanted) }
+    a.want_entry(a.tab(a.focus).entries[ix], a.tile_icon_px(), mut wanted)
+}
+
+/// The drives and folders of the sidebar, the tabs and the Home page.
+priv fn App.want_places(a: App, mut wanted: Vec<IconAsk>) {
+    if !a.has_system_folders() { return }
+    for d in a.drives { for px in [a.list_icon_px(), a.card_icon_px()] { a.want_folder(d.path, px, mut wanted) } }
+    for d in a.places { a.want_folder(d.path, a.card_icon_px(), mut wanted) }
+    for q in a.favourites { a.want_folder(q, a.card_icon_px(), mut wanted) }
+    for q in a.recent { a.want_folder(q, a.card_icon_px(), mut wanted) }
+    for p in a.panes { for t in p.tabs { if !is_special(t.path) { a.want_folder(t.path, a.list_icon_px(), mut wanted) } } }
+    for q in a.branches { a.want_folder(q, a.list_icon_px(), mut wanted) }
+    for q in a.shelf_dirs { a.want_folder(q, a.list_icon_px(), mut wanted) }
+}
+
+priv fn App.want_entry(a: App, e: Entry, px: u64, mut wanted: Vec<IconAsk>) {
+    if !e.is_dir() { a.want_icon(e.path, px, mut wanted) } else if a.has_system_folders() { a.want_folder(e.path, px, mut wanted) }
+}
+
+priv fn App.want_folder(a: App, path: str, px: u64, mut wanted: Vec<IconAsk>) {
+    a.want(IconAsk { key: a.folder_key(path, px), path: path.clone(), px, of: if a.is_landmark(path) { .Itself } else { .AnyFolder } }, mut wanted)
 }
 
 priv fn App.want_icon(a: App, path: str, px: u64, mut wanted: Vec<IconAsk>) {
     let ext = extension(path)
     if ext.is_empty() { return }
-    let key = icon_key(path, px)
-    if a.programs.asked.contains(key) { return }
-    for k in wanted { if k.key == key { return } }
-    wanted.push(IconAsk { key, path: path.clone(), px, own: has_own_icon(ext) && !is_archive_path(path) })
+    a.want(IconAsk { key: icon_key(path, px), path: path.clone(), px, of: if has_own_icon(ext) && !is_archive_path(path) { .Itself } else { .Type } }, mut wanted)
+}
+
+/// Asks for each icon once.
+priv fn App.want(a: App, move ask: IconAsk, mut wanted: Vec<IconAsk>) {
+    if a.programs.asked.contains(ask.key) { return }
+    for k in wanted { if k.key == ask.key { return } }
+    wanted.push(move ask)
 }

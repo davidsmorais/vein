@@ -2,17 +2,26 @@
 namespace vein
 
 @derive(Copy, Eq)
-pub enum Theme { Dark, Darker, Light, Omarchy }
-
-pub const THEMES: u64 = 4
-
-/// How many of them to offer. Omarchy is a Linux desktop, so the others leave that one out.
-pub fn themes() -> u64 { if std.os.linux() { THEMES } else { THEMES - 1 } }
-
-pub fn theme_at(i: u64) -> Theme {
-    let all: [Theme; 4] = [.Dark, .Darker, .Light, .Omarchy]
-    all[i]
+pub enum Theme {
+    Dark
+    Darker
+    Light
+    /// As the system looks, light or dark. Only macOS says enough about itself.
+    System
+    /// As an Omarchy desktop, which is a Linux one.
+    Omarchy
 }
+
+/// The ones to offer.
+priv fn offered_themes() -> Vec<Theme> {
+    if std.os.macos() { return [.System, .Dark, .Darker, .Light] }
+    if std.os.linux() { return [.Dark, .Darker, .Light, .Omarchy] }
+    [.Dark, .Darker, .Light]
+}
+
+pub fn themes() -> u64 { offered_themes().len() }
+
+pub fn theme_at(i: u64) -> Theme { offered_themes()[i] }
 
 /// The name shown in settings, and the one saved.
 pub fn Theme.name(t: Theme) -> str {
@@ -20,6 +29,7 @@ pub fn Theme.name(t: Theme) -> str {
         .Dark => "Dark"
         .Darker => "Darker"
         .Light => "Light"
+        .System => "System"
         .Omarchy => "Omarchy"
     }
 }
@@ -28,7 +38,7 @@ pub fn Theme.name(t: Theme) -> str {
 pub fn theme_named(name: str) -> Theme {
     for i in 0..themes() { if theme_at(i).name() == name { return theme_at(i) } }
     // Nothing was chosen yet, or it is not for this system.
-    if name.is_empty() && std.os.linux() { .Omarchy } else { .Dark }
+    if !name.is_empty() || std.os.windows() { .Dark } else if std.os.macos() { .System } else { .Omarchy }
 }
 
 @derive(Copy, Eq)
@@ -48,6 +58,10 @@ pub struct Palette {
     pub drop: u32
     /// Text on top of `accent`.
     pub on_accent: u32 = 0xffffff
+    /// Behind the selected rows, with `on_accent` over it. Without one they are `picked`.
+    pub row: Option<u32> = .None
+    /// Behind every second row.
+    pub stripe: Option<u32> = .None
 }
 
 pub fn Theme.palette(t: Theme) -> Palette {
@@ -56,17 +70,20 @@ pub fn Theme.palette(t: Theme) -> Palette {
         .Dark | .Omarchy => Palette { bg: 0x140a0c, surface: 0x1d0f12, raised: 0x2a1418, line: 0x3b1a20, text: 0xf3e3e1, muted: 0xa98a88, accent: 0xd4213d, accent_hover: 0xec3a55, picked: 0x5a1420, edge: 0x8c2434, hover: 0x2c1519, drop: 0x38101a }
         .Darker => Palette { bg: 0x040102, surface: 0x090304, raised: 0x140709, line: 0x2a1015, text: 0xeadad8, muted: 0x967b7b, accent: 0xc01a35, accent_hover: 0xdc3049, picked: 0x450d18, edge: 0x7a1c2b, hover: 0x1a090c, drop: 0x26070e }
         .Light => Palette { bg: 0xfffaf9, surface: 0xf8e9e7, raised: 0xffffff, line: 0xe6cbc9, text: 0x2a0d12, muted: 0x7a5658, accent: 0xc2152f, accent_hover: 0xa50f26, picked: 0xf5c3c8, edge: 0xd8707d, hover: 0xfbe4e3, drop: 0xf6d5d5 }
+        // Until the system says its own.
+        .System => Palette { bg: 0x1e1e1e, surface: 0x282828, raised: 0x2c2c2c, line: 0x3d3d3d, text: 0xf2f2f2, muted: 0xa6a6a6, accent: 0x0a84ff, accent_hover: 0x2a94ff, picked: 0x464646, edge: 0x464646, hover: 0x343434, drop: 0x2a2f36 }
     }
 }
 
 pub fn Palette.is_light(p: Palette) -> bool { luminance(p.bg) > 0.55 }
 
 /// The stroke colour that reads on this palette.
-pub fn Palette.stroke(p: Palette) -> str { if p.is_light() { "#54262d" } else { "#e9cfcb" } }
+pub fn Palette.stroke(p: Palette) -> str { if p.row.is_some() { hex_text(mix(p.text, p.bg, 15)) } else if p.is_light() { "#54262d" } else { "#e9cfcb" } }
 
 /// The colours to draw with: the synced Omarchy palette when that theme is
 /// chosen and one was loaded, otherwise the theme's own palette. Chosen colours go on top of either.
 pub fn App.palette(a: App) -> Palette {
+    if a.is_native() { return a.native_palette() }
     let ground = a.ground ?? a.accent
     if a.theme is .Omarchy && a.omarchy is .Some(p) { return recolored(p, if p.is_light() { .Light } else { .Dark }, a.accent, ground, a.system_accent) }
     themed(a.theme, a.accent, ground, a.system_accent)

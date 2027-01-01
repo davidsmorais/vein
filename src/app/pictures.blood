@@ -10,7 +10,8 @@ const PER_TURN: u64 = 10
 priv fn hang_pictures(mut a: App, mut sh: ui.Window, scale: f32) -> bool needs { ui.WindowHost } {
     let tint = a.icon_tint()
     let stroke = a.palette().stroke()
-    let want = "$stroke $scale $tint"
+    let accent = hex_text(a.palette().accent)
+    let want = "$stroke $scale $tint $accent ${a.is_native()}"
     let first = want != a.pictures.made_for
     let count = PER_TURN
     if first {
@@ -21,7 +22,7 @@ priv fn hang_pictures(mut a: App, mut sh: ui.Window, scale: f32) -> bool needs {
     if a.pictures.due.is_empty() { return false }
     for _ in 0..count {
         let .Some((set, ix)) = a.pictures.due.try_pop() else { break }
-        let (rgba, px) = picture(set, ix, scale, stroke, tint)
+        let (rgba, px) = picture(set, ix, scale, stroke, accent, tint)
         let old = a.pictures.of(set)[ix]
         let new = if old.is_none() { sh.upload_image(rgba, px, px) } else { sh.replace_image(old, rgba, px, px) }
         a.pictures.put(set, ix, new)
@@ -40,6 +41,7 @@ priv fn App.order_pictures(mut a: App) -> u64 {
         a.pictures.posters = Vec.filled(KINDS, none)
         a.pictures.glyphs = Vec.filled(symbols, none)
         a.pictures.marks = Vec.filled(symbols, none)
+        a.pictures.hues = Vec.filled(symbols, none)
         a.pictures.devices = Vec.filled(DEVICE_ICONS, none)
         a.pictures.device_tiles = Vec.filled(DEVICE_ICONS, none)
     }
@@ -50,7 +52,11 @@ priv fn App.order_pictures(mut a: App) -> u64 {
         due.push((.Tile, i))
     }
     for i in 0..DEVICE_ICONS { due.push((.DeviceTile, i)) }
-    for i in 0..a.pictures.symbols.len() { if !first.contains((PictureSet.Glyph, i)) { due.push((.Glyph, i)) } }
+    for i in 0..a.pictures.symbols.len() {
+        if !first.contains((PictureSet.Glyph, i)) { due.push((.Glyph, i)) }
+        // The chosen entry of a menu of macOS is white, whatever its symbol.
+        if a.is_native() && !first.contains((PictureSet.Mark, i)) { due.push((.Mark, i)) }
+    }
     for i in 0..DEVICE_ICONS { if !first.contains((PictureSet.Device, i)) { due.push((.Device, i)) } }
     for f in first { due.push(f) }
     a.pictures.due = move due
@@ -71,20 +77,22 @@ priv fn App.first_pictures(a: App) -> Vec<(PictureSet, u64)> {
     for i in 0..a.pictures.symbols.len() {
         let g = a.pictures.symbols[i]
         if marked.contains(g) { first.push((.Mark, i)) }
+        if a.is_native() && place_glyphs().contains(g) { first.push((.Hue, i)) }
         if shown.contains(g) { first.push((.Glyph, i)) }
     }
     first
 }
 
 /// The pixels of one picture and how many there are to a side.
-priv fn picture(set: PictureSet, ix: u64, scale: f32, stroke: str, tint: u32) -> (Vec<u8>, u64) {
-    let size: f32 = match set { .Icon | .Device => 20.0, .DeviceTile => 32.0, .Tile => 56.0, .Poster => 104.0, .Glyph | .Mark => 18.0 }
+priv fn picture(set: PictureSet, ix: u64, scale: f32, stroke: str, accent: str, tint: u32) -> (Vec<u8>, u64) {
+    let size: f32 = match set { .Icon | .Device => 20.0, .DeviceTile => 32.0, .Tile => 56.0, .Poster => 104.0, .Glyph | .Mark | .Hue => 18.0 }
     let px = (size * scale).to_u64()
     let rgba = match set {
         .Icon | .Tile | .Poster => icon_pixels(kind_at(ix), px)
         .Device | .DeviceTile => device_pixels(device_icon_at(ix), px)
         .Glyph => symbol_pixels(ix, px, stroke)
         .Mark => return (symbol_pixels(ix, px, "#ffffff"), px)
+        .Hue => return (symbol_pixels(ix, px, accent), px)
     }
     (if tint == NO_TINT { move rgba } else { retint_pixels(move rgba, tint) }, px)
 }
@@ -95,7 +103,7 @@ priv fn symbol_pixels(ix: u64, px: u64, stroke: str) -> Vec<u8> {
 }
 
 priv fn Pictures.of(p: Pictures, set: PictureSet) -> view Vec<ui.ImageId> from { p } {
-    match set { .Icon => p.icons, .Tile => p.tiles, .Poster => p.posters, .Glyph => p.glyphs, .Mark => p.marks, .Device => p.devices, .DeviceTile => p.device_tiles }
+    match set { .Icon => p.icons, .Tile => p.tiles, .Poster => p.posters, .Glyph => p.glyphs, .Mark => p.marks, .Hue => p.hues, .Device => p.devices, .DeviceTile => p.device_tiles }
 }
 
 priv fn Pictures.put(mut p: Pictures, set: PictureSet, ix: u64, id: ui.ImageId) {
@@ -105,6 +113,7 @@ priv fn Pictures.put(mut p: Pictures, set: PictureSet, ix: u64, id: ui.ImageId) 
         .Poster => p.posters[ix] = id
         .Glyph => p.glyphs[ix] = id
         .Mark => p.marks[ix] = id
+        .Hue => p.hues[ix] = id
         .Device => p.devices[ix] = id
         .DeviceTile => p.device_tiles[ix] = id
     }

@@ -67,6 +67,9 @@ pub struct Saved {
     pub seen_version: str = ""
 }
 
+/// What a new user starts with. A Mac has no drawing behind, as its own programs don't.
+fn first_session() -> Saved { Saved { backdrop: !std.os.macos() } }
+
 pub const MAX_RECENT: u64 = 20
 
 /// This window's list with what other windows added or removed since `base`, the list both last saw.

@@ -5,8 +5,9 @@ namespace vein
 const SIGNS: [(str, str); 3] = [("Alt", "⌥"), ("Shift", "⇧"), ("Ctrl", "⌘")]
 
 /// The keys of a command on macOS. Those of its own are bound in `mac_bindings`.
-priv fn mac_keys(c: Cmd) -> str {
+fn mac_keys(c: Cmd) -> str {
     match c {
+        .Open => "Ctrl+O"
         .Props => "Ctrl+I"
         .Rename => "Shift+Ctrl+R"
         .Trash => "Ctrl+⌫"

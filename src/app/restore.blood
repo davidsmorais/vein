@@ -23,6 +23,7 @@ priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
     a.icon_color = accent_choice(s.icon_color)
     a.pin_mark = pin_mark_named(s.pin_mark)
     a.system_accent = Nat.accent()
+    a.system_look = system_palette()
     a.window_opacity = std.num.clamp(s.window_opacity, WINDOW_OPACITY_MIN, 100u64)
     a.bg_opacity = std.num.clamp(s.bg_opacity, BG_OPACITY_MIN, 100u64)
     // Not every system can show these, see `appearance_settings`.

@@ -6,7 +6,8 @@ priv fn search_box(mut v: ui.View<Msg>, a: App, width: f32) {
     let t = a.tab(a.focus)
     let on = !t.needle.is_empty()
     let font = face(13.5, false)
-    let style = v.style(ui.Style { bg: .Some(rgb(c.bg)), border_w: 1.0, border: .Some(rgb(if on { c.accent } else { c.line })), radius: 7.0, clip_children: true })
+    let round = if a.is_native() { BAR_ITEM_H / 2.0 } else { 7.0 }
+    let style = v.style(ui.Style { bg: .Some(rgb(if a.is_native() { c.hover } else { c.bg })), border_w: 1.0, border: .Some(rgb(if on { c.accent } else { c.line })), radius: round, clip_children: true })
     let field = v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(rgb(c.text)), font, pad: ui.Insets.xy(4.0, 7.0) })
     v.row("search", ui.Box { style, w: px(width), h: px(34.0), align: .Center, pad: ui.Insets.xy(8.0, 0.0), gap: 2.0 }) { mut v =>
         v.image("g", ui.Size { w: 16.0, h: 16.0 }, a.glyph(.Search))

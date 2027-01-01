@@ -21,7 +21,7 @@ Package {
                 ld_flags: ["-pthread"]
             }
             Link { target: "macos"
-                c_sources: ["posix/core.c", "posix/listing.c", "posix/file_ops.c", "posix/verify.c", "posix/child.c", "posix/single_instance.c", "posix/update_check.c", "mac/core/core.m", "mac/core/not_here.c", "mac/files/places.m", "mac/files/copy.c", "mac/files/trash.m", "mac/files/folder_size.c", "mac/files/watch.m", "mac/desktop/appearance.m", "mac/desktop/title_bar.m", "mac/desktop/open.m", "mac/desktop/file_icon.m", "mac/desktop/clipboard.m", "mac/desktop/drag_out.m", "mac/desktop/drop_target.m", "mac/network/connect.m", "mac/network/keychain.m", "mac/setup/update.c"]
+                c_sources: ["posix/core.c", "posix/listing.c", "posix/file_ops.c", "posix/verify.c", "posix/child.c", "posix/single_instance.c", "posix/update_check.c", "mac/core/core.m", "mac/core/not_here.c", "mac/files/places.m", "mac/files/copy.c", "mac/files/trash.m", "mac/files/folder_size.c", "mac/files/watch.m", "mac/desktop/appearance.m", "mac/desktop/title_bar.m", "mac/desktop/system_colors.m", "mac/desktop/menu_bar.m", "mac/desktop/open.m", "mac/desktop/file_icon.m", "mac/desktop/clipboard.m", "mac/desktop/drag_out.m", "mac/desktop/drop_target.m", "mac/network/connect.m", "mac/network/keychain.m", "mac/setup/update.c"]
                 c_flags: ["-std=c23", "-fobjc-arc"]
                 frameworks: ["AppKit", "CoreServices", "NetFS", "Security", "UniformTypeIdentifiers"]
             }

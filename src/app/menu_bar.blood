@@ -1,0 +1,84 @@
+/// The menus at the top of the screen of a Mac. See mac/desktop/menu_bar.m for how they are written.
+namespace vein
+
+/// What goes in each menu, in order. Nothing stands for a line between groups.
+const FILE_MENU: [Option<Cmd>; 9] = [.Some(.NewTab), .Some(.NewFolder), .Some(.Open), .Some(.CloseTab), .None, .Some(.Props), .Some(.Rename), .Some(.Trash), .Some(.Terminal)]
+const VIEW_MENU: [Option<Cmd>; 9] = [.Some(.View { view: .Details }), .Some(.View { view: .Icons }), .Some(.View { view: .Large }), .Some(.View { view: .Columns }), .None, .Some(.Sidebar), .Some(.Inspector), .Some(.Dual), .Some(.Hidden)]
+const GO_MENU: [Option<Cmd>; 6] = [.Some(.Back), .Some(.Forward), .Some(.Up), .None, .Some(.Bookmark), .Some(.Refresh)]
+
+/// Where a new menu goes in the bar, counted from the one of the program.
+const FILE_PLACE: str = "1"
+const GO_PLACE: str = "4"
+
+/// The entries that the toolkit made, by what they do. It keeps the name of Close Window to itself.
+const OWN_ENTRIES: [(str, str); 11] = [("Undo", "undo:"), ("Redo", "redo:"), ("Cut", "cut:"), ("Copy", "copy:"), ("Paste", "paste:"), ("Select all", "selectAll:"), ("Hide Others", "hideOtherApplications:"), ("Show All", "unhideAllApplications:"), ("Minimize", "performMiniaturize:"), ("Zoom", "performZoom:"), ("Close All", "closeAll:")]
+
+/// The name of a command in the menus.
+priv fn menu_title(c: Cmd) -> str {
+    match c {
+        .NewTab => "New tab"
+        .NewFolder => "New folder"
+        .Open => "Open"
+        .CloseTab => "Close tab"
+        .Props => "Properties"
+        .Rename => "Rename"
+        .Trash => "Delete"
+        .Terminal => "Open in Terminal"
+        .View { view } => view.name()
+        .Sidebar => "Sidebar"
+        .Inspector => "Details panel"
+        .Dual => "Two panes"
+        .Hidden => "Hidden files"
+        .Back => "Back"
+        .Forward => "Forward"
+        .Up => "Up one folder"
+        .Bookmark => "Bookmark this folder"
+        .Refresh => "Refresh"
+        _ => ""
+    }
+}
+
+/// Words that stay small in the titles of macOS, which begin all others with a capital.
+priv fn is_small(word: str) -> bool {
+    match word {
+        "" | "in" | "of" | "the" => true
+        _ => false
+    }
+}
+
+priv fn title_case(text: str) -> str {
+    let words: Vec<str> = []
+    for w in text.split(" ") { words.push(if is_small(w) { w.clone() } else { "${std.text.upper(w[0..1])}${w[1..w.len()]}" }) }
+    std.text.join(words, " ")
+}
+
+/// The name of a command in the language of the window. Spanish has no such capitals.
+priv fn App.menu_name(a: App, text: str) -> str { if a.lang is .English { title_case(text) } else { a.t(text) } }
+
+priv fn add_words(mut out: Vec<str>, title: str, keys: str, what: str) {
+    out.push(title.clone())
+    out.push(keys.clone())
+    out.push(what.clone())
+}
+
+priv fn add_line(mut out: Vec<str>) { add_words(mut out, "", "", "") }
+
+priv fn App.add_entries(a: App, mut out: Vec<str>, entries: [Option<Cmd>]) { for e in entries { if e is .Some(c) { add_words(mut out, a.menu_name(menu_title(c)), mac_keys(c), "") } else { add_line(mut out) } } }
+
+fn App.menu_words(a: App) -> Vec<str> {
+    let out: Vec<str> = []
+    add_words(mut out, "", "menu", "hide:")
+    add_words(mut out, "${a.t("Settings")}…", mac_keys(.Settings), "")
+    add_line(mut out)
+    add_words(mut out, a.t("File"), "menu", FILE_PLACE)
+    a.add_entries(mut out, FILE_MENU)
+    add_words(mut out, a.t("View"), "menu", "toggleFullScreen:")
+    a.add_entries(mut out, VIEW_MENU)
+    add_line(mut out)
+    add_words(mut out, a.t("Go"), "menu", GO_PLACE)
+    a.add_entries(mut out, GO_MENU)
+    add_words(mut out, a.f("Hide {}", [app_name()]), "name", "hide:")
+    add_words(mut out, a.f("Quit {}", [app_name()]), "name", "cmdQuit:")
+    for i in 0..OWN_ENTRIES.len() { add_words(mut out, a.menu_name(OWN_ENTRIES[i].0), "name", OWN_ENTRIES[i].1) }
+    out
+}

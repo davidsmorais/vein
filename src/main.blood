@@ -15,7 +15,7 @@ priv fn start(move pick: Option<Pick>) -> App needs { Nat, std.sys.Env, std.sys.
     let saved = load_session()
     // A first run has nothing that is new to it.
     let updated = if saved is .Some(s) { s.seen_version != VERSION } else { false }
-    restore(mut a, saved ?? Saved {})
+    restore(mut a, saved ?? first_session())
     if picking { return a }
     a.can_update = Nat.update_can() == 1
     a.seen_version = VERSION.clone()
@@ -130,10 +130,7 @@ pub fn main() -> u8 {
                     // An answer that came before there was a window to wake is waiting.
                     Nat.wake()
                 }
-                // The system does not tell this window when its accent changes, so look again.
-                let system = Nat.accent()
-                let changed = system != a.system_accent
-                a.system_accent = system
+                let changed = a.look_at_system()
                 dress(a, mut told)
                 let want = a.cursor()
                 let info = r.window(ui.app.MAIN) ?? ui.WindowInfo {}

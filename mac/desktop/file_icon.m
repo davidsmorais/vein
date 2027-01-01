@@ -4,9 +4,14 @@
 
 #define RGBA 4
 
+// Whose icon is wanted, in step with `IconOf` in src/theme/programs/state.blood.
+#define OF_ITSELF 1u
+#define OF_ANY_FOLDER 2u
+
 // Nothing for a type that no program has told macOS about.
-static NSImage *icon_of(NSString *path, bool own) {
-    if (own && path_exists(path.fileSystemRepresentation)) return [NSWorkspace.sharedWorkspace iconForFile:path];
+static NSImage *icon_of(NSString *path, uint32_t of) {
+    if (of == OF_ANY_FOLDER) return [NSWorkspace.sharedWorkspace iconForContentType:UTTypeFolder];
+    if (of == OF_ITSELF && path_exists(path.fileSystemRepresentation)) return [NSWorkspace.sharedWorkspace iconForFile:path];
     UTType *type = path.pathExtension.length ? [UTType typeWithFilenameExtension:path.pathExtension] : nil;
     return type && !type.isDynamic ? [NSWorkspace.sharedWorkspace iconForContentType:type] : nil;
 }
@@ -20,11 +25,10 @@ static void put_plain(Blob *b, const uint8_t *pixels, size_t count) {
     }
 }
 
-// u32 side, and that many rows of RGBA pixels. With `own` the file itself is asked, otherwise only
-// its type. 0 when there is none worth showing.
-uint64_t vein_file_icon(const uint8_t *path, size_t n, uint32_t px, uint32_t own) {
+// u32 side, and that many rows of RGBA pixels. 0 when there is none worth showing.
+uint64_t vein_file_icon(const uint8_t *path, size_t n, uint32_t px, uint32_t of) {
     @autoreleasepool {
-        NSImage *icon = icon_of(text_of(path, n), own);
+        NSImage *icon = icon_of(text_of(path, n), of);
         if (!icon || !px) return 0;
         NSMutableData *pixels = [NSMutableData dataWithLength:(NSUInteger)px * px * RGBA];
         CGColorSpaceRef colors = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);

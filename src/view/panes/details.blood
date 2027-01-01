@@ -35,24 +35,35 @@ priv fn when_text(ns: i64, lang: Lang) -> str needs { std.sys.Clock } {
     friendly_date(stamp(ns, "%Y-%m-%d %H:%M"), stamp(now, "%Y-%m-%d"), stamp(now - 86_400_000_000_000, "%Y-%m-%d"), lang)
 }
 
-priv fn row_style(a: App, t: Tab, e: Entry, spot: Spot) -> ui.Style {
+/// The colours of an entry of pane `p`, selected or not.
+fn App.entry_look(a: App, p: u64, ix: u64) -> RowLook {
+    let t = a.tab(p)
+    if t.picked.contains(t.at(ix).path) { a.picked_look(p == a.focus) } else if t.tiled() { a.plain_look(0) } else { a.plain_look(ix) }
+}
+
+priv fn row_style(a: App, p: u64, ix: u64) -> ui.Style {
     let c = a.palette()
+    let t = a.tab(p)
+    let e = t.at(ix)
+    let spot: Spot = .Row { pane: p, ix }
     let picked = t.picked.contains(e.path)
+    // macOS lights up nothing under the pointer in its lists.
+    let over = a.hover == spot && a.drag is .Idle && !picked && !a.is_native()
     ui.Style {
-        bg: .Some(if picked { rgb(c.picked) } else if a.hover == spot && a.drag is .Idle { rgb(c.hover) } else { ui.Color.clear() })
+        bg: .Some(if over { rgb(c.hover) } else { a.entry_look(p, ix).back })
         border_w: 1.0
-        border: .Some(if a.target.spot == spot { rgb(c.accent) } else if t.cursor == e.path && picked { rgb(c.edge) } else { ui.Color.clear() })
+        border: .Some(if a.target.spot == spot { rgb(c.accent) } else if t.cursor == e.path && picked && !a.is_native() { rgb(c.edge) } else { ui.Color.clear() })
         radius: 5.0
         opacity: if e.hidden || a.cut.contains(e.path) { 0.5 } else { 1.0 }
     }
 }
 
 priv fn details_row(mut v: ui.View<Msg>, a: App, p: u64, ix: u64, width: f32) needs { std.sys.Clock } {
-    let c = a.palette()
     let t = a.tab(p)
     let e = t.at(ix)
     let (m, k, s) = column_widths(width)
-    let style = v.style(row_style(a, t, e, .Row { pane: p, ix }))
+    let c = a.entry_look(p, ix)
+    let style = v.style(row_style(a, p, ix))
     let font = face(13.0, false)
     v.row_ix(ix, ui.Box { h: px(ROW_H), pad: ui.Insets { left: 6.0, right: 14.0 } }) { mut v =>
         v.row("in", ui.Box { style, h: .Fill, align: .Center, pad: ui.Insets { left: 6.0, right: 2.0 } }) { mut v =>

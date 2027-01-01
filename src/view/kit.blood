@@ -45,6 +45,9 @@ priv fn box_at(mut v: ui.View<Msg>, key: str, x: f32, y: f32, w: f32, h: f32, st
     at(mut v, key, x, y) { mut v => v.rect("r", ui.Box { style: id, w: px(w), h: px(h) }) }
 }
 
+/// The large button of each system.
+const BUTTON_H: f32 = if std.os.macos() { 28.0 } else { 34.0 }
+
 priv fn push_button(mut v: ui.View<Msg>, a: App, key: str, label: str, strong: bool, move msg: Msg) {
     let c = a.palette()
     let style = v.style(ui.Style {
@@ -53,9 +56,9 @@ priv fn push_button(mut v: ui.View<Msg>, a: App, key: str, label: str, strong: b
         color: .Some(if strong { rgb(c.on_accent) } else { rgb(c.text) })
         font: ui.Font.aligned(13.0, ui.FACE_SEMIBOLD, .Center)
         radius: 7.0
-        pad: ui.Insets.xy(14.0, 8.0)
+        pad: ui.Insets.xy(14.0, (BUTTON_H - 18.0) / 2.0)
     })
-    v.button_box(key, a.t(label), .Hug, px(34.0), style, move msg)
+    v.button_box(key, a.t(label), .Hug, px(BUTTON_H), style, move msg)
 }
 
 const CHECK_SIDE: f32 = 18.0
