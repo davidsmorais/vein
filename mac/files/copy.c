@@ -14,12 +14,23 @@ void fail_put(Blob *failures, const char *path, uint32_t code) {
     blob_puts(failures, path);
 }
 
-static int on_progress(int what, int stage, copyfile_state_t state, const char *from, const char *to, void *seen) {
+typedef struct CopyWatch {
+    uint64_t seen;    // Bytes of this file told as done
+    int write_error;  // errno of a write that failed, since stopping the copy replaces it
+} CopyWatch;
+
+static int on_progress(int what, int stage, copyfile_state_t state, const char *from, const char *to, void *ctx) {
     (void)from; (void)to;
+    CopyWatch *watch = ctx;
+    // Carrying on after a failed write means trying it again, for ever when the drive is full.
+    if (what == COPYFILE_COPY_DATA && stage == COPYFILE_ERR) {
+        watch->write_error = errno;
+        return COPYFILE_QUIT;
+    }
     off_t now = 0;
     if (what == COPYFILE_COPY_DATA && stage == COPYFILE_PROGRESS && copyfile_state_get(state, COPYFILE_STATE_COPIED, &now) == 0) {
-        add_done((uint64_t)now - *(uint64_t *)seen);
-        *(uint64_t *)seen = (uint64_t)now;
+        add_done((uint64_t)now - watch->seen);
+        watch->seen = (uint64_t)now;
     }
     return vein_cancelled() ? COPYFILE_QUIT : COPYFILE_CONTINUE;
 }
@@ -30,13 +41,14 @@ static uint32_t copy_one(const char *from, const char *to) {
     struct stat st;
     if (lstat(from, &st) != 0) return error_code(errno);
     copyfile_state_t state = copyfile_state_alloc();
-    uint64_t seen = 0;
+    CopyWatch watch = {0};
     copyfile_state_set(state, COPYFILE_STATE_STATUS_CB, on_progress);
-    copyfile_state_set(state, COPYFILE_STATE_STATUS_CTX, &seen);
+    copyfile_state_set(state, COPYFILE_STATE_STATUS_CTX, &watch);
     int error = copyfile(from, to, state, COPYFILE_CLONE) == 0 ? 0 : errno;
     copyfile_state_free(state);
+    if (error && watch.write_error) error = watch.write_error;
     if (!error) {
-        if ((uint64_t)st.st_size > seen) add_done((uint64_t)st.st_size - seen);
+        if ((uint64_t)st.st_size > watch.seen) add_done((uint64_t)st.st_size - watch.seen);
         return 0;
     }
     if (error != EEXIST) unlink(to);
