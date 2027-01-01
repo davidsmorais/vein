@@ -41,7 +41,7 @@ Omavein — at [omarchy-plugin-omavein](https://github.com/davidsmorais/omarchy-
 launcher, and "Open with" for folders). Add `--set-default` to make it the
 default file explorer for folders (`xdg-mime` + `gio mime`); without sudo
 it builds wgpu-native into a user namespace and points the binary at
-`~/.local/wgpu-native` instead. It needs Blood 0.0.29, Clang 16+, and — because
+`~/.local/wgpu-native` instead. It needs Blood 0.0.30, Clang 16+, and — because
 Blood's Linux UI renderer needs it in a system include path — wgpu-native
 v29, which the script downloads and installs into `/usr/local` with sudo
 (an AUR `wgpu-native` in `/usr` works just as well). Runtime helpers are
@@ -68,7 +68,7 @@ It takes a couple of minutes.
 1. Install the tools Blood needs to build on Windows 10 or 11 (64-bit):
    - [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022) with **Desktop development with C++**. That includes the Windows SDK.
    - [LLVM](https://github.com/llvm/llvm-project/releases) 16 or newer, for `clang` and `lld-link`.
-2. Install Blood 0.0.29 from its [releases page](https://github.com/anomalyco/blood/releases). Open a new terminal and check it:
+2. Install Blood 0.0.30 from its [releases page](https://github.com/anomalyco/blood/releases). Open a new terminal and check it:
 
    ```powershell
    blood --version

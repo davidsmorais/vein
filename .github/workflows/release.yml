@@ -20,7 +20,7 @@ concurrency:
   group: release-${{ inputs.tag || github.ref_name }}
 
 env:
-  BLOOD_VERSION: "0.0.29"
+  BLOOD_VERSION: "0.0.30"
   TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:

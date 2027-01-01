@@ -26,7 +26,7 @@ done
 # --- tools ---------------------------------------------------------------
 BLOOD="$(command -v blood || echo "${HOME}/.blood/bin/blood")"
 if [ ! -x "$BLOOD" ]; then
-  echo "error: blood not found. Install Blood 0.0.29 first:" >&2
+  echo "error: blood not found. Install Blood 0.0.30 first:" >&2
   echo "  https://github.com/anomalyco/blood/releases (Linux x86_64 archive into ~/.blood)" >&2
   exit 1
 fi
