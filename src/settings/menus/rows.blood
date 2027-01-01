@@ -1,0 +1,12 @@
+/// Settings, Context menu: what the menu of files and folders offers.
+namespace vein
+
+priv fn menu_groups() -> Vec<SettingGroup> {
+    [SettingGroup { title: "Show in the menu", rows: [
+        SettingRow { id: .MenuTerminal, label: "Open in Terminal", glyph: .Terminal }
+        SettingRow { id: .MenuSystem, label: "Open in ${system_explorer()}", glyph: .Outside }
+        SettingRow { id: .MenuShelf, label: "Add to the shelf", glyph: .Shelf }
+        SettingRow { id: .MenuTags, label: "Tags", glyph: .Tag }
+        SettingRow { id: .MenuPath, label: "Copy as path", glyph: .Path }
+    ] }]
+}

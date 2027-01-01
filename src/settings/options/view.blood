@@ -1,0 +1,124 @@
+/// Drawing one setting: its symbol, its name, what it does and the control that changes it.
+namespace vein
+
+const MARK_W: f32 = 3.0
+const SYMBOL: f32 = 18.0
+const OPTION_GAP: f32 = 12.0
+
+/// The room for the name when the control stands beside it, and when it stands below.
+const LABEL_W: f32 = 430.0
+
+/// The same for a setting that its page draws, whose buttons need more of it.
+const OWN_LABEL_W: f32 = 210.0
+
+/// And for one with several values, whose words stand beside it.
+const CHOICE_LABEL_W: f32 = 340.0
+const CHOICE_W: f32 = 260.0
+
+const WIDE_LABEL_W: f32 = CARD_TEXT_W - MARK_W - SYMBOL - 3.0 * OPTION_GAP
+
+/// Where the rows below a setting start, in line with its name.
+const OPTION_INDENT: f32 = MARK_W + SYMBOL + 2.0 * OPTION_GAP
+
+const TOGGLE_W: f32 = 36.0
+const TOGGLE_H: f32 = 20.0
+const KNOB: f32 = 14.0
+
+priv fn option_row(mut v: ui.View<Msg>, a: App, r: SettingRow) {
+    match r.id.control() {
+        .Switch => switch_row(mut v, a, r)
+        .Choice(all) => choice_row(mut v, a, r, all)
+        .Text(hint) => text_row(mut v, a, r, hint)
+        .Own => own_row(mut v, a, r)
+    }
+}
+
+/// The left part that every setting shares, with `control` at the right end.
+priv fn option_line(mut v: ui.View<Msg>, a: App, r: SettingRow, label_w: f32, control: |mut ui.View<Msg>| -> ()) {
+    let c = a.palette()
+    let mark = fill(mut v, if a.is_changed(r.id) { c.accent } else { c.raised }, MARK_W / 2.0)
+    let hover = v.style(ui.Style { hover_bg: .Some(rgb(c.hover)), radius: 7.0, pad: ui.Insets.xy(0.0, 7.0) })
+    let name = ink(mut v, c.text, face(13.5, false))
+    let note = ink(mut v, c.muted, face(12.0, false))
+    v.row("line", ui.Box { style: hover, w: px(CARD_TEXT_W), gap: OPTION_GAP, align: .Center }) { mut v =>
+        v.rect("mark", ui.Box { style: mark, w: px(MARK_W), h: px(22.0) })
+        v.image("symbol", ui.Size { w: SYMBOL, h: SYMBOL }, a.glyph(r.glyph))
+        v.col("words", ui.Box { w: px(label_w), gap: 1.0 }) { mut v =>
+            v.text_box("label", a.t(r.label), px(label_w), .Hug, name)
+            if !r.note.is_empty() { v.text_box("note", a.t(r.note), px(label_w), .Hug, note) }
+        }
+        v.row("control", ui.Box { w: .Fill, align: .Center, justify: .End, gap: 6.0, pad: ui.Insets { right: 8.0 } }) { mut v => control(mut v) }
+    }
+}
+
+priv fn switch_row(mut v: ui.View<Msg>, a: App, r: SettingRow) {
+    let on = a.is_on(r.id)
+    option_line(mut v, a, r, LABEL_W) { mut v => toggle(mut v, a, on) }
+    v.on_click(.Option(.Set { id: r.id, value: if on { OFF.clone() } else { ON.clone() } }))
+    v.describe_switch(on)
+}
+
+priv fn toggle(mut v: ui.View<Msg>, a: App, on: bool) {
+    let c = a.palette()
+    let track = v.style(ui.Style { bg: .Some(rgb(if on { c.accent } else { c.line })), border_w: 1.0, border: .Some(rgb(if on { c.accent } else { c.muted })), radius: TOGGLE_H / 2.0 })
+    let knob = fill(mut v, if on { c.on_accent } else { c.muted }, KNOB / 2.0)
+    v.row("toggle", ui.Box { style: track, w: px(TOGGLE_W), h: px(TOGGLE_H), align: .Center, justify: if on { .End } else { .Start }, pad: ui.Insets.xy(3.0, 0.0) }) { mut v => v.rect("knob", ui.Box { style: knob, w: px(KNOB), h: px(KNOB) }) }
+}
+
+/// The value in use, which opens the others below it.
+priv fn choice_row(mut v: ui.View<Msg>, a: App, r: SettingRow, all: [(str, str)]) {
+    let now = a.option(r.id)
+    let open = a.panel.open == .Some(r.id)
+    let words = ""
+    for (value, label) in all { if value == now { words = label.clone() } }
+    option_line(mut v, a, r, CHOICE_LABEL_W) { mut v =>
+        line(mut v, "now", a.t(words), CHOICE_W, a.palette().text, ui.Font.aligned(12.5, ui.FACE_SEMIBOLD, .Right))
+        v.image("arrow", ui.Size { w: 12.0, h: 12.0 }, a.glyph(if open { .Less } else { .More }))
+    }
+    v.on_click(.Option(.Open { id: r.id }))
+    if !open { return }
+    v.col("choices", ui.Box { gap: 2.0, pad: ui.Insets { left: OPTION_INDENT, bottom: 6.0 } }) { mut v => for (value, label) in all { choice_line(mut v, a, r.id, value, label, value == now) } }
+}
+
+priv fn choice_line(mut v: ui.View<Msg>, a: App, id: Setting, value: str, label: str, on: bool) {
+    let c = a.palette()
+    let style = v.style(ui.Style { bg: .Some(rgb(if on { c.picked } else { c.raised })), hover_bg: .Some(rgb(c.hover)), radius: 6.0 })
+    v.row(value, ui.Box { style, w: px(WIDE_LABEL_W), h: px(28.0), align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v => line(mut v, "l", a.t(label), WIDE_LABEL_W - 20.0, c.text, face(13.0, on)) }
+    v.on_click(.Option(.Set { id, value: value.clone() }))
+    v.describe_radio(on)
+}
+
+priv fn text_row(mut v: ui.View<Msg>, a: App, r: SettingRow, hint: str) {
+    let id = r.id
+    option_line(mut v, a, r, WIDE_LABEL_W) { _ => }
+    v.row("type", ui.Box { pad: ui.Insets { left: OPTION_INDENT, bottom: 6.0 } }) { mut v => option_field(mut v, a, "text", hint, a.option(id), WIDE_LABEL_W) { move s => .Set { id, value: move s } } }
+}
+
+/// A field of the panel. `hint` shows while it is empty.
+priv fn option_field(mut v: ui.View<Msg>, a: App, key: str, hint: str, value: str, width: f32, send: |move str| -> OptionMsg) {
+    let c = a.palette()
+    let style = v.style(ui.Style { bg: .Some(rgb(c.bg)), color: .Some(rgb(if value.is_empty() { c.muted } else { c.text })), caret_ink: .Some(rgb(c.text)), border_w: 1.0, border: .Some(rgb(c.line)), pressed_border: .Some(rgb(c.accent)), radius: 7.0, pad: ui.Insets.xy(10.0, 5.0), font: face(13.0, false) })
+    v.field(key, a.t(hint), value, ui.FieldSpec { w: px(width), h: px(30.0), style }) { move s => Msg.Option(send(move s)) }
+    v.on_key(.Escape, ui.Mods {}, .Do(.Escape))
+}
+
+/// A setting whose page draws the control: beside the name, or below it when it needs the room.
+priv fn own_row(mut v: ui.View<Msg>, a: App, r: SettingRow) {
+    if !r.id.is_wide() {
+        option_line(mut v, a, r, OWN_LABEL_W) { mut v => own_control(mut v, a, r.id) }
+        return
+    }
+    option_line(mut v, a, r, WIDE_LABEL_W) { _ => }
+    v.row("own", ui.Box { align: .Center, gap: 8.0, pad: ui.Insets { left: OPTION_INDENT, bottom: 6.0 } }) { mut v => own_control(mut v, a, r.id) }
+    mixer_for(mut v, a, r.id)
+}
+
+priv fn Setting.is_wide(s: Setting) -> bool { s is .AccentColor | .GroundColor | .IconColor }
+
+priv fn own_control(mut v: ui.View<Msg>, a: App, s: Setting) {
+    match s {
+        .Language => language_choice(mut v, a)
+        .DefaultManager => manager_button(mut v, a)
+        _ => appearance_control(mut v, a, s)
+    }
+}

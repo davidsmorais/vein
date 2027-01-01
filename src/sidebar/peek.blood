@@ -1,0 +1,34 @@
+/// A hidden sidebar that comes out while the pointer is at the edge of the window.
+namespace vein
+
+/// How near the edge the pointer has to rest. The border that resizes the window takes the first
+/// pixels for itself, and the pointer is never seen there.
+const PEEK_EDGE: f32 = 18.0
+/// How far past the sidebar it may go before that hides.
+const PEEK_SLACK: f32 = 12.0
+
+const PEEK_QUICK_MS: i64 = 250
+const PEEK_SLOW_MS: i64 = 700
+const PEEK_LEAVE_MS: i64 = 350
+
+/// Whether the pointer is where it asks for the sidebar.
+pub fn App.at_side_edge(a: App, x: f32, y: f32) -> bool {
+    if !a.side_hidden || a.pick.is_some() || !a.is_changed(.SidePeek) || y < BAR_H { return false }
+    x < if a.side_out { a.side() + PEEK_SLACK } else { PEEK_EDGE }
+}
+
+/// Starts the wait for the sidebar to come out, or to go again.
+fn App.near_side(mut a: App, near: bool, mut c: ui.Cmds<Msg>) {
+    if near == a.side_near { return }
+    a.side_near = near
+    a.side_seq = a.id()
+    if near == a.side_out { return }
+    let wait = if !near { PEEK_LEAVE_MS } else if a.option(.SidePeek) == "${PEEK_QUICK_MS}" { PEEK_QUICK_MS } else { PEEK_SLOW_MS }
+    c.after(std.time.millis(wait), .SidePeek { seq: a.side_seq })
+}
+
+fn App.side_waited(mut a: App, seq: u64) {
+    if a.side_seq != seq { return }
+    a.side_out = a.side_near
+    a.fix_scroll()
+}

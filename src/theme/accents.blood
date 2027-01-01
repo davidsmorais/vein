@@ -2,46 +2,67 @@
 namespace vein
 
 @derive(Copy, Eq)
-pub enum Accent { Blood, Amber, Moss, Teal, Azure, Violet, Windows }
+pub enum Accent {
+    Blood
+    Pink
+    Amber
+    Moss
+    Teal
+    Azure
+    Violet
+    /// The one that Windows or macOS is using. It keeps the name it was first saved with.
+    Windows
+    /// Mixed by the user.
+    Custom { rgb: u32 }
+}
 
-/// The six presets, then the colour that Windows or macOS is using. It keeps the name it was first saved with.
-pub const ACCENTS: u64 = 7
+/// The presets, and then the colour of the system.
+pub const ACCENTS: u64 = 8
 
 /// How many of them to offer: a Linux desktop has none of its own.
 pub fn accents() -> u64 { if std.os.linux() { ACCENTS - 1 } else { ACCENTS } }
 
 pub fn accent_at(i: u64) -> Accent {
-    let all: [Accent; 7] = [.Blood, .Amber, .Moss, .Teal, .Azure, .Violet, .Windows]
+    let all: [Accent; 8] = [.Blood, .Pink, .Amber, .Moss, .Teal, .Azure, .Violet, .Windows]
     all[i]
 }
 
+/// The name in the window, and the one saved. A mixed colour is saved as `#rrggbb`.
 pub fn Accent.name(x: Accent) -> str {
     match x {
         .Blood => "Blood"
+        .Pink => "Pink"
         .Amber => "Amber"
         .Moss => "Moss"
         .Teal => "Teal"
         .Azure => "Azure"
         .Violet => "Violet"
         .Windows => "Windows"
+        .Custom { rgb } => hex_text(rgb)
     }
 }
 
 pub fn accent_named(name: str) -> Accent {
+    if name.starts_with("#") && hex_color(name) is .Some(rgb) { return .Custom { rgb } }
     for i in 0..ACCENTS { if accent_at(i).name() == name { return accent_at(i) } }
     .Blood
 }
+
+/// The accent of a first start: on macOS the one of the system, as its own programs have it.
+pub fn usual_accent() -> Accent { if std.os.macos() { .Windows } else { .Blood } }
 
 /// The colour to show for an accent. `system` is the accent of Windows or macOS.
 pub fn Accent.color(x: Accent, system: u32) -> u32 {
     match x {
         .Blood => 0xd4213d
+        .Pink => 0xf06aa6
         .Amber => 0xd97a0b
         .Moss => 0x3f8f3a
         .Teal => 0x0f8f8a
         .Azure => 0x2a6fdb
         .Violet => 0x8250df
         .Windows => system
+        .Custom { rgb } => rgb
     }
 }
 

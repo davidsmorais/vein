@@ -34,9 +34,14 @@ fn Tab.step(mut t: Tab, way: Way, shift: bool, ctrl: bool, r: ui.Rect) {
     t.reveal(to, r)
 }
 
+/// How soon a letter has to follow the last one to belong to the same name.
+const SAME_NAME_NS: u64 = 900_000_000
+
+fn App.still_typing(a: App, ns: u64) -> bool { !a.typed.is_empty() && ns <= a.typed_at + SAME_NAME_NS }
+
 /// Jumps to the next name starting with the letters typed in quick succession.
 fn App.jump(mut a: App, text: str, ns: u64) {
-    if ns > a.typed_at + 900_000_000 { a.typed = "" }
+    if !a.still_typing(ns) { a.typed = "" }
     a.typed_at = ns
     a.typed.push(text)
     let want = std.text.lower(a.typed)

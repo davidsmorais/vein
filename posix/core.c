@@ -20,7 +20,9 @@ extern uint64_t blood_ui_post_event(uint64_t host, uint64_t kind, uint64_t mods,
 
 static uint64_t g_host;
 static atomic_int g_wake_pending;
+// `g_done` counts in halves of a byte: with checking on, a byte is half done once it is copied.
 static atomic_uint_fast64_t g_done, g_last_wake;
+static atomic_uint g_rules;
 static atomic_int g_cancel;
 
 bool blob_put(Blob *b, const void *src, size_t n) {
@@ -95,16 +97,20 @@ void vein_wake(void) {
 void vein_wake_ack(void) { atomic_store(&g_wake_pending, 0); }
 
 void vein_progress_reset(void) { atomic_store(&g_done, 0); atomic_store(&g_cancel, 0); }
-uint64_t vein_progress_done(void) { return atomic_load(&g_done); }
+uint64_t vein_progress_done(void) { return atomic_load(&g_done) / 2; }
+void vein_work_rules(uint32_t rules) { atomic_store(&g_rules, rules); }
+bool work_rule(uint32_t rule) { return (atomic_load(&g_rules) & rule) != 0; }
 void vein_cancel(void) { atomic_store(&g_cancel, 1); }
 uint32_t vein_cancelled(void) { return atomic_load(&g_cancel) ? 1u : 0u; }
-void add_done(uint64_t bytes) {
-    atomic_fetch_add(&g_done, bytes);
+static void add_halves(uint64_t halves) {
+    atomic_fetch_add(&g_done, halves);
     uint64_t now = now_ms();
     if (now - atomic_load(&g_last_wake) <= WAKE_EVERY_MS) return;
     atomic_store(&g_last_wake, now);
     vein_wake();
 }
+void add_done(uint64_t bytes) { add_halves(work_rule(RULE_VERIFY) ? bytes : 2 * bytes); }
+void add_checked(uint64_t bytes) { add_halves(bytes); }
 
 // The working directory as a blob (path plus its NUL), empty on failure.
 uint64_t vein_cwd(void) {

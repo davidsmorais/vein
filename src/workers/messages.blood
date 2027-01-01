@@ -40,6 +40,10 @@ pub enum Req {
     Disconnect { path: str }
     /// Opens a file with the program it belongs to.
     Open { path: str }
+    /// Starts a program with its arguments.
+    Launch { command: Vec<str> }
+    /// Sends a line of text to a program that listens, or starts `command` when nobody does.
+    Message { pipe: str, text: str, command: Vec<str> }
     /// Lets the user choose a background picture.
     Pick { words: Vec<str> }
     Backdrop { path: str }

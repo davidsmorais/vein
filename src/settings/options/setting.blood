@@ -1,0 +1,143 @@
+/// Every setting: the name it is saved under, its usual value and how it is changed. What it says in
+/// the window is in the folder of its page.
+namespace vein
+
+@derive(Copy, Eq)
+pub enum Setting {
+    Language
+    RestoreTabs
+    AutoUpdate
+    Theme
+    AccentColor
+    GroundColor
+    IconColor
+    FileIcons
+    PinMark
+    WindowOpacity
+    GroundOpacity
+    HiddenFiles
+    HoverPreviews
+    FolderSizes
+    Details
+    TabsAside
+    NewTabHere
+    OutsideTabs
+    SidePeek
+    FollowFolder
+    BinInSide
+    Home
+    HomeQuick
+    HomeDrives
+    HomeNetwork
+    HomeRecent
+    DragRule
+    FastCopy
+    OnePerDrive
+    VerifyCopy
+    FastBin
+    AskBin
+    WarnExtension
+    SearchDeep
+    SearchHidden
+    MenuTerminal
+    MenuSystem
+    MenuShelf
+    MenuTags
+    MenuPath
+    DefaultManager
+    OpenFolders
+    WinE
+    FileDialogs
+    Command
+    PreviewProgram
+    PreviewMessage
+    CopyProgram
+}
+
+pub const ON: str = "on"
+pub const OFF: str = "off"
+
+/// How a setting is changed.
+pub enum Control {
+    Switch
+    /// One of several values, each with the words for it.
+    Choice(Vec<(str, str)>)
+    /// Something to type. The words show while it is empty.
+    Text(str)
+    /// Drawn by its page.
+    Own
+}
+
+/// One line of a settings page.
+pub struct SettingRow {
+    pub id: Setting
+    pub label: str
+    pub note: str = ""
+    pub glyph: Glyph
+}
+
+/// The name it is saved under and its usual value.
+pub fn Setting.saved_as(s: Setting) -> (str, str) {
+    match s {
+        .Language => ("language", "")
+        .RestoreTabs => ("restore-tabs", ON)
+        .AutoUpdate => ("auto-update", ON)
+        .Theme => ("theme", theme_named("").name())
+        .AccentColor => ("accent", usual_accent().name())
+        .GroundColor => ("ground", "")
+        .IconColor => ("icon-color", "")
+        .FileIcons => ("file-icons", ON)
+        .PinMark => ("pin-mark", pin_mark_named("").name())
+        .WindowOpacity => ("window-opacity", "100")
+        .GroundOpacity => ("ground-opacity", "100")
+        .HiddenFiles => ("hidden-files", OFF)
+        .HoverPreviews => ("hover-previews", ON)
+        .FolderSizes => ("folder-sizes", ON)
+        .Details => ("details", OFF)
+        .TabsAside => ("tabs-aside", OFF)
+        .NewTabHere => ("new-tab-here", OFF)
+        .OutsideTabs => ("outside-tabs", ON)
+        .SidePeek => ("side-peek", OFF)
+        .FollowFolder => ("follow-folder", OFF)
+        .BinInSide => ("bin-in-side", ON)
+        .Home => ("home", ON)
+        .HomeQuick => ("home-quick", ON)
+        .HomeDrives => ("home-drives", ON)
+        .HomeNetwork => ("home-network", ON)
+        .HomeRecent => ("home-recent", ON)
+        .DragRule => ("drag-rule", DRAG_BY_DRIVE)
+        .FastCopy => ("fast-copy", ON)
+        .OnePerDrive => ("one-per-drive", ON)
+        .VerifyCopy => ("verify-copy", OFF)
+        .FastBin => ("fast-bin", ON)
+        .AskBin => ("ask-bin", OFF)
+        .WarnExtension => ("warn-extension", ON)
+        .SearchDeep => ("search-deep", ON)
+        .SearchHidden => ("search-hidden", OFF)
+        .MenuTerminal => ("menu-terminal", ON)
+        .MenuSystem => ("menu-system", ON)
+        .MenuShelf => ("menu-shelf", ON)
+        .MenuTags => ("menu-tags", ON)
+        .MenuPath => ("menu-path", ON)
+        .DefaultManager => ("default-manager", OFF)
+        .OpenFolders => ("open-folders", OFF)
+        .WinE => ("win-e", OFF)
+        .FileDialogs => ("file-dialogs", OFF)
+        .Command => ("command", OFF)
+        .PreviewProgram => ("preview-program", "")
+        .PreviewMessage => ("preview-message", "")
+        .CopyProgram => ("copy-program", "")
+    }
+}
+
+pub fn Setting.control(s: Setting) -> Control {
+    match s {
+        .Language | .Theme | .AccentColor | .GroundColor | .IconColor | .FileIcons | .PinMark | .WindowOpacity | .GroundOpacity | .DefaultManager => .Own
+        .SidePeek => .Choice([(OFF, "Off"), ("250", "Quickly"), ("700", "After a moment")])
+        .DragRule => .Choice([(DRAG_BY_DRIVE, "Move on the same drive, copy to another"), (DRAG_MOVES, "Always move"), (DRAG_COPIES, "Always copy")])
+        .PreviewProgram => .Text(preview_hint())
+        .PreviewMessage => .Text("Switch|{file}")
+        .CopyProgram => .Text(if std.os.windows() { "program.exe {op} {sources} {dest}" } else { "program {op} {sources} {dest}" })
+        _ => .Switch
+    }
+}

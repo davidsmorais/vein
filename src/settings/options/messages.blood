@@ -1,0 +1,39 @@
+/// What happens in the settings panel, and where each of it goes.
+namespace vein
+
+/// What the panel shows right now. None of it is saved.
+pub struct SettingsPanel {
+    /// What is being looked for.
+    pub needle: str = ""
+    /// The setting whose choices are open.
+    pub open: Option<Setting> = .None
+    pub mixer: Option<Mixer> = .None
+}
+
+pub enum OptionMsg {
+    Set { id: Setting, value: str }
+    /// Opens the choices of a setting, or closes them.
+    Open { id: Setting }
+    Find { text: str }
+    ResetPage { page: SettingsTab }
+    Mix(MixMsg)
+}
+
+fn App.on_option(mut a: App, move m: OptionMsg, mut c: ui.Cmds<Msg>) needs { Nat } {
+    match move m {
+        .Set { id, value } => {
+            a.set_option(id, value, mut c)
+            a.panel.open = .None
+        }
+        .Open { id } => a.panel.open = if a.panel.open == .Some(id) { .None } else { .Some(id) }
+        .Find { text } => a.panel.needle = move text
+        .ResetPage { page } => a.reset_page(page, mut c)
+        .Mix(mix) => a.on_mixer(move mix)
+    }
+}
+
+/// Another page of the panel. What was open on the last one closes.
+fn App.show_settings(mut a: App, tab: SettingsTab) {
+    a.settings_tab = tab
+    a.panel = SettingsPanel {}
+}

@@ -53,6 +53,16 @@ pub fn App.target_at(a: App, x: f32, y: f32, paths: [str]) -> Target {
     Target { dest: move dest, spot: snug }
 }
 
+pub const DRAG_BY_DRIVE: str = "by-drive"
+pub const DRAG_MOVES: str = "move"
+pub const DRAG_COPIES: str = "copy"
+
+/// Whether files dragged with no key held move, by the rule in the settings.
+pub fn App.drag_moves(a: App, sources: [str], dest: str) -> bool {
+    let rule = a.option(.DragRule)
+    if rule == DRAG_BY_DRIVE { moves_by_default(sources, dest) } else { rule == DRAG_MOVES }
+}
+
 /// The usual desktop default: moving within one drive, or on Linux one top-level tree (`/home`, `/mnt`, ...), copying across trees.
 /// The native layer still falls back to copy+delete across devices, so a wrong guess here only changes the gesture.
 pub fn moves_by_default(sources: [str], dest: str) -> bool {
@@ -67,7 +77,7 @@ pub fn moves_by_default(sources: [str], dest: str) -> bool {
     true
 }
 
-priv fn top_segment(p: str) -> str {
+fn top_segment(p: str) -> str {
     let s = if p.starts_with("/") { p[1..p.len()].clone() } else { p.clone() }
     for i in 0..s.len() {
         if s.byte(i) == '/' { return s[0..i].clone() }

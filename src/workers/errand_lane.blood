@@ -10,9 +10,17 @@ pub fn errand_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>, la
                 let error = Nat.open(path, 0)
                 if error != 0 { tell(out, .Unopened { path: path.clone(), error }) }
             }
+            .Launch { command } => launch(command, out)
+            .Message { pipe, text, command } => if Nat.pipe_send(pipe, text) != 0 { launch(command, out) }
             _ => {}
         }
     }
+}
+
+priv fn launch(command: [str], out: std.sync.Channel<Note>) needs { Nat } {
+    if command.is_empty() { return }
+    let error = Nat.launch(pack_paths(command))
+    if error != 0 { tell(out, .Unopened { path: command[0].clone(), error }) }
 }
 
 /// The bit beside the kind of a drive that can be taken off this computer.

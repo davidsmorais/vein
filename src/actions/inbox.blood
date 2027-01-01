@@ -13,7 +13,7 @@ fn App.take_inbox(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
             a.open_tab(a.focus, path)
         } else if (Nat.kind(path) & 2) == 0 {
             a.say(a.f("Can't open {}: it is not there any more.", [base_name(path)]), true, mut c)
-        } else if !same_path(a.tab(a.focus).path, path) { a.open_tab(a.focus, path) }
+        } else if !a.is_on(.OutsideTabs) { a.go(a.focus, path) } else if !same_path(a.tab(a.focus).path, path) { a.open_tab(a.focus, path) }
     }
 }
 
@@ -44,5 +44,5 @@ fn App.dropped(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
     }
     a.target = Target {}
     if t.dest.is_empty() || paths.is_empty() { return }
-    a.land(paths, t.dest, d[3] == 2 || (d[3] == 0 && moves_by_default(paths, t.dest)), mut c)
+    a.land(paths, t.dest, d[3] == 2 || (d[3] == 0 && a.drag_moves(paths, t.dest)), mut c)
 }

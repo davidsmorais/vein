@@ -52,9 +52,12 @@ priv fn HomePage.section(mut h: HomePage, title: str, cards: [HomeCard], high: f
 /// The cards of a page that wide, placed from its top left corner.
 pub fn App.home_cards(a: App, width: f32) -> Vec<HomeCard> {
     let h = HomePage { width }
-    h.section(a.t("Quick access"), a.quick_cards(), 56.0)
-    for i in 0..DRIVE_KINDS { h.section(a.t(drive_kind_at(i).title()), [a.drive_card(d) for d in a.drives_of(drive_kind_at(i))], 76.0) }
-    h.section(a.t("Recent folders"), a.recent_cards(), 56.0)
+    if a.is_on(.HomeQuick) { h.section(a.t("Quick access"), a.quick_cards(), 56.0) }
+    for i in 0..DRIVE_KINDS {
+        let kind = drive_kind_at(i)
+        if a.is_on(if kind is .Network { .HomeNetwork } else { .HomeDrives }) { h.section(a.t(kind.title()), [a.drive_card(d) for d in a.drives_of(kind)], 76.0) }
+    }
+    if a.is_on(.HomeRecent) { h.section(a.t("Recent folders"), a.recent_cards(), 56.0) }
     h.cards
 }
 

@@ -20,7 +20,7 @@ priv fn path_bar(mut v: ui.View<Msg>, a: App, left: f32, width: f32) {
     let here = a.tab(a.focus).path.clone()
     let steps: Vec<(str, str)> = if is_special(here) { [(a.place_name(here), here.clone())] } else { crumbs(here) }
     // The Home page comes before the first step. A picker has none, and a narrow box no room for it.
-    let lead: f32 = if a.pick.is_none() && width > 180.0 { 28.0 + ARROW_ROOM } else { 0.0 }
+    let lead: f32 = if a.pick.is_none() && a.is_on(.Home) && width > 180.0 { 28.0 + ARROW_ROOM } else { 0.0 }
     let room = width - lead
     // Keep the innermost folders when there is no room for them all.
     let first = steps.len() - 1

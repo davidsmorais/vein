@@ -1,0 +1,17 @@
+/// Settings, General.
+namespace vein
+
+priv fn general_groups() -> Vec<SettingGroup> {
+    [SettingGroup { rows: [
+        SettingRow { id: .Language, label: "Language", glyph: .Globe }
+        SettingRow { id: .RestoreTabs, label: "Continue where I left off", note: "Open the tabs of the last time. Off: start with a new tab.", glyph: .Clock }
+    ] }]
+}
+
+priv fn language_choice(mut v: ui.View<Msg>, a: App) {
+    for i in 0..LANGS {
+        let l = lang_at(i)
+        push_button(mut v, a, "l$i", l.name(), l == a.lang, .Speak { lang: l })
+        v.describe_radio(l == a.lang)
+    }
+}

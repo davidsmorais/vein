@@ -45,7 +45,7 @@ priv fn drag_badge(mut v: ui.View<Msg>, a: App) {
     let c = a.palette()
     let .Files { paths, x, y } = a.drag else { return }
     let what = if paths.len() == 1 { base_name(paths[0]) } else { a.items(paths.len()) }
-    let text = if a.target.dest.is_empty() { what } else { a.f(if moves_by_default(paths, a.target.dest) { "Move {} to {}" } else { "Copy {} to {}" }, [what, a.place_name(a.target.dest)]) }
+    let text = if a.target.dest.is_empty() { what } else { a.f(if a.drag_moves(paths, a.target.dest) { "Move {} to {}" } else { "Copy {} to {}" }, [what, a.place_name(a.target.dest)]) }
     let hold = v.style(ui.Style { overlay: true, blocks_input: false })
     let card = v.style(ui.Style { bg: .Some(rgb(c.raised)), border_w: 1.0, border: .Some(rgb(c.accent)), radius: 7.0, color: .Some(rgb(c.text)), font: face(12.5, false), pad: ui.Insets.xy(10.0, 7.0) })
     let short = elide(mut v, text, face(12.5, false), 320.0)
@@ -70,6 +70,7 @@ priv fn notice(mut v: ui.View<Msg>, a: App) {
                 let part = if a.job_total == 0 { 0.0 } else { std.num.clamp(a.job_done.to_f32() / a.job_total.to_f32(), 0.0, 1.0) }
                 v.col("c", ui.Box { w: px(290.0), gap: 6.0 }) { mut v =>
                     line(mut v, "t", a.job_label, 290.0, c.text, font)
+                    if a.jobs > 1 { line(mut v, "more", a.f("and {} more", ["${a.jobs - 1}"]), 290.0, c.muted, face(11.5, false)) }
                     if a.job_total > 0 {
                         v.row("bar", ui.Box { style: track, h: px(4.0) }) { mut v => v.rect("f", ui.Box { style: full, w: px(290.0 * part), h: px(4.0) }) }
                         line(mut v, "n", a.f("{} of {}", [size_text(a.job_done), size_text(a.job_total)]), 290.0, c.muted, face(11.5, false))

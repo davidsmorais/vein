@@ -1,0 +1,42 @@
+/// Commands for other programs, as they are typed in the settings: `program.exe {file}`.
+namespace vein
+
+/// The words of a template. Double quotes keep spaces together.
+pub fn template_words(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let (word, quoted, begun) = ("", false, false)
+    for ch in text.chars() {
+        if ch == '"' {
+            quoted = !quoted
+            begun = true
+            continue
+        }
+        if ch == ' ' && !quoted {
+            if begun { out.push(std.mem.take(mut word)) }
+            begun = false
+            continue
+        }
+        word.push_char(ch)
+        begun = true
+    }
+    if begun { out.push(move word) }
+    out
+}
+
+/// The program and its arguments. Each name in braces gives way to its values: inside a word to the
+/// first of them, and as a word of its own to all. Paths are never split or read as anything else.
+pub fn fill_template(text: str, values: [(str, Vec<str>)]) -> Vec<str> {
+    let out: Vec<str> = []
+    for word in template_words(text) {
+        let whole = false
+        let filled = word.clone()
+        for (name, all) in values {
+            if word == name {
+                whole = true
+                for one in all { out.push(one.clone()) }
+            } else if !all.is_empty() { filled = filled.replace(name, all[0]) }
+        }
+        if !whole { out.push(move filled) }
+    }
+    out
+}

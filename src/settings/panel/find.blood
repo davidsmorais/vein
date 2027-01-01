@@ -1,0 +1,29 @@
+/// Looking for a setting by its words, over all pages.
+namespace vein
+
+priv fn App.says(a: App, text: str, needle: str) -> bool { std.text.lower(a.t(text)).contains(needle) || std.text.lower(text).contains(needle) }
+
+/// The settings of a page whose words hold `needle`, or all of them when the name of the page does.
+priv fn App.found_on(a: App, t: SettingsTab, needle: str) -> Vec<SettingRow> {
+    let whole = a.says(t.name(), needle)
+    [r.clone() for r in t.rows() if whole || a.says(r.label, needle) || a.says(r.note, needle)]
+}
+
+priv fn found_settings(mut v: ui.View<Msg>, a: App) {
+    let needle = std.text.lower(a.panel.needle.trim().clone())
+    let none = true
+    for i in 0..SETTINGS_TABS {
+        let t = settings_tab_at(i)
+        let rows = a.found_on(t, needle)
+        // The pages that draw themselves are found by their name.
+        if rows.is_empty() && !a.says(t.name(), needle) { continue }
+        none = false
+        v.col("f$i", ui.Box { gap: 2.0 }) { mut v =>
+            v.row("where", ui.Box { h: px(36.0), align: .Center }) { mut v => push_button(mut v, a, "page", t.name(), false, .ShowSettings { tab: t }) }
+            setting_groups(mut v, a, [SettingGroup { rows: move rows }])
+        }
+    }
+    if !none { return }
+    let quiet = ink(mut v, a.palette().muted, face(13.0, false))
+    v.text("none", a.t("No setting has those words."), quiet)
+}

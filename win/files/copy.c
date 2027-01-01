@@ -1,4 +1,5 @@
 // Copying, several files at a time. Nothing here ever writes over a file.
+#include "copy.h"
 #include "tree.h"
 #include <stdlib.h>
 #include <string.h>
@@ -7,53 +8,84 @@
 #define LARGE (64ull * 1024 * 1024)
 #define LINKED_FOLDER 9002u // ERR_LINK in errors.blood
 
+// In halves of a byte: with checking on, a byte is half done once it is copied.
 static volatile LONG64 g_done;
+static volatile LONG g_rules = RULE_FAST_COPY | RULE_FAST_BIN;
 static volatile LONG g_cancel;
 static volatile LONG64 g_last_wake;
 
-// Two large files at once only take turns at the same disk.
-static SRWLOCK g_large = SRWLOCK_INIT;
+// Two large files at once only take turns at the same disk, so each drive letter they land on has a
+// lock. The last one is for places without a letter.
+static SRWLOCK g_large[27]; // all zero is how they begin
+
+static SRWLOCK *large_lock(const wchar_t *path) {
+    if (!wcsncmp(path, L"\\\\?\\", 4)) path += 4;
+    wchar_t letter = (wchar_t)towupper(path[0]);
+    return &g_large[path[1] == L':' && letter >= L'A' && letter <= L'Z' ? letter - L'A' : 26];
+}
+
+void vein_work_rules(uint32_t rules) { InterlockedExchange(&g_rules, (LONG)rules); }
+bool work_rule(uint32_t rule) { return ((uint32_t)g_rules & rule) != 0; }
 
 void vein_progress_reset(void) {
     InterlockedExchange64(&g_done, 0);
     InterlockedExchange(&g_cancel, 0);
 }
-uint64_t vein_progress_done(void) { return (uint64_t)InterlockedCompareExchange64(&g_done, 0, 0); }
+uint64_t vein_progress_done(void) { return (uint64_t)InterlockedCompareExchange64(&g_done, 0, 0) / 2; }
 void vein_cancel(void) { InterlockedExchange(&g_cancel, 1); }
 uint32_t vein_cancelled(void) { return (uint32_t)InterlockedCompareExchange(&g_cancel, 0, 0); }
 volatile LONG *cancel_flag(void) { return &g_cancel; }
 
-static void add_done(uint64_t bytes) {
-    InterlockedAdd64(&g_done, (LONG64)bytes);
+static void add_halves(uint64_t halves) {
+    InterlockedAdd64(&g_done, (LONG64)halves);
     LONG64 now = (LONG64)GetTickCount64(), last = g_last_wake;
     if (now - last > 80 && InterlockedCompareExchange64(&g_last_wake, now, last) == last) vein_wake();
 }
 
+static void add_copied(uint64_t bytes, bool checked) { add_halves(checked ? bytes : 2 * bytes); }
+void add_checked(uint64_t bytes) { add_halves(bytes); }
+
+typedef struct CopyWatch { uint64_t seen; bool checked; } CopyWatch;
+
 static DWORD CALLBACK on_progress(LARGE_INTEGER total, LARGE_INTEGER moved, LARGE_INTEGER ss, LARGE_INTEGER sm,
                                   DWORD stream, DWORD reason, HANDLE src, HANDLE dst, LPVOID ctx) {
     (void)total; (void)ss; (void)sm; (void)stream; (void)reason; (void)src; (void)dst;
-    uint64_t *seen = ctx, now = (uint64_t)moved.QuadPart;
-    if (now > *seen) {
-        add_done(now - *seen);
-        *seen = now;
+    CopyWatch *watch = ctx;
+    uint64_t now = (uint64_t)moved.QuadPart;
+    if (now > watch->seen) {
+        add_copied(now - watch->seen, watch->checked);
+        watch->seen = now;
     }
     return g_cancel ? PROGRESS_CANCEL : PROGRESS_CONTINUE;
 }
 
 // A cancelled or failed copy leaves no partial file behind.
-static uint32_t copy_one(const wchar_t *from, const wchar_t *to, uint64_t size) {
+static uint32_t copy_bytes(const wchar_t *from, const wchar_t *to, uint64_t size, bool checked) {
     DWORD flags = COPY_FILE_FAIL_IF_EXISTS | COPY_FILE_COPY_SYMLINK;
     if (size <= SMALL) {
         if (!CopyFileExW(from, to, NULL, NULL, NULL, flags)) return blood_err(GetLastError());
-        add_done(size);
+        add_copied(size, checked);
         return 0;
     }
-    uint64_t seen = 0;
-    if (size >= LARGE) AcquireSRWLockExclusive(&g_large);
-    BOOL ok = CopyFileExW(from, to, on_progress, &seen, NULL, flags);
-    uint32_t err = ok ? 0 : blood_err(GetLastError());
-    if (size >= LARGE) ReleaseSRWLockExclusive(&g_large);
+    CopyWatch watch = {.checked = checked};
+    return CopyFileExW(from, to, on_progress, &watch, NULL, flags) ? 0 : blood_err(GetLastError());
+}
+
+static uint32_t copy_one(const wchar_t *from, const wchar_t *to, uint64_t size) {
+    bool checked = work_rule(RULE_VERIFY);
+    SRWLOCK *turn = size >= LARGE ? large_lock(to) : NULL;
+    if (turn) AcquireSRWLockExclusive(turn);
+    uint32_t err = copy_bytes(from, to, size, checked);
+    if (!err && checked) err = verify_copy(from, to);
+    if (turn) ReleaseSRWLockExclusive(turn);
     return err;
+}
+
+// How many threads to copy with between two places.
+static unsigned copy_threads(const wchar_t *from, const wchar_t *to) {
+    if (!work_rule(RULE_FAST_COPY)) return 1;
+    unsigned a = tree_threads(from), b = tree_threads(to);
+    return a < b ? a : b;
 }
 
 uint32_t vein_copy_file(const uint8_t *from, size_t fn, const uint8_t *to, size_t tn) {
@@ -87,8 +119,7 @@ uint64_t vein_copy_tree(const uint8_t *from, size_t fn, const uint8_t *to, size_
     if (f && t && out) {
         static const TreeJob job = {.enter = make_folder, .file = copy_into, .stop = &g_cancel};
         Tree tree = {.job = &job};
-        unsigned a = tree_threads(f), b = tree_threads(t);
-        tree_walk(&tree, f, t, a < b ? a : b);
+        tree_walk(&tree, f, t, copy_threads(f, t));
         *out = tree.failures;
     }
     free(f);
@@ -134,7 +165,7 @@ uint64_t vein_copy_files(const uint8_t *pairs, size_t n) {
             at += len + 1;
         }
         HANDLE all[16];
-        unsigned x = b.from[0] ? tree_threads(b.from[0]) : 1, y = b.to[0] ? tree_threads(b.to[0]) : 1, want = x < y ? x : y, made = 0;
+        unsigned want = b.from[0] && b.to[0] ? copy_threads(b.from[0], b.to[0]) : 1, made = 0;
         while (made + 1 < want && made + 1 < (unsigned)b.count && made < 15 && (all[made] = CreateThread(NULL, 0, copy_batch, &b, 0, NULL))) made++;
         copy_batch(&b);
         if (made) WaitForMultipleObjects(made, all, TRUE, INFINITE);

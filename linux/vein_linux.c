@@ -203,7 +203,7 @@ static uint32_t copy_one(const char *from, const char *to) {
     close(in);
     if (close(out) != 0 && !err) err = (uint32_t)errno;
     if (err) unlink(to); // never leave a partial file behind
-    return err;
+    return !err && work_rule(RULE_VERIFY) ? verify_copy(from, to) : err;
 }
 
 // Never overwrites. A cancelled copy leaves no partial file behind.

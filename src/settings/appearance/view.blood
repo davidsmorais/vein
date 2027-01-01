@@ -1,10 +1,56 @@
-/// Settings, Appearance: theme, colours and opacity.
+/// Settings, Appearance: theme, colours, icons and opacity.
 namespace vein
 
-/// One dot per colour, the one of the system with a light square in it. All but the accent can also be
+priv fn appearance_groups() -> Vec<SettingGroup> {
+    let groups: Vec<SettingGroup> = [
+        SettingGroup { rows: [
+            SettingRow { id: .Theme, label: "Theme", glyph: .Large }
+            SettingRow { id: .AccentColor, label: "Accent color", note: "The last button mixes a color of your own.", glyph: .Palette }
+            SettingRow { id: .GroundColor, label: "Background color", glyph: .Palette }
+            SettingRow { id: .IconColor, label: "Icon color", glyph: .Palette }
+        ] }
+        SettingGroup { title: "Icons", rows: [
+            SettingRow { id: .FileIcons, label: "File icons", glyph: .Document }
+            SettingRow { id: .PinMark, label: "Favourites mark", glyph: .Star }
+        ] }
+    ]
+    if std.os.linux() { return groups }
+    let sheer: Vec<SettingRow> = [SettingRow { id: .WindowOpacity, label: "Window opacity", glyph: .Large }]
+    // Only Windows can show what is behind the window.
+    if std.os.windows() { sheer.push(SettingRow { id: .GroundOpacity, label: "Background opacity", glyph: .Large }) }
+    groups.push(SettingGroup { title: "Opacity", rows: move sheer })
+    groups
+}
+
+/// The part of the window that a colour setting is about.
+priv fn part_of(s: Setting) -> Part { if s is .GroundColor { .Background } else if s is .IconColor { .Icons } else { .Accent } }
+
+priv fn appearance_control(mut v: ui.View<Msg>, a: App, s: Setting) {
+    let c = a.palette()
+    match s {
+        .Theme => for i in 0..themes() {
+            let t = theme_at(i)
+            push_button(mut v, a, "t$i", t.name(), t == a.theme, .Paint { theme: t })
+            v.describe_radio(t == a.theme)
+        }
+        .AccentColor | .GroundColor | .IconColor => swatches(mut v, a, part_of(s))
+        .FileIcons => {
+            choice_button(mut v, a, "programs", "Of their programs", a.programs.on, .ProgramIcons { on: true })
+            choice_button(mut v, a, "drops", "Blood drops", !a.programs.on, .ProgramIcons { on: false })
+        }
+        .PinMark => for i in 0..PIN_MARKS {
+            let m = pin_mark_at(i)
+            choice_button(mut v, a, "m$i", m.name(), m == a.pin_mark, .PinMark { mark: m })
+        }
+        .WindowOpacity => opacity_slider(mut v, c, "window", a.window_opacity, WINDOW_OPACITY_MIN, true)
+        .GroundOpacity => opacity_slider(mut v, c, "bg", a.bg_opacity, BG_OPACITY_MIN, false)
+        _ => {}
+    }
+}
+
+/// One dot per colour, then the favourites and the button that mixes one. All but the accent can also be
 /// left to follow the accent.
 priv fn swatches(mut v: ui.View<Msg>, a: App, part: Part) {
-    let c = a.palette()
     let chosen: Option<Accent> = match part {
         .Accent => .Some(a.accent)
         .Background => a.ground
@@ -14,51 +60,37 @@ priv fn swatches(mut v: ui.View<Msg>, a: App, part: Part) {
         push_button(mut v, a, "auto", "Auto", chosen.is_none(), .Tint { part, color: .None })
         v.describe_radio(chosen.is_none())
     }
-    for i in 0..accents() {
-        let x = accent_at(i)
-        let on = chosen == .Some(x)
-        let dot = v.style(ui.Style { bg: .Some(rgb(shade(a.theme, x, a.system_accent))), border_w: if on { 2.0 } else { 0.0 }, border: .Some(rgb(c.text)), radius: 12.0 })
-        let mark = fill(mut v, 0xffffff, 1.0)
-        v.row("a$i", ui.Box { style: dot, w: px(24.0), h: px(24.0), align: .Center, justify: .Center }) { mut v =>
-            if x == .Windows { v.rect("w", ui.Box { style: mark, w: px(8.0), h: px(8.0) }) }
-        }
-        v.describe_radio(on)
-        v.on_click(.Tint { part, color: .Some(x) })
+    for i in 0..accents() { swatch(mut v, a, "a$i", part, a.preset(i), chosen) }
+    let own = a.favourite_colors()
+    if !own.is_empty() {
+        let rule = fill(mut v, a.palette().line, 0.0)
+        v.rect("rule", ui.Box { style: rule, w: px(1.0), h: px(20.0) })
     }
+    for i in 0..own.len() { swatch(mut v, a, "f$i", part, own[i], chosen) }
+    mix_button(mut v, a, part)
 }
 
-priv fn appearance_settings(mut v: ui.View<Msg>, a: App) {
+/// The one of the system has a light square in it.
+priv fn swatch(mut v: ui.View<Msg>, a: App, key: str, part: Part, x: Accent, chosen: Option<Accent>) {
+    let on = chosen == .Some(x)
+    let dot = v.style(ui.Style { bg: .Some(rgb(shade(a.theme, x, a.system_accent))), border_w: if on { 2.0 } else { 0.0 }, border: .Some(rgb(a.palette().text)), radius: 12.0 })
+    let mark = fill(mut v, 0xffffff, 1.0)
+    v.row(key, ui.Box { style: dot, w: px(24.0), h: px(24.0), align: .Center, justify: .Center }) { mut v =>
+        if x == .Windows { v.rect("w", ui.Box { style: mark, w: px(8.0), h: px(8.0) }) }
+    }
+    v.describe_radio(on)
+    v.on_click(.Tint { part, color: .Some(x) })
+}
+
+/// Opens the mixer. It shows the colour in use when that one is not in the row.
+priv fn mix_button(mut v: ui.View<Msg>, a: App, part: Part) {
     let c = a.palette()
-    setting(mut v, a, "lang", "Language") { mut v =>
-        for i in 0..LANGS {
-            let l = lang_at(i)
-            push_button(mut v, a, "l$i", l.name(), l == a.lang, .Speak { lang: l })
-            v.describe_radio(l == a.lang)
-        }
+    let open = a.panel.mixer is .Some(m) && m.part == part
+    let style = v.style(ui.Style { bg: .Some(rgb(if open { c.picked } else { c.line })), hover_bg: .Some(rgb(c.picked)), border_w: 1.0, border: .Some(rgb(if open { c.accent } else { c.line })), radius: 12.0 })
+    v.row("mix", ui.Box { style, w: .Hug, h: px(24.0), align: .Center, gap: 6.0, pad: ui.Insets.xy(9.0, 0.0) }) { mut v =>
+        v.image("g", ui.Size { w: 13.0, h: 13.0 }, a.glyph(.Palette))
+        line(mut v, "l", "RGB", 30.0, c.text, face(12.0, true))
     }
-    setting(mut v, a, "theme", "Theme") { mut v =>
-        for i in 0..themes() {
-            let t = theme_at(i)
-            push_button(mut v, a, "t$i", t.name(), t == a.theme, .Paint { theme: t })
-            v.describe_radio(t == a.theme)
-        }
-    }
-    setting(mut v, a, "accent", "Accent color") { mut v => swatches(mut v, a, .Accent) }
-    setting(mut v, a, "ground", "Background color") { mut v => swatches(mut v, a, .Background) }
-    setting(mut v, a, "icons", "Icon color") { mut v => swatches(mut v, a, .Icons) }
-    setting(mut v, a, "files", "File icons") { mut v =>
-        choice_button(mut v, a, "programs", "Of their programs", a.programs.on, .ProgramIcons { on: true })
-        choice_button(mut v, a, "drops", "Blood drops", !a.programs.on, .ProgramIcons { on: false })
-    }
-    setting(mut v, a, "pins", "Favourites mark") { mut v =>
-        for i in 0..PIN_MARKS {
-            let m = pin_mark_at(i)
-            choice_button(mut v, a, "m$i", m.name(), m == a.pin_mark, .PinMark { mark: m })
-        }
-    }
-    if std.os.linux() { return }
-    setting(mut v, a, "solid", "Window opacity") { mut v => opacity_slider(mut v, c, "window", a.window_opacity, WINDOW_OPACITY_MIN, true) }
-    // Only Windows can show what is behind the window.
-    if !std.os.windows() { return }
-    setting(mut v, a, "sheer", "Background opacity") { mut v => opacity_slider(mut v, c, "bg", a.bg_opacity, BG_OPACITY_MIN, false) }
+    v.describe_switch(open)
+    v.on_click(.Option(.Mix(.Toggle { part })))
 }

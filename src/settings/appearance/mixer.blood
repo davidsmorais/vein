@@ -1,0 +1,139 @@
+/// Mixing a colour of one's own from red, green and blue, and keeping it among the others.
+namespace vein
+
+pub struct Mixer {
+    pub part: Part
+    /// The place in the row of colours that the mixing started from.
+    pub from: Option<Swatch>
+    /// The colour as typed, which may not be a whole one yet.
+    pub text: str
+}
+
+pub enum MixMsg {
+    /// Opens the mixer below a part, or closes it.
+    Toggle { part: Part }
+    To { rgb: u32 }
+    Type { text: str }
+    /// Adds the colour to the favourites.
+    Keep
+    /// Puts the colour where the mixing started from.
+    Change
+    /// Gives a preset its own colour back, or takes a favourite off the row.
+    Undo
+}
+
+/// The colour in use for a part, which follows the accent unless it was chosen.
+pub fn App.part_color(a: App, part: Part) -> Accent {
+    match part {
+        .Accent => a.accent
+        .Background => a.ground ?? a.accent
+        .Icons => a.icon_color ?? a.accent
+    }
+}
+
+fn App.tint(mut a: App, part: Part, color: Option<Accent>) {
+    match part {
+        .Accent => a.accent = color ?? usual_accent()
+        .Background => a.ground = color
+        .Icons => a.icon_color = color
+    }
+    a.dirty = true
+}
+
+/// A colour of the row was chosen. An open mixer goes on from there.
+fn App.choose_tint(mut a: App, part: Part, color: Option<Accent>) {
+    a.tint(part, color)
+    if a.panel.mixer.is_some() { a.panel.mixer = .Some(a.mixer_at(part)) }
+}
+
+priv fn App.mixer_at(a: App, part: Part) -> Mixer {
+    let now = a.part_color(part)
+    Mixer { part, from: a.swatch_of(now), text: hex_text(now.color(a.system_accent)) }
+}
+
+fn App.on_mixer(mut a: App, move m: MixMsg) {
+    if m is .Toggle { part } {
+        let open = a.panel.mixer is .Some(now) && now.part == part
+        a.panel.mixer = if open { .None } else { .Some(a.mixer_at(part)) }
+        return
+    }
+    let .Some(mixer) = std.mem.replace(mut a.panel.mixer, .None) else { return }
+    let now = a.part_color(mixer.part)
+    match move m {
+        .Toggle { .. } => {}
+        .To { rgb } => {
+            a.tint(mixer.part, .Some(.Custom { rgb }))
+            mixer.text = hex_text(rgb)
+        }
+        .Type { text } => {
+            if hex_color(text) is .Some(rgb) { a.tint(mixer.part, .Some(.Custom { rgb })) }
+            mixer.text = move text
+        }
+        .Keep => {
+            a.add_favourite_color(now)
+            mixer.from = a.swatch_of(now)
+        }
+        .Change => if mixer.from is .Some(s) { a.change_swatch(s, now) }
+        .Undo => {
+            if mixer.from is .Some(.Preset { ix }) { a.change_swatch(.Preset { ix }, accent_at(ix)) }
+            if mixer.from is .Some(.Favourite { ix }) { a.drop_favourite_color(ix) }
+            mixer = a.mixer_at(mixer.part)
+        }
+    }
+    a.panel.mixer = .Some(move mixer)
+}
+
+const CHANNEL_MAX: u32 = 255
+
+/// A channel of a colour: its name, and how far to the left its bits are.
+priv fn channels() -> [(str, u32); 3] { [("Red", 16), ("Green", 8), ("Blue", 0)] }
+
+/// The mixer, when it is open for the part that a setting is about.
+priv fn mixer_for(mut v: ui.View<Msg>, a: App, s: Setting) {
+    let .Some(m) = a.panel.mixer else { return }
+    if part_of(s) != m.part { return }
+    let c = a.palette()
+    let now = a.part_color(m.part)
+    let rgb = now.color(a.system_accent)
+    let card = v.style(ui.Style { bg: .Some(rgb_color(c.bg)), radius: 9.0, pad: ui.Insets.all(12.0) })
+    let sample = fill(mut v, rgb, 8.0)
+    v.row("mixer", ui.Box { pad: ui.Insets { left: OPTION_INDENT, bottom: 8.0 } }) { mut v =>
+        v.col("card", ui.Box { style: card, w: px(WIDE_LABEL_W), gap: 8.0 }) { mut v =>
+            v.row("mix", ui.Box { gap: 16.0, align: .Center }) { mut v =>
+                v.rect("sample", ui.Box { style: sample, w: px(76.0), h: px(76.0) })
+                v.col("channels", ui.Box { gap: 2.0 }) { mut v => for (name, shift) in channels() { channel_slider(mut v, a, name, shift, rgb) } }
+                option_field(mut v, a, "hex", "#rrggbb", m.text, 110.0) { move s => .Mix(.Type { text: move s }) }
+            }
+            mixer_buttons(mut v, a, m, now)
+        }
+    }
+}
+
+priv fn rgb_color(c: u32) -> ui.Color { ui.Color.from_rgb(c, 1.0) }
+
+priv fn channel_slider(mut v: ui.View<Msg>, a: App, name: str, shift: u32, rgb: u32) {
+    let c = a.palette()
+    let value = (rgb >> shift) & CHANNEL_MAX
+    let rest = rgb & (0xffffff ^ (CHANNEL_MAX << shift))
+    v.row(name, ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+        line(mut v, "l", a.t(name), 48.0, c.muted, face(12.5, false))
+        slider(mut v, c, "track", CHANNEL_MAX << shift, value.to_f32() / CHANNEL_MAX.to_f32()) { part =>
+            let to = (part * CHANNEL_MAX.to_f32() + 0.5).to_u64().to_u32()
+            if to == value { .None } else { .Some(Msg.Option(.Mix(.To { rgb: rest | (to << shift) }))) }
+        }
+        line(mut v, "n", "$value", 32.0, c.text, face(12.5, false))
+    }
+}
+
+priv fn mixer_buttons(mut v: ui.View<Msg>, a: App, m: Mixer, now: Accent) {
+    let full = a.favourite_colors().len() == MAX_FAVOURITE_COLORS
+    let known = a.swatch_of(now).is_some()
+    v.row("go", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+        if !known && !full { push_button(mut v, a, "keep", "Add to favourite colors", true, .Option(.Mix(.Keep))) }
+        if m.from is .Some(s) {
+            if a.swatch_color(s) != now { push_button(mut v, a, "change", "Change the color it came from", false, .Option(.Mix(.Change))) }
+            if s is .Favourite { .. } { push_button(mut v, a, "undo", "Remove from favourites", false, .Option(.Mix(.Undo))) } else if a.swatch_changed(s) { push_button(mut v, a, "undo", "Usual color", false, .Option(.Mix(.Undo))) }
+        }
+        if !known && full { line(mut v, "full", a.t("There is room for three favourite colors."), 320.0, a.palette().muted, face(12.5, false)) }
+    }
+}

@@ -4,21 +4,25 @@ namespace vein
 /// The index of the whole computer takes memory, so it goes when nobody has used it for this long.
 const INDEX_IDLE_S: i64 = 300
 
+/// Whether a tab lists hidden files: always, or only while it is searched.
+fn App.hidden_in(a: App, p: u64, ix: u64) -> bool { a.hidden || (a.panes[p].tabs[ix].searching() && a.is_on(.SearchHidden)) }
+
 /// Filters this folder at once and looks below it after a short pause in typing.
 pub fn App.search(mut a: App, text: str, mut c: ui.Cmds<Msg>) {
     let p = a.focus
     let seq = a.id()
-    let hidden = a.hidden
+    let deep = a.is_on(.SearchDeep)
     a.look.state = .Off
     let at = a.panes[p].active
+    a.panes[p].tabs[at].needle = text.clone()
+    let hidden = a.hidden_in(p, at)
     a.edit(p, at) { mut t =>
-        t.needle = text.clone()
         t.clear_hits()
         t.find_seq = seq
         t.scroll = 0.0
         t.rebuild(hidden)
-        // There is nothing below the files of a tag.
-        t.finding = t.searching() && !is_tag(t.path)
+        // There is nothing below the files of a tag, and nothing but what is below the Home page.
+        t.finding = t.searching() && !is_tag(t.path) && (deep || is_home(t.path))
     }
     if is_home(a.tab(p).path) {
         a.index_seq = seq

@@ -22,7 +22,7 @@ pub const SIDE_TOP: f32 = 6.0
 pub const ARROW_W: f32 = 18.0
 
 /// The width it takes now: nothing while it is hidden. A picker always shows it.
-pub fn App.side(a: App) -> f32 { if a.side_hidden && a.pick.is_none() { 0.0 } else { std.num.max(std.num.min(a.side_w, a.w - 400.0), SIDE_MIN) } }
+pub fn App.side(a: App) -> f32 { if a.side_hidden && !a.side_out && a.pick.is_none() { 0.0 } else { std.num.max(std.num.min(a.side_w, a.w - 400.0), SIDE_MIN) } }
 
 pub fn App.resize_side(mut a: App, w: f32) {
     a.side_w = std.num.clamp(w, SIDE_MIN, std.num.clamp(a.w - 400.0, SIDE_MIN, SIDE_MAX))

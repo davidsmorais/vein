@@ -59,7 +59,7 @@ taskbar jump list.
 
 Download `VeinExplorer.exe` from the [latest release](https://github.com/davidsmorais/vein/releases/latest) and run it, on Windows 10 or 11 (64-bit). For Linux, see above. It runs on its own, so you can move it anywhere and pin it to the taskbar. It is not code-signed, so Windows may warn you the first time.
 
-For the `vein` command in PowerShell or cmd, open **Settings > Files** and choose **Make default**: that adds VeinExplorer to your user `PATH` as `vein` (a small `vein.cmd` in `%LOCALAPPDATA%\VeinExplorer\bin` that starts the real program). Open a new terminal afterwards, then `vein .` opens the folder the terminal is in, and `vein subfolder` works too.
+For the `vein` command in PowerShell or cmd, open **Settings > Integration** and choose **Make default**: that adds VeinExplorer to your user `PATH` as `vein` (a small `vein.cmd` in `%LOCALAPPDATA%\VeinExplorer\bin` that starts the real program). Open a new terminal afterwards, then `vein .` opens the folder the terminal is in, and `vein subfolder` works too.
 
 ### macOS
 
@@ -169,11 +169,11 @@ Press **+** beside **Devices** to connect a shared folder (SMB), an SSH server o
 
 ### 🎨 Themes and background
 
-The gear opens settings. Pick Dark, Darker or Light, or on Linux **Omarchy**, which follows your current Omarchy theme live. Keep the dithered drawing, choose your own picture or turn the background off. The settings are split into Appearance, Background, Files, About and Changelog tabs.
+The gear opens settings. Pick Dark, Darker or Light, or on Linux **Omarchy**, which follows your current Omarchy theme live. Keep the dithered drawing, choose your own picture or turn the background off. See [Settings](#%EF%B8%8F-settings) for the rest.
 
 - **Drawing:** a drop of blood, a beating heart or the circulatory system. Switch the animation on to see it move. It rests while the window is not focused.
 - **Your pictures:** the ones you choose are kept to pick again. If one was moved or deleted, VeinExplorer says so and goes back to the drawing.
-- **Accent colour:** Blood, five other presets, or whatever the system is using (Windows and macOS).
+- **Accent colour:** Blood, six other presets, or whatever the system is using (Windows and macOS). The **RGB** button mixes any other. Keep up to three of your own as favourites, or put one in the place of a preset.
 - **Background and icon colour:** both follow the accent (**Auto**) until you pick another.
 - **Window opacity** (Windows and macOS)**:** fades the whole window, text included.
 - **Background opacity** (Windows only)**:** blurs what is behind the window through the backgrounds and leaves the text solid. Windows shows a solid colour while the window is not focused, or when transparency effects are off.
@@ -185,9 +185,20 @@ The gear opens settings. Pick Dark, Darker or Light, or on Linux **Omarchy**, wh
 |---|---|---|
 | ![Darker theme](docs/darker.png) | ![Light theme](docs/light.png) | ![A custom background](docs/background.png) |
 
+### ⚙️ Settings
+
+Ctrl+, opens them. Every page marks what you changed and can go back to how it was, and the box at the top finds a setting by its name.
+
+- **Browsing, Tabs and windows, Sidebar and Home:** hidden files, folder sizes, what a new tab shows, which parts the Home page has, and a hidden sidebar that comes out when the pointer rests at the edge of the window.
+- **File operations:** jobs on the same drive wait for each other, and jobs on different drives run at once. **Verify after copying** reads every copy again and compares it with the original. You can also be asked before something goes to the bin or changes its extension, and choose what dragging does.
+- **Search** and **Right-click menu:** how deep a search looks, and which entries the menu has.
+- **Integration:** the default file manager, and other programs that take over a job from VeinExplorer:
+  - **Preview program for Quick Look:** the space bar starts it with the selected file, as in `program.exe {file}`. For a program that listens on a pipe, write `pipe:\\.\pipe\name message {file} || program.exe`; the program after the bars starts when nobody listens.
+  - **External copy program:** gets every copy and move, as in `program.exe {op} {sources} {dest}`.
+
 ### 🌐 English and Spanish
 
-Settings, Appearance has the language of the window.
+**Settings > General** has the language of the window.
 
 ### ⬆️ Updates
 
@@ -211,9 +222,9 @@ Right-click and point at **Show more options** for what other programs add to Wi
 
 ### 🏠 Your default file app
 
-On Linux, `./tools/install.sh --set-default` does this for folders. On Windows, the **Make default** button under **Settings > Files** does it all at once: folders, file dialogs and the `vein` command in a terminal (see above). The two switches under it still pick one part at a time:
+On Linux, `./tools/install.sh --set-default` does this for folders. On Windows, the **Make default** button under **Settings > Integration** does it all at once: folders, Win+E, file dialogs and the `vein` command in a terminal (see above). The switches under it pick one part at a time:
 
-- **Default for folders:** folders, drives, Win+E and "Show in folder" in browsers open here. Control Panel and other places without a path still open in Explorer.
+- **Open folders in Vein:** folders, drives and "Show in folder" in browsers open here. Control Panel and other places without a path still open in Explorer.
 - **Use for file dialogs:** programs that open or save a file, or ask for a folder, get a small VeinExplorer window. A browser's upload and Save as are examples.
 
 In that small window you can also:
@@ -226,7 +237,7 @@ Downloaded images and screenshots go to `%TEMP%\VeinExplorer\uploads` and are re
 
 Programs run as administrator, programs that add their own controls to the dialog and some very old ones keep the Windows dialog. "Show in folder" opens the folder but does not select the file.
 
-The button and both switches change the registry for your user only (`HKCU\Software\Classes`). The button also puts `%LOCALAPPDATA%\VeinExplorer\bin` on your user `PATH` (`HKCU\Environment`), drops a `vein.cmd` there that starts VeinExplorer wherever it lives, and registers `vein.exe` under App Paths so the Run box finds it too; **Remove** takes all of that back off. Turning a switch off brings back whatever was set before, so do that before you delete VeinExplorer. Already-open terminals keep the `PATH` they started with — open a new one to use `vein`.
+The button and the switches change the registry for your user only (`HKCU\Software\Classes`). The button also puts `%LOCALAPPDATA%\VeinExplorer\bin` on your user `PATH` (`HKCU\Environment`), drops a `vein.cmd` there that starts VeinExplorer wherever it lives, and registers `vein.exe` under App Paths so the Run box finds it too; **Remove** takes all of that back off. Turning a switch off brings back whatever was set before, so do that before you delete VeinExplorer. Already-open terminals keep the `PATH` they started with — open a new one to use `vein`.
 
 ### And the rest
 
@@ -272,6 +283,7 @@ Deleting uses the Recycle Bin. Where there is none, as on network drives, it ask
 | `src/state/` | The state of the window, its commands and messages, and the saved session |
 | `src/layout/` | Geometry shared by drawing and hit testing |
 | `src/actions/` | What every click, key and drag does |
+| `src/handoff/` | Giving a file or a copy to another program of your choice |
 | `src/shell_menu/` | The entries Windows and other programs add to the menu |
 | `src/view/` | Drawing: `toolbar/`, `panes/`, `overlays/`, `dialogs/` and the shared pieces in `kit.blood` |
 | `src/sidebar/` | The sidebar, with a folder for each section |

@@ -1,0 +1,51 @@
+/// The controls that settings pages are built from.
+namespace vein
+
+/// One line of a page that draws itself: what it is on the left, its controls on the right.
+priv fn setting(mut v: ui.View<Msg>, a: App, key: str, label: str, glyph: Glyph, controls: |mut ui.View<Msg>| -> ()) {
+    v.row(key, ui.Box { w: px(CARD_TEXT_W), h: px(44.0), align: .Center, gap: OPTION_GAP, pad: ui.Insets { left: MARK_W + OPTION_GAP } }) { mut v =>
+        v.image("symbol", ui.Size { w: SYMBOL, h: SYMBOL }, a.glyph(glyph))
+        line(mut v, "label", a.t(label), OWN_LABEL_W, a.palette().text, face(13.5, false))
+        v.row("controls", ui.Box { w: .Fill, align: .Center, justify: .End, gap: 6.0, pad: ui.Insets { right: 8.0 } }) { mut v => controls(mut v) }
+    }
+}
+
+priv fn switch(mut v: ui.View<Msg>, a: App, on: bool, cmd: Cmd) {
+    v.row("switch", ui.Box { h: px(28.0), align: .Center }) { mut v => toggle(mut v, a, on) }
+    v.on_click(.Do(cmd))
+    v.describe_switch(on)
+}
+
+/// One of several buttons that exclude each other.
+priv fn choice_button(mut v: ui.View<Msg>, a: App, key: str, label: str, on: bool, cmd: Cmd) {
+    push_button(mut v, a, key, label, on, .Do(cmd))
+    v.describe_radio(on)
+}
+
+const TRACK_W: f32 = 180.0
+const SLIDER_KNOB: f32 = 14.0
+
+/// A slider that is `at` of its way, from 0 to 1. Pressing or dragging anywhere on it tells `send` where.
+priv fn slider(mut v: ui.View<Msg>, c: Palette, key: str, color: u32, at: f32, send: |f32| -> Option<Msg>) {
+    let left = at * (TRACK_W - SLIDER_KNOB)
+    let track = fill(mut v, c.line, 2.0)
+    let full = fill(mut v, color, 2.0)
+    let knob = fill(mut v, c.text, SLIDER_KNOB / 2.0)
+    v.stack(key, ui.Box { w: px(TRACK_W), h: px(24.0) }) { mut v =>
+        v.col("t", ui.Box { w: .Fill, h: .Fill, justify: .Center }) { mut v =>
+            v.row("r", ui.Box { style: track, w: px(TRACK_W), h: px(4.0) }) { mut v => v.rect("f", ui.Box { style: full, w: px(left + SLIDER_KNOB / 2.0), h: px(4.0) }) }
+        }
+        v.col("k", ui.Box { w: .Fill, h: .Fill, justify: .Center, pad: ui.Insets { left } }) { mut v => v.rect("d", ui.Box { style: knob, w: px(SLIDER_KNOB), h: px(SLIDER_KNOB) }) }
+    }
+    v.on_drag(|ev: ui.DragEvent| -> Option<Msg> { if ev.kind is .Cancel { .None } else { send(std.num.clamp((ev.x - ev.rect.x - SLIDER_KNOB / 2.0) / (ev.rect.w - SLIDER_KNOB), 0.0, 1.0)) } })
+}
+
+/// A slider from `low` to 100 percent.
+priv fn opacity_slider(mut v: ui.View<Msg>, c: Palette, key: str, value: u64, low: u64, window: bool) {
+    let span = (100 - low).to_f32()
+    slider(mut v, c, key, c.accent, (value - low).to_f32() / span) { part =>
+        let percent = low + (part * span + 0.5).to_u64()
+        if percent == value { .None } else { .Some(Msg.Fade { window, percent }) }
+    }
+    line(mut v, "n", "$value%", 44.0, c.muted, face(12.5, false))
+}

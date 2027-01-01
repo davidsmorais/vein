@@ -1,53 +1,111 @@
-/// The settings panel: the names of its pages and the page on show.
+/// The settings panel: the names of its pages, the search box and the page on show.
 namespace vein
 
-/// Room for five names across the card.
-const TAB_NAME_W: f32 = 92.0
+/// The width inside the card, and the space around it.
+const CARD_TEXT_W: f32 = 700.0
 
-/// The width inside the card.
-const CARD_TEXT_W: f32 = 476.0
+const CARD_PAD: f32 = 22.0
 
-/// One page's name at the top of the settings, underlined while it is on show.
-priv fn settings_tab(mut v: ui.View<Msg>, a: App, i: u64) {
-    let c = a.palette()
-    let t = settings_tab_at(i)
-    let on = t == a.settings_tab
-    let style = v.style(ui.Style {
-        bg: .Some(ui.Color.clear())
-        hover_bg: .Some(rgb(c.line))
-        color: .Some(rgb(if on { c.text } else { c.muted }))
-        font: ui.Font.aligned(13.0, ui.FACE_SEMIBOLD, .Center)
-        radius: 7.0
-        pad: ui.Insets.xy(2.0, 8.0)
-    })
-    let mark = fill(mut v, if on { c.accent } else { c.line }, 0.0)
-    v.col("p$i", ui.Box { w: px(TAB_NAME_W), gap: 3.0 }) { mut v =>
-        v.button_box("name", a.t(t.name()), px(TAB_NAME_W), px(32.0), style, .ShowSettings { tab: t })
-        v.describe_radio(on)
-        v.rect("mark", ui.Box { style: mark, w: px(TAB_NAME_W), h: px(2.0) })
+const FIND_W: f32 = 220.0
+
+const TAB_PAD: f32 = 11.0
+const TAB_GAP: f32 = 4.0
+
+/// What the panel takes besides its page, and how tall the page gets.
+const PANEL_REST_H: f32 = 290.0
+
+const PAGE_MIN_H: f32 = 200.0
+const PAGE_MAX_H: f32 = 440.0
+
+/// The card keeps its size from page to page; a longer page scrolls.
+fn App.page_h(a: App) -> f32 { std.num.clamp(a.h - PANEL_REST_H, PAGE_MIN_H, PAGE_MAX_H) }
+
+priv fn settings(mut v: ui.View<Msg>, a: App) {
+    settings_heading(mut v, a)
+    settings_tabs(mut v, a)
+    v.spacer("s0", px(1.0), px(4.0))
+    v.scroll("page", ui.Box { w: px(CARD_TEXT_W + CARD_PAD / 2.0), h: px(a.page_h()), gap: 2.0 }) { mut v => if a.panel.needle.trim().is_empty() { settings_page(mut v, a) } else { found_settings(mut v, a) } }
+    v.spacer("s1", px(1.0), px(4.0))
+    push_button(mut v, a, "done", "Done", true, .Do(.Escape))
+}
+
+priv fn settings_heading(mut v: ui.View<Msg>, a: App) {
+    let title = ink(mut v, a.palette().text, face(17.0, true))
+    v.row("head", ui.Box { w: px(CARD_TEXT_W), align: .Center, justify: .SpaceBetween }) { mut v =>
+        v.text("t", a.t("Settings"), title)
+        option_field(mut v, a, "find", "Find a setting", a.panel.needle, FIND_W) { move s => .Find { text: move s } }
     }
 }
 
-/// The card keeps its size from page to page; a longer page scrolls.
-const PAGE_H: f32 = 314.0
-
-priv fn settings(mut v: ui.View<Msg>, a: App) {
-    let c = a.palette()
-    let title = ink(mut v, c.text, face(17.0, true))
-    v.text("t", a.t("Settings"), title)
-    v.row("tabs", ui.Box { gap: 4.0 }) { mut v =>
-        for i in 0..SETTINGS_TABS { settings_tab(mut v, a, i) }
+/// The names of the pages, in as many lines as they need.
+priv fn settings_tabs(mut v: ui.View<Msg>, a: App) {
+    let font = ui.Font.aligned(12.5, ui.FACE_SEMIBOLD, .Center)
+    let lines: Vec<Vec<(SettingsTab, f32)>> = [[]]
+    let used: f32 = 0.0
+    for i in 0..SETTINGS_TABS {
+        let t = settings_tab_at(i)
+        let w = v.measure_text(a.t(t.name()), font) + 2.0 * TAB_PAD
+        if used + w > CARD_TEXT_W {
+            lines.push([])
+            used = 0.0
+        }
+        let last = lines.len() - 1
+        lines[last].push((t, w))
+        used += w + TAB_GAP
     }
-    v.spacer("s0", px(1.0), px(4.0))
-    v.scroll("page", ui.Box { h: px(PAGE_H), gap: 6.0 }) { mut v =>
-        match a.settings_tab {
-            .Appearance => appearance_settings(mut v, a)
-            .Background => background_settings(mut v, a)
-            .Files => file_settings(mut v, a)
-            .About => about_settings(mut v, a)
-            .Changelog => changelog_settings(mut v, a)
+    for i in 0..lines.len() { v.row("tabs$i", ui.Box { gap: TAB_GAP }) { mut v => for (t, w) in lines[i] { settings_tab(mut v, a, t, w, font) } } }
+}
+
+/// One page's name, underlined while the page is on show.
+priv fn settings_tab(mut v: ui.View<Msg>, a: App, t: SettingsTab, w: f32, font: ui.Font) {
+    let c = a.palette()
+    let on = t == a.settings_tab && a.panel.needle.trim().is_empty()
+    let style = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(rgb(c.line)), color: .Some(rgb(if on { c.text } else { c.muted })), font, radius: 6.0, pad: ui.Insets.xy(2.0, 6.0) })
+    let mark = fill(mut v, if on { c.accent } else { c.line }, 0.0)
+    v.col(t.name(), ui.Box { w: px(w), gap: 2.0 }) { mut v =>
+        v.button_box("name", a.t(t.name()), px(w), px(28.0), style, .ShowSettings { tab: t })
+        v.describe_radio(on)
+        v.rect("mark", ui.Box { style: mark, w: px(w), h: px(2.0) })
+    }
+}
+
+priv fn settings_page(mut v: ui.View<Msg>, a: App) {
+    page_heading(mut v, a)
+    setting_groups(mut v, a, a.settings_tab.groups())
+    match a.settings_tab {
+        .Background => background_settings(mut v, a)
+        .Shortcuts => shortcut_list(mut v, a)
+        .About => about_settings(mut v, a)
+        _ => {}
+    }
+}
+
+/// The name of the page, and the way back to how it usually is once something differs.
+priv fn page_heading(mut v: ui.View<Msg>, a: App) {
+    let t = a.settings_tab
+    let changed = a.changed_on(t)
+    let title = ink(mut v, a.palette().text, face(15.0, true))
+    v.row("title", ui.Box { w: px(CARD_TEXT_W), h: px(36.0), align: .Center, justify: .SpaceBetween }) { mut v =>
+        v.text("t", a.t(t.name()), title)
+        if changed > 0 { push_button(mut v, a, "reset", a.f("Reset this page ({} changed)", ["$changed"]), false, .Option(.ResetPage { page: t })) }
+    }
+}
+
+priv fn setting_groups(mut v: ui.View<Msg>, a: App, groups: [SettingGroup]) {
+    let head = ink(mut v, a.palette().muted, face(12.0, true))
+    for i in 0..groups.len() {
+        v.col("g$i", ui.Box { gap: 2.0 }) { mut v =>
+            if !groups[i].title.is_empty() { v.row("h", ui.Box { h: px(28.0), align: .End, pad: ui.Insets { bottom: 4.0 } }) { mut v => v.text("t", a.t(groups[i].title), head) } }
+            for r in groups[i].rows { if a.offers(r.id) { v.col(r.id.saved_as().0, ui.Box {}) { mut v => option_row(mut v, a, r) } } }
         }
     }
-    v.spacer("s1", px(1.0), px(4.0))
-    push_button(mut v, a, "done", "Done", true, .Do(.Escape))
+}
+
+/// Some settings mean nothing while another one is off.
+priv fn App.offers(a: App, s: Setting) -> bool {
+    match s {
+        .HomeQuick | .HomeDrives | .HomeNetwork | .HomeRecent => a.is_on(.Home)
+        .FileDialogs => (a.defaults & DEFAULT_BUILT_IN) != 0
+        _ => true
+    }
 }

@@ -1,0 +1,30 @@
+/// Settings, File operations: copying, moving, deleting and renaming.
+namespace vein
+
+priv fn operation_groups() -> Vec<SettingGroup> {
+    [SettingGroup { title: "Copy and move", rows: copy_rows() }, SettingGroup { title: "Delete and rename", rows: delete_rows() }]
+}
+
+priv fn copy_rows() -> Vec<SettingRow> {
+    let rows: Vec<SettingRow> = [SettingRow { id: .DragRule, label: "Dragging files with no key held", note: if std.os.macos() { "Option always copies and Command always moves." } else { "Ctrl always copies and Shift always moves." }, glyph: .Move }]
+    // The others copy file after file whatever this says.
+    if std.os.windows() { rows.push(SettingRow { id: .FastCopy, label: "Fast copy", note: "Copy several files at a time. Off: one after another.", glyph: .Bolt }) }
+    rows.push(SettingRow { id: .OnePerDrive, label: "One job at a time per drive", note: "Jobs that share a drive wait for each other. Off: they run side by side.", glyph: .Drive })
+    rows.push(SettingRow { id: .VerifyCopy, label: "Verify after copying", note: "Read every copy back and compare it with the original. Copying takes about twice as long.", glyph: .Check })
+    rows
+}
+
+priv fn delete_rows() -> Vec<SettingRow> {
+    let rows: Vec<SettingRow> = []
+    if std.os.windows() { rows.push(SettingRow { id: .FastBin, label: "Fast Recycle Bin", note: "Off: Windows does the deleting, which is slower and can't be undone with Ctrl+Z here.", glyph: .Bolt }) }
+    rows.push(SettingRow { id: .AskBin, label: "Ask before moving to the ${bin_name()}", note: "Deleting permanently always asks.", glyph: .Trash })
+    rows.push(SettingRow { id: .WarnExtension, label: "Warn when changing a file extension", glyph: .Rename })
+    rows
+}
+
+/// Tells the C side how to do the next jobs.
+fn App.tell_work_rules(a: App) needs { Nat } {
+    let rules: u32 = 0
+    for (setting, bit) in [(Setting.FastCopy, RULE_FAST_COPY), (Setting.VerifyCopy, RULE_VERIFY), (Setting.FastBin, RULE_FAST_BIN)] { if a.is_on(setting) { rules |= bit } }
+    Nat.work_rules(rules)
+}

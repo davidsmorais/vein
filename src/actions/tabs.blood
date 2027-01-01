@@ -39,6 +39,7 @@ pub fn App.show_tab(mut a: App, p: u64, ix: u64) {
     a.panes[p].active = ix
     a.settle()
     a.reload(p)
+    a.follow_folder()
 }
 
 /// Clears whatever only made sense for the tab that was showing.

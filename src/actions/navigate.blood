@@ -4,8 +4,11 @@ namespace vein
 /// Where Up leads from `path`: the folder around it, and from the top of a drive to the Home page.
 pub fn App.above(a: App, path: str) -> Option<str> {
     if parent(path) is .Some(up) { return .Some(up) }
-    if is_home(path) || a.pick.is_some() { .None } else { .Some(HOME_PATH) }
+    if is_home(path) || a.pick.is_some() || !a.is_on(.Home) { .None } else { .Some(HOME_PATH) }
 }
+
+/// What a tab shows when nothing else was asked for.
+pub fn App.first_place(a: App) -> str { if a.is_on(.Home) || a.own_folder.is_empty() { HOME_PATH.clone() } else { a.own_folder.clone() } }
 
 /// Changes one tab in place.
 fn App.edit(mut a: App, p: u64, ix: u64, change: |mut Tab| -> ()) { change(mut a.panes[p].tabs[ix]) }
@@ -46,6 +49,7 @@ fn App.enter(mut a: App, p: u64, path: str) {
     }
     a.dirty = true
     a.reload(p)
+    a.follow_folder()
 }
 
 /// Opens `path` in pane `p`, remembering where it came from.

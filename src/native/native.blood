@@ -33,6 +33,11 @@ pub shareable extern service Nat {
     fn cancel() = "vein_cancel"
     fn cancelled() -> u32 = "vein_cancelled"
     fn copy_file(from: [u8], to: [u8]) -> u32 = "vein_copy_file"
+    /// How jobs are done, as `RULE_` bits.
+    fn work_rules(rules: u32) = "vein_work_rules"
+    /// Starts a program, given with its arguments as a list of paths is.
+    fn launch(command: [u8]) -> u32 = "vein_launch"
+    fn pipe_send(pipe: [u8], text: [u8]) -> u32 = "vein_pipe_send"
     /// Many files at a time; see win/files/copy.c for what they answer.
     fn copy_tree(from: [u8], to: [u8]) -> u64 = "vein_copy_tree"
     fn copy_files(pairs: [u8]) -> u64 = "vein_copy_files"
@@ -128,6 +133,14 @@ pub const DEFAULT_FOLDERS: u32 = 1
 pub const DEFAULT_DIALOGS: u32 = 2
 pub const DEFAULT_BUILT_IN: u32 = 4
 pub const DEFAULT_CLI: u32 = 8
+pub const DEFAULT_WIN_E: u32 = 16
+
+/// What `Nat.work_rules` takes, in step with vein_win.h and posix.h: several files at a time, reading
+/// every copy back, and the quick way to the Recycle Bin.
+pub const RULE_FAST_COPY: u32 = 1
+
+pub const RULE_VERIFY: u32 = 2
+pub const RULE_FAST_BIN: u32 = 4
 
 /// Takes ownership of a blob the C side allocated.
 pub fn take_blob(h: u64) -> Vec<u8> needs { Nat } {

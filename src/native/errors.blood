@@ -15,6 +15,12 @@ pub const ERR_ARCHIVE: u32 = 9001
 /// A folder that is a link to another. In step with win/files/copy.c.
 pub const ERR_LINK: u32 = 9002
 
+/// A copy that is not the same as its original, and a script given where a program is needed. In step
+/// with vein_win.h and posix.h.
+pub const ERR_DIFFERENT: u32 = 9003
+
+pub const ERR_SCRIPT: u32 = 9004
+
 /// Codes from here up are those of Windows that have no match here.
 const WINDOWS_CODES: u32 = 100000
 
@@ -38,6 +44,8 @@ pub fn error_text(code: u32) -> str {
         110 => "It is not answering. It may be asleep or disconnected."
         9001 => "This archive can't be read. It may be damaged or encrypted, or need 7-Zip."
         9002 => "Links to folders aren't copied."
+        9003 => "The copy came out different from the original and was removed. The disk may be failing."
+        9004 => "Scripts can't be started from here. Choose a program."
         1223 | 1235 => "Cancelled."
         1155 => "No app is set up to open this type of file."
         // `blood_err` in vein_win.c moves the Windows codes it has no match for up here.

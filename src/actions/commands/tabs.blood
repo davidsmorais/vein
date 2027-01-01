@@ -8,8 +8,7 @@ fn App.act_on_tabs(mut a: App, cmd: Cmd) -> bool {
         .Back => a.travel(p, true)
         .Forward => a.travel(p, false)
         .Up => if a.above(a.tab(p).path) is .Some(up) { a.go(p, up) }
-        .NewTab => a.open_tab(p, HOME_PATH)
-
+        .NewTab => a.open_tab(p, if a.is_on(.NewTabHere) { a.tab(p).path.clone() } else { a.first_place() })
         .CloseTab => a.close_tab(p, at)
         .NextTab => a.show_tab(p, (at + 1) % n)
         .PrevTab => a.show_tab(p, (at + n - 1) % n)

@@ -50,7 +50,7 @@ priv fn App.fill_sizes(mut a: App, p: u64, ix: u64) {
         a.panes[p].tabs[ix].entries[i].sized = true
         changed = true
     }
-    let hidden = a.hidden
+    let hidden = a.hidden_in(p, ix)
     if changed && a.panes[p].tabs[ix].sort.by == .Size { a.panes[p].tabs[ix].rebuild(hidden) }
 }
 

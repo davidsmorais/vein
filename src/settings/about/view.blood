@@ -1,19 +1,39 @@
-/// Settings, About: the version and updates.
+/// Settings, About and updates: the version, newer ones and what changed.
 namespace vein
+
+priv fn about_groups() -> Vec<SettingGroup> { [SettingGroup { rows: [SettingRow { id: .AutoUpdate, label: "Update automatically", glyph: .Refresh }] }] }
 
 priv fn about_settings(mut v: ui.View<Msg>, a: App) {
     let c = a.palette()
-    setting(mut v, a, "version", "Version") { mut v => line(mut v, "n", "${app_name()} $VERSION", 240.0, c.text, face(13.5, true)) }
-    setting(mut v, a, "source", "Source code") { mut v => push_button(mut v, a, "github", "Open GitHub", false, .Do(.OpenRepo)) }
-    setting(mut v, a, "update", "Updates") { mut v =>
-        match a.update {
-            .Available { .. } if a.can_update => push_button(mut v, a, "install", "Install update", true, .Do(.InstallUpdate))
-            .Available { .. } => push_button(mut v, a, "get", "Open GitHub", true, .Do(.OpenRepo))
-            .Ready { .. } => push_button(mut v, a, "restart", "Restart now", true, .Do(.RestartUpdate))
-            _ => push_button(mut v, a, "check", "Check for updates", false, .Do(.CheckUpdate))
-        }
+    v.row("version", ui.Box { w: px(CARD_TEXT_W), h: px(44.0), align: .Center, gap: 8.0 }) { mut v =>
+        line(mut v, "n", "${app_name()} $VERSION", 300.0, c.text, face(14.0, true))
+        update_button(mut v, a)
+        push_button(mut v, a, "github", "Open GitHub", false, .Do(.OpenRepo))
     }
-    let news = match a.update {
+    let news = a.update_news()
+    if !news.is_empty() {
+        let quiet = ink(mut v, c.muted, face(12.5, false))
+        v.text_box("news", news, px(CARD_TEXT_W), .Hug, quiet)
+    }
+    let head = ink(mut v, c.text, face(15.0, true))
+    v.row("log", ui.Box { h: px(40.0), align: .Center }) { mut v => v.text("t", a.t("Changelog"), head) }
+    let all = releases()
+    for i in 0..all.len() { release_notes(mut v, a, "r$i", all[i]) }
+}
+
+priv fn update_button(mut v: ui.View<Msg>, a: App) {
+    match a.update {
+        .Available { .. } if a.can_update => push_button(mut v, a, "install", "Install update", true, .Do(.InstallUpdate))
+        // The other button already leads to where the update is.
+        .Available { .. } => {}
+        .Ready { .. } => push_button(mut v, a, "restart", "Restart now", true, .Do(.RestartUpdate))
+        _ => push_button(mut v, a, "check", "Check for updates", false, .Do(.CheckUpdate))
+    }
+}
+
+/// How far looking for a newer version has got.
+priv fn App.update_news(a: App) -> str {
+    match a.update {
         .Unchecked => ""
         .Checking => a.t("Looking for a newer version...")
         .Current => a.t("You have the newest version.")
@@ -21,10 +41,5 @@ priv fn about_settings(mut v: ui.View<Msg>, a: App) {
         .Installing { version } => a.f("Downloading version {}...", [version.clone()])
         .Ready { version } => a.f("Version {} is installed. It starts the next time.", [version.clone()])
         .Failed { error } => a.t(error)
-    }
-    let style = ink(mut v, c.muted, face(12.5, false))
-    v.text_box("news", news, px(CARD_TEXT_W), .Fixed { pt: 34.0 }, style)
-    if a.can_update {
-        setting(mut v, a, "auto", "Update automatically") { mut v => switch(mut v, a, a.auto_update, .AutoUpdate) }
     }
 }

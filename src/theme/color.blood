@@ -102,3 +102,15 @@ pub fn hex_color(s: str) -> Option<u32> {
     }
     .Some(v)
 }
+
+/// A colour as `#rrggbb`.
+pub fn hex_text(c: u32) -> str {
+    let out = "#"
+    for shift in [20u32, 16u32, 12u32, 8u32, 4u32, 0u32] { out.push(hex_digit((c >> shift) & 15)) }
+    out
+}
+
+priv fn hex_digit(n: u32) -> str {
+    let digits = "0123456789abcdef"
+    digits[n.to_u64()..n.to_u64() + 1].clone()
+}

@@ -5,6 +5,9 @@ pub enum Ask {
     Nothing
     Clash { sources: Vec<str>, dest: str, moving: bool, count: u64 }
     Erase { paths: Vec<str> }
+    Trash { paths: Vec<str> }
+    /// Renaming to another extension.
+    Extension { path: str, name: str }
     Settings
     /// Shown once after an update.
     WhatsNew

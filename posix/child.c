@@ -2,6 +2,7 @@
 #include "posix.h"
 #include <errno.h>
 #include <fcntl.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -54,3 +55,44 @@ uint32_t launch_in(const char *dir, char *const argv[]) {
     }
     return 0;
 }
+
+// Starts a program and leaves it to itself. `command` is its name and its arguments, each followed by
+// a NUL. A pipe that closes by itself once the program runs tells whether it could be started.
+uint32_t vein_launch(const uint8_t *command, size_t n) {
+    char *text = dup_range(command, n);
+    size_t count = 0;
+    for (size_t i = 0; i < n; i++) if (!command[i]) count++;
+    char **argv = calloc(count + 1, sizeof *argv);
+    int told[2] = {-1, -1};
+    uint32_t err = !text || !argv || !count ? ENOMEM : pipe(told) != 0 ? error_code(errno) : 0;
+    if (!err) {
+        char *at = text;
+        for (size_t i = 0; i < count; i++, at += strlen(at) + 1) argv[i] = at;
+        fcntl(told[1], F_SETFD, FD_CLOEXEC);
+        pid_t pid = fork();
+        if (pid == 0) {
+            // A second child, so that nobody has to wait for the program itself.
+            if (fork() != 0) _exit(0);
+            setsid();
+            close(told[0]);
+            execvp(argv[0], argv);
+            int why = errno;
+            ssize_t sent = write(told[1], &why, sizeof why);
+            _exit(sent < 0 ? 126 : 127);
+        }
+        int why = 0;
+        close(told[1]);
+        if (pid < 0) err = error_code(errno);
+        else {
+            waitpid(pid, NULL, 0);
+            if (read(told[0], &why, sizeof why) == sizeof why) err = error_code(why);
+        }
+        close(told[0]);
+    }
+    free(argv);
+    free(text);
+    return err;
+}
+
+// Only Windows has pipes that programs listen on by name.
+uint32_t vein_pipe_send(const uint8_t *pipe, size_t pn, const uint8_t *text, size_t tn) { (void)pipe; (void)pn; (void)text; (void)tn; return NOT_SUPPORTED; }

@@ -22,7 +22,7 @@ priv fn quick_rows(a: App, mut s: SideRows) {
 
 priv fn quick_tiles(a: App) -> Vec<SideRow> {
     let out: Vec<SideRow> = []
-    if a.pick.is_none() { out.push(SideRow { kind: .Tile { glyph: .Home, color: 0xd4213d }, label: a.t("Home"), path: HOME_PATH.clone() }) }
+    if a.pick.is_none() && a.is_on(.Home) { out.push(SideRow { kind: .Tile { glyph: .Home, color: 0xd4213d }, label: a.t("Home"), path: HOME_PATH.clone() }) }
     for p in a.places {
         let (glyph, color) = place_look(p.name)
         // The user's own folder goes by its name, as Home is the page.

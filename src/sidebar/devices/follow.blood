@@ -1,0 +1,43 @@
+/// Opening the tree of devices down to the folder on show.
+namespace vein
+
+fn App.follow_folder(mut a: App) {
+    let here = a.tab(a.focus).path.clone()
+    if !a.is_on(.FollowFolder) || is_special(here) || is_archive_path(here) { return }
+    let drive = a.drive_around(here)
+    if !a.is_drive(drive) { return }
+    for folder in folders_between(drive, here) {
+        if has_path(a.branches, folder) { continue }
+        a.branches.push(folder.clone())
+        a.peek(folder)
+    }
+    a.following = move here
+    a.show_followed()
+}
+
+/// `top` and every folder on the way down to `path`, without `path` itself.
+priv fn folders_between(top: str, path: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let at = path.clone()
+    while !same_path(at, top) {
+        let .Some(up) = parent(at) else { break }
+        out.push(up.clone())
+        at = up
+    }
+    out.reverse()
+    out
+}
+
+/// Scrolls to the folder once its row is there; the folders around it may still be on their way.
+fn App.show_followed(mut a: App) {
+    if a.following.is_empty() { return }
+    for r in a.side_rows() {
+        if !(r.kind is .Drive { .. } | .Branch { .. }) || !same_path(r.path, a.following) { continue }
+        let room = a.h - BAR_H - a.floor() - SIDE_TOP
+        if r.at.y < a.side_scroll { a.side_scroll = r.at.y }
+        if r.at.bottom() > a.side_scroll + room { a.side_scroll = r.at.bottom() - room }
+        a.following = ""
+        break
+    }
+    a.fix_scroll()
+}

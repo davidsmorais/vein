@@ -46,6 +46,8 @@ pub struct Report {
     pub done: u64 = 0
     pub turn: Turn = .Done
     pub lang: Lang = .English
+    /// See `Job.key`.
+    pub key: str = ""
 }
 
 fn Report.fail_with(mut r: Report, path: str, code: u32) {
@@ -70,7 +72,7 @@ priv fn Report.sum_up(mut r: Report, summary: str, label: str) {
 }
 
 pub fn run_job(job: Job, lang: Lang = .English) -> Report needs { Nat, std.sys.Process } {
-    let r = Report { lang }
+    let r = Report { lang, key: job.key() }
     match job {
         .Copy { sources, dest, clash } => {
             transfer_all(sources, dest, false, clash, mut r)

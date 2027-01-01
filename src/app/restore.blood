@@ -15,8 +15,10 @@ priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
     a.hidden = s.hidden
     a.auto_update = s.auto_update
     a.seen_version = s.seen_version.clone()
+    a.options = s.options.clone()
+    a.tell_work_rules()
     a.theme = theme_named(s.theme)
-    a.accent = accent_named(s.accent)
+    a.accent = accent_choice(s.accent) ?? usual_accent()
     a.ground = accent_choice(s.background)
     a.icon_color = accent_choice(s.icon_color)
     a.pin_mark = pin_mark_named(s.pin_mark)
@@ -47,6 +49,7 @@ priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
     if !a.backdrop.path.is_empty() { a.keep_picture(s.backdrop_path) }
     a.load_backdrop()
     let home = home_dir()
+    a.own_folder = home.clone()
     // A picker starts in the folder the other program asked for, with a single tab.
     if a.pick is .Some(k) {
         let start = tidy_path(k.start)
@@ -58,7 +61,7 @@ priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
         return
     }
     for sp in s.panes {
-        if a.panes.len() == 2 || a.second { break }
+        if a.panes.len() == 2 || a.second || !a.is_on(.RestoreTabs) { break }
         let made = Pane {}
         for st in sp.tabs {
             let t = a.new_tab(st.path)
@@ -93,7 +96,7 @@ priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
         continue
     }
     if a.panes.is_empty() {
-        let t = a.new_tab(HOME_PATH)
+        let t = a.new_tab(a.first_place())
         a.panes.push(Pane { tabs: [move t] })
     }
     a.focus = std.num.min(if a.second { 0 } else { s.focus }, a.panes.len() - 1)
@@ -102,7 +105,7 @@ priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
 }
 
 priv fn snapshot(a: App) -> Saved {
-    let s = Saved { focus: a.focus, favourites: a.favourites.clone(), tags: a.tags.marks.clone(), device_icons: a.device_icons.clone(), connections: a.connections.clone(), hidden: a.hidden, theme: a.theme.name(), accent: a.accent.name(), background: choice_name(a.ground), icon_color: choice_name(a.icon_color), pin_mark: a.pin_mark.name(), window_opacity: a.window_opacity, bg_opacity: a.bg_opacity, side_w: a.side_w.to_u64(), side_hidden: a.side_hidden, tabs_aside: a.tabs_aside, inspector: a.inspector.on, folded: a.folded.clone(), shelf: a.shelf.clone(), shell_pins: a.shell.pins.clone(), lang: a.lang.name(), previews: a.previews, folder_sizes: a.sizes.on, program_icons: a.programs.on, backdrop: a.backdrop.on, backdrop_path: a.backdrop.path.clone(), animate: a.backdrop.animate, drawing: a.backdrop.drawing.name(), backdrop_images: a.backdrop.kept.clone(), recent: a.recent.clone(), unlisted: a.unlisted.clone(), auto_update: a.auto_update, seen_version: a.seen_version.clone() }
+    let s = Saved { focus: a.focus, favourites: a.favourites.clone(), tags: a.tags.marks.clone(), device_icons: a.device_icons.clone(), connections: a.connections.clone(), hidden: a.hidden, theme: a.theme.name(), accent: a.accent.name(), background: choice_name(a.ground), icon_color: choice_name(a.icon_color), pin_mark: a.pin_mark.name(), window_opacity: a.window_opacity, bg_opacity: a.bg_opacity, side_w: a.side_w.to_u64(), side_hidden: a.side_hidden, tabs_aside: a.tabs_aside, inspector: a.inspector.on, folded: a.folded.clone(), shelf: a.shelf.clone(), shell_pins: a.shell.pins.clone(), lang: a.lang.name(), previews: a.previews, folder_sizes: a.sizes.on, program_icons: a.programs.on, backdrop: a.backdrop.on, backdrop_path: a.backdrop.path.clone(), animate: a.backdrop.animate, drawing: a.backdrop.drawing.name(), backdrop_images: a.backdrop.kept.clone(), recent: a.recent.clone(), unlisted: a.unlisted.clone(), auto_update: a.auto_update, options: a.options.clone(), seen_version: a.seen_version.clone() }
     for p in a.panes { s.panes.push(SavedPane { tabs: [SavedTab { path: t.path.clone(), grid: t.tiled(), view: t.view.name(), sort: t.sort.by.name(), desc: t.sort.desc } for t in p.tabs], active: p.active }) }
     s
 }

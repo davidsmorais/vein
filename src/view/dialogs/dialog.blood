@@ -10,7 +10,8 @@ priv fn dialog(mut v: ui.View<Msg>, a: App) {
     let text = ink(mut v, c.muted, face(13.5, false))
     v.col("ask", ui.Box { style: shade, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
         overlay_keys(mut v)
-        v.col("card", ui.Box { style: card, w: px(530.0), h: .Hug, gap: 6.0, pad: ui.Insets.all(22.0) }) { mut v =>
+        let wide = a.ask is .Settings | .WhatsNew
+        v.col("card", ui.Box { style: card, w: px(if wide { CARD_TEXT_W + 2.0 * CARD_PAD } else { 530.0 }), h: .Hug, gap: 6.0, pad: ui.Insets.all(CARD_PAD) }) { mut v =>
             match a.ask {
                 .Clash { dest, count, .. } => {
                     v.text("t", if count == 1 { a.t("That name is already taken") } else { a.f("{} names are already taken", ["$count"]) }, title)
@@ -26,23 +27,18 @@ priv fn dialog(mut v: ui.View<Msg>, a: App) {
                 .Erase { paths } => {
                     let all = paths.is_empty()
                     let what = if all { a.t("Everything in it") } else if paths.len() == 1 { a.name_in(a.tab(a.focus), paths[0]) } else { a.items(paths.len()) }
-                    v.text("t", a.t(if all { "Empty the ${bin_name()}?" } else { "Delete permanently?" }), title)
-                    v.text("b", a.f("{} will be gone for good. This can't be undone.", [what]), text)
-                    v.spacer("s", px(1.0), px(6.0))
-                    v.row("go", ui.Box { gap: 8.0 }) { mut v =>
-                        push_button(mut v, a, "yes", a.t("Delete permanently"), true, .EraseYes)
-                        push_button(mut v, a, "no", "Cancel", false, .Do(.Escape))
-                    }
+                    yes_or_no(mut v, a, a.t(if all { "Empty the ${bin_name()}?" } else { "Delete permanently?" }), a.f("{} will be gone for good. This can't be undone.", [what]), "Delete permanently", .EraseYes, "Cancel")
                 }
-                .Over { path } => {
-                    v.text("t", a.f("Replace {}?", [base_name(path)]), title)
-                    v.text("b", a.t("A file with that name is already in this folder. Saving writes over it."), text)
-                    v.spacer("s", px(1.0), px(6.0))
-                    v.row("go", ui.Box { gap: 8.0 }) { mut v =>
-                        push_button(mut v, a, "yes", "Replace", true, .OverYes)
-                        push_button(mut v, a, "no", "Cancel", false, .Do(.Escape))
-                    }
+                .Trash { paths } => {
+                    let what = if paths.len() == 1 { a.name_in(a.tab(a.focus), paths[0]) } else { a.items(paths.len()) }
+                    yes_or_no(mut v, a, a.t("Move to the ${bin_name()}?"), a.f("{} can be brought back from there.", [what]), "Delete", .TrashYes, "Cancel")
+                    v.key(.Enter, ui.Mods {}, .TrashYes)
                 }
+                .Extension { path, name } => {
+                    yes_or_no(mut v, a, a.t("Change the extension?"), a.f("{} becomes {}. Programs may no longer open it.", [base_name(path), name.clone()]), "Change it", .RenameYes, "Keep the name")
+                    v.key(.Enter, ui.Mods {}, .RenameYes)
+                }
+                .Over { path } => yes_or_no(mut v, a, a.f("Replace {}?", [base_name(path)]), a.t("A file with that name is already in this folder. Saving writes over it."), "Replace", .OverYes, "Cancel")
                 .Extract { archive, members, field } => {
                     let what = if members.is_empty() { a.f("all of {}", [base_name(archive)]) } else { a.f("{} from {}", [a.items(members.len()), base_name(archive)]) }
                     v.text("t", a.f("Extract {}", [what]), title)
@@ -64,5 +60,17 @@ priv fn dialog(mut v: ui.View<Msg>, a: App) {
                 .Nothing => {}
             }
         }
+    }
+}
+
+/// A question with a button that does it, `yes`, and one that leaves everything as it is.
+priv fn yes_or_no(mut v: ui.View<Msg>, a: App, title: str, body: str, yes: str, move on_yes: Msg, no: str) {
+    let c = a.palette()
+    v.text("t", title, ink(mut v, c.text, face(17.0, true)))
+    v.text("b", body, ink(mut v, c.muted, face(13.5, false)))
+    v.spacer("s", px(1.0), px(6.0))
+    v.row("go", ui.Box { gap: 8.0 }) { mut v =>
+        push_button(mut v, a, "yes", yes, true, move on_yes)
+        push_button(mut v, a, "no", no, false, .Do(.Escape))
     }
 }

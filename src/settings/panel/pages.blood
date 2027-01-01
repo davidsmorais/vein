@@ -1,23 +1,59 @@
-/// The pages of the settings panel.
+/// The pages of the settings panel and the settings on each.
 namespace vein
 
-/// The pages of the settings panel.
 @derive(Copy, Eq)
-pub enum SettingsTab { Appearance, Background, Files, About, Changelog }
+pub enum SettingsTab { General, Appearance, Background, Browsing, Tabs, Sidebar, Operations, Search, Menus, Shortcuts, Integration, About }
 
-pub const SETTINGS_TABS: u64 = 5
+pub const SETTINGS_TABS: u64 = 12
 
 pub fn settings_tab_at(i: u64) -> SettingsTab {
-    let all: [SettingsTab; 5] = [.Appearance, .Background, .Files, .About, .Changelog]
+    let all: [SettingsTab; 12] = [.General, .Appearance, .Background, .Browsing, .Tabs, .Sidebar, .Operations, .Search, .Menus, .Shortcuts, .Integration, .About]
     all[i]
 }
 
 pub fn SettingsTab.name(t: SettingsTab) -> str {
     match t {
+        .General => "General"
         .Appearance => "Appearance"
         .Background => "Background"
-        .Files => "Files"
-        .About => "About"
-        .Changelog => "Changelog"
+        .Browsing => "Browsing"
+        .Tabs => "Tabs and windows"
+        .Sidebar => "Sidebar and Home"
+        .Operations => "File operations"
+        .Search => "Search"
+        .Menus => "Context menu"
+        .Shortcuts => "Keyboard shortcuts"
+        .Integration => "Integration"
+        .About => "About and updates"
     }
+}
+
+/// Settings that belong together, below a name of their own. The first group of a page may have none.
+pub struct SettingGroup {
+    pub title: str = ""
+    pub rows: Vec<SettingRow>
+}
+
+/// What a page offers on this system.
+pub fn SettingsTab.groups(t: SettingsTab) -> Vec<SettingGroup> {
+    match t {
+        .General => general_groups()
+        .Appearance => appearance_groups()
+        .Browsing => browsing_groups()
+        .Tabs => tab_groups()
+        .Sidebar => sidebar_groups()
+        .Operations => operation_groups()
+        .Search => search_groups()
+        .Menus => menu_groups()
+        .Integration => integration_groups()
+        .About => about_groups()
+        // These two are drawn by themselves.
+        .Background | .Shortcuts => []
+    }
+}
+
+pub fn SettingsTab.rows(t: SettingsTab) -> Vec<SettingRow> {
+    let out: Vec<SettingRow> = []
+    for g in t.groups() { for r in g.rows { out.push(r.clone()) } }
+    out
 }

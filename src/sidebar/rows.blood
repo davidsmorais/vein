@@ -82,7 +82,7 @@ pub fn App.side_rows(a: App) -> Vec<SideRow> {
     if a.pick.is_none() { shelf_rows(a, mut s) }
     device_rows(a, mut s)
     if a.pick.is_none() { tag_rows(a, mut s) }
-    if a.pick.is_none() && std.os.windows() { bin_row(a, mut s) }
+    if a.pick.is_none() && std.os.windows() && a.is_on(.BinInSide) { bin_row(a, mut s) }
     s.rows
 }
 

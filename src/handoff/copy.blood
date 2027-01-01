@@ -1,0 +1,10 @@
+/// Handing copies and moves to a program of the user's choice.
+namespace vein
+
+fn App.hands_over_copies(a: App) -> bool { !a.option(.CopyProgram).trim().is_empty() }
+
+/// That program shows its own progress and asks its own questions, so nothing waits for it here.
+fn App.hand_over_copy(mut a: App, sources: [str], dest: str, moving: bool) {
+    let all = [s.clone() for s in sources]
+    a.reqs.push(.Launch { command: fill_template(a.option(.CopyProgram), [("{op}", [if moving { "move" } else { "copy" }]), ("{sources}", all), ("{dest}", [dest.clone()])]) })
+}

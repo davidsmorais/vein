@@ -1,19 +1,19 @@
 /// Settings, Background: the picture behind the lists.
 namespace vein
 
-const SHOTS_ACROSS: u64 = 5
+const SHOTS_ACROSS: u64 = 6
 
 priv fn background_settings(mut v: ui.View<Msg>, a: App) {
-    setting(mut v, a, "back", "Background image") { mut v => switch(mut v, a, a.backdrop.on, .Backdrop) }
+    setting(mut v, a, "back", "Background image", .Picture) { mut v => switch(mut v, a, a.backdrop.on, .Backdrop) }
     if !a.backdrop.on { return }
-    setting(mut v, a, "drawing", "Drawing") { mut v =>
+    setting(mut v, a, "drawing", "Drawing", .Palette) { mut v =>
         for i in 0..DRAWINGS {
             let d = drawing_at(i)
             choice_button(mut v, a, "d$i", d.name(), a.backdrop.path.is_empty() && d == a.backdrop.drawing, .Draw { drawing: d })
         }
     }
-    if a.draws_backdrop() { setting(mut v, a, "flow", "Animate the drawing") { mut v => switch(mut v, a, a.backdrop.animate, .Animate) } }
-    setting(mut v, a, "pick", "Your images") { mut v => push_button(mut v, a, "choose", "Choose image...", false, .Do(.PickBackdrop)) }
+    if a.draws_backdrop() { setting(mut v, a, "flow", "Animate the drawing", .Bolt) { mut v => switch(mut v, a, a.backdrop.animate, .Animate) } }
+    setting(mut v, a, "pick", "Your images", .Folder) { mut v => push_button(mut v, a, "choose", "Choose image...", false, .Do(.PickBackdrop)) }
     kept_pictures(mut v, a)
     if a.backdrop.failed {
         let text = if a.backdrop.missing { a.t(PHOTO_GONE) } else { a.f("{} can't be opened", [base_name(a.backdrop.path)]) }

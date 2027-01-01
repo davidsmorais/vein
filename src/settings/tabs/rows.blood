@@ -1,0 +1,10 @@
+/// Settings, Tabs and windows.
+namespace vein
+
+priv fn tab_groups() -> Vec<SettingGroup> {
+    [SettingGroup { rows: [
+        SettingRow { id: .TabsAside, label: "Tabs in the sidebar", note: "Instead of above the lists.", glyph: .Sidebar }
+        SettingRow { id: .NewTabHere, label: "Open new tabs in the folder on show", note: "Off: they open the Home page.", glyph: .Tab }
+        SettingRow { id: .OutsideTabs, label: "Open folders from other programs in a new tab", note: "Off: they take the place of the tab on show.", glyph: .Outside }
+    ] }]
+}

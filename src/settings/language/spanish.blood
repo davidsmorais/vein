@@ -485,7 +485,7 @@ pub fn spanish(text: str) -> Option<str> {
         "Version {} is out." => "Ya está disponible la versión {}."
         "Downloading version {}..." => "Descargando la versión {}..."
         "Version {} is installed. It starts the next time." => "La versión {} está instalada. Se usará la próxima vez."
-        "{} is out. See Settings, About." => "Ya está disponible {}. Mira en Ajustes, Acerca de."
+        "{} is out. See Settings, About and updates." => "Ya está disponible {}. Mira en Ajustes, Acerca de y actualizaciones."
         "{} is installed. Restart to finish." => "{} está instalado. Reinicia para terminar."
         "GitHub could not be reached." => "No se pudo conectar con GitHub."
         "No release was found." => "No se encontró ninguna versión."
@@ -501,7 +501,7 @@ pub fn spanish(text: str) -> Option<str> {
         "Added" => "Añadido"
         "Changed" => "Cambiado"
         "Fixed" => "Corregido"
-        _ => return spanish_news(text)
+        _ => return spanish_settings(text)
     }
     .Some(out)
 }

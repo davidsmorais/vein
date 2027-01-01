@@ -11,8 +11,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - VeinExplorer runs on macOS 14 and newer, built from the source: tabs, two panes, previews, the Trash with undo, drag and drop, shared folders (SMB) and the keys of Finder. SSH and FTP drives and the Trash as a folder are not there yet.
 
+- The network window has a tab for each kind of drive, remembers the connections you made and can keep their passwords in the safe store of the system.
+- Settings have twelve pages, a box that finds a setting, marks for what you changed and a button that puts a page back as it was.
+- Mix any accent, background or icon colour with red, green and blue. Keep up to three favourites or change the presets. Pink is a preset.
+- Verify after copying reads every copy again and compares it with the original.
+- Ask before moving to the bin, and a warning when a new name changes the extension.
+- A hidden sidebar can come out when the pointer rests at the edge, and the folder tree can follow the folder on show.
+- Choose what a new tab opens, what the Home page shows, what dragging does, how deep a search looks and which entries the right-click menu has.
+- The space bar can start a preview program of your choice, and another program can take over copies and moves.
+- On Windows, Win+E has a switch of its own in Settings > Integration.
+
 ### Changed
 
+- Jobs on the same drive wait for each other, and jobs on different drives run at once.
 - VeinExplorer builds with Blood 0.0.30.
 
 ## [0.5.0-alpha.2] - 2026-12-31

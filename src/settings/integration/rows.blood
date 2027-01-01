@@ -1,0 +1,40 @@
+/// Settings, Integration: what the system uses this program for, and the programs it works with.
+namespace vein
+
+priv fn integration_groups() -> Vec<SettingGroup> {
+    let groups: Vec<SettingGroup> = []
+    // On Linux tools/install.sh makes it the default. macOS keeps its own program for folders.
+    if std.os.windows() { groups.push(SettingGroup { title: "Windows", rows: windows_rows() }) }
+    groups.push(SettingGroup { title: "Other programs", rows: program_rows() })
+    groups
+}
+
+priv fn windows_rows() -> Vec<SettingRow> {
+    [
+        SettingRow { id: .DefaultManager, label: "Default file manager", note: "Folders, Win+E, dialogs and the vein command, all at once.", glyph: .Gear }
+        SettingRow { id: .OpenFolders, label: "Open folders in Vein", note: "Folders, drives and \"Show in folder\" of other programs. Turning it off gives them back.", glyph: .Folder }
+        SettingRow { id: .WinE, label: "Win+E opens Vein too", glyph: .Shell }
+        SettingRow { id: .FileDialogs, label: "Use for file dialogs", note: "When a program opens or saves.", glyph: .Open }
+        SettingRow { id: .Command, label: "The vein command in the terminal", note: "Type vein and a dot to open the folder the terminal is in.", glyph: .Terminal }
+    ]
+}
+
+priv fn program_rows() -> Vec<SettingRow> {
+    let rows: Vec<SettingRow> = [SettingRow { id: .PreviewProgram, label: "Preview program for Quick Look", note: preview_note(), glyph: .Eye }]
+    if std.os.windows() { rows.push(SettingRow { id: .PreviewMessage, label: "Message on selection change", note: "Sent to the pipe while its preview is open. Empty: off.", glyph: .Path }) }
+    rows.push(SettingRow { id: .CopyProgram, label: "External copy program", note: "Copies and moves are handed to it. {op} is copy or move. Empty: Vein does them.", glyph: .Copy })
+    rows
+}
+
+priv fn preview_note() -> str {
+    if std.os.macos() { return "The space bar opens it with what is selected. Empty: Quick Look of macOS." }
+    if std.os.windows() { return "The space bar opens it with what is selected: a program, or a pipe and the program that listens to it. Empty: the details panel." }
+    "The space bar opens it with what is selected. Empty: the details panel."
+}
+
+priv fn preview_hint() -> str { if std.os.windows() { "program.exe {file}    or    pipe:\\\\.\\pipe\\name message {file} || program.exe" } else { "program {file}" } }
+
+priv fn manager_button(mut v: ui.View<Msg>, a: App) {
+    let on = a.is_on(.DefaultManager)
+    push_button(mut v, a, "make", if on { "Remove" } else { "Make default" }, !on, .Do(.DefaultManager))
+}

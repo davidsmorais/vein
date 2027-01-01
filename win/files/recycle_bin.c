@@ -243,6 +243,8 @@ static wchar_t *recycle(const wchar_t *path, const wchar_t *bin, uint64_t *room)
 // and where it lies now, each followed by a NUL. The rest is still there for `vein_delete`.
 uint64_t vein_bin_put(const uint8_t *list, size_t n) {
     Blob *out = blob_new();
+    // Nothing done here leaves it all to Windows.
+    if (!work_rule(RULE_FAST_BIN)) return (uint64_t)(uintptr_t)out;
     wchar_t drive = 0, bin[MAX_PATH] = L"";
     uint64_t room = 0;
     for (size_t i = 0; out && i < n;) {

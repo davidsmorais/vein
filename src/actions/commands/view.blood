@@ -27,13 +27,14 @@ fn App.act_on_view(mut a: App, cmd: Cmd, mut c: ui.Cmds<Msg>) -> bool {
         .ViewMenu => a.drop_menu("view", a.view_items())
         .Hidden => {
             a.hidden = !a.hidden
-            let hidden = a.hidden
-            for q in 0..a.panes.len() { for i in 0..a.panes[q].tabs.len() { a.panes[q].tabs[i].rebuild(hidden) } }
+            for q in 0..a.panes.len() { for i in 0..a.panes[q].tabs.len() { a.panes[q].tabs[i].rebuild(a.hidden_in(q, i)) } }
             a.dirty = true
             a.fix_scroll()
         }
         .Sidebar => {
             a.side_hidden = !a.side_hidden
+            a.side_out = false
+            a.side_near = false
             a.hover = .Nowhere
             a.dirty = true
             a.fix_scroll()
@@ -72,8 +73,8 @@ priv fn App.show_as(mut a: App, p: u64, view: ViewKind) {
 }
 
 pub fn App.sort_on(mut a: App, p: u64, sort: Sort) {
-    let hidden = a.hidden
     let at = a.panes[p].active
+    let hidden = a.hidden_in(p, at)
     a.edit(p, at) { mut t =>
         t.sort = sort
         t.rebuild(hidden)

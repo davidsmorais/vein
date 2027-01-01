@@ -30,7 +30,8 @@ pub struct Saved {
     pub hidden: bool = false
     /// Empty means the one that fits this system, see `theme_named`.
     pub theme: str = ""
-    pub accent: str = "Blood"
+    /// Empty means the usual one of this system.
+    pub accent: str = ""
     /// Empty means the accent.
     pub background: str = ""
     pub icon_color: str = ""
@@ -60,6 +61,8 @@ pub struct Saved {
     /// Favourites removed from the jump list (kept for compatibility).
     pub unlisted: Vec<str> = []
     pub auto_update: bool = true
+    /// The settings that are not as usual and have no place of their own here.
+    pub options: Vec<SavedOption> = []
     /// The last version whose news was shown.
     pub seen_version: str = ""
 }

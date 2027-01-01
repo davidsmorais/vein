@@ -84,6 +84,10 @@ pub struct App {
     /// The sidebar width asked for; `side` gives the one that fits the window.
     pub side_w: f32 = SIDE_W
     pub side_hidden: bool = false
+    /// The hidden sidebar came out because the pointer went to the edge, see `App.near_side`.
+    pub side_out: bool = false
+    pub side_near: bool = false
+    pub side_seq: u64 = 0
     pub side_scroll: f32 = 0.0
     pub glide: Option<Glide> = .None
     /// Tabs in the sidebar instead of above the lists.
@@ -92,6 +96,8 @@ pub struct App {
     pub folded: Vec<str> = []
     /// The folders that are open in the tree.
     pub branches: Vec<str> = []
+    /// The folder the tree still has to scroll to.
+    pub following: str = ""
     pub peeks: Map<str, Peek> = Map.new()
     /// How far the wheel has moved the columns beside a list, by folder.
     pub column_scrolls: Map<str, f32> = Map.new()
@@ -104,6 +110,14 @@ pub struct App {
     pub previews: bool = true
     /// The settings page on show. Not saved.
     pub settings_tab: SettingsTab = .Appearance
+    pub panel: SettingsPanel = SettingsPanel {}
+    /// The settings that are not as usual, see `App.option`.
+    pub options: Vec<SavedOption> = []
+    /// The user's own folder, where a new tab starts without a Home page.
+    pub own_folder: str = ""
+    /// The preview of another program is open, and what it was last told to show.
+    pub looking: bool = false
+    pub looked_at: str = ""
     pub update: Update = .Unchecked
     pub auto_update: bool = true
     /// Whether this copy can replace itself; a package manager's can't.
@@ -136,7 +150,9 @@ pub struct App {
     /// The last search of the whole computer.
     pub index_seq: u64 = 0
     pub cut: Vec<str> = []
+    /// How many file jobs run or wait.
     pub jobs: u64 = 0
+    pub queue: JobQueue = JobQueue {}
     pub job_label: str = ""
     pub job_total: u64 = 0
     pub job_done: u64 = 0

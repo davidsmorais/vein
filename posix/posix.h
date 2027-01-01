@@ -25,7 +25,14 @@ uint32_t error_code(int error); // errno as `error_text` in src/native/errors.bl
 void wake_start(uint64_t host); // 0 ends it
 void vein_wake(void);
 uint32_t vein_cancelled(void);
-void add_done(uint64_t bytes); // progress of a copy, which wakes the window now and then
+void add_done(uint64_t bytes);    // progress of a copy, which wakes the window now and then
+void add_checked(uint64_t bytes); // the same for reading the copy back
+// How jobs are done, in step with native.blood. The other rules are for Windows.
+#define RULE_VERIFY 2u
+bool work_rule(uint32_t rule);
+
+// verify.c
+uint32_t verify_copy(const char *from, const char *to);
 
 // file_ops.c
 uint32_t remove_tree(const char *path);

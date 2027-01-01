@@ -38,9 +38,9 @@ priv fn side_menu(a: App, path: str) -> Vec<MenuItem> {
         a.entry("Open in ${system_explorer()}", .Explorer)
         .Line
         if a.is_pinned(path) { a.entry("Unpin from Favourites", .Unpin) } else { a.entry("Pin to Favourites", .Pin) }
-        a.tag_menu([path.clone()])
         a.entry("Copy as path", .CopyPath)
     ]
+    if a.is_on(.MenuTags) { items.push(a.tag_menu([path.clone()])) }
     items.append_move(a.drive_entries(path))
     items.push(.Line)
     items.push(a.entry("Properties", .Props))
@@ -116,7 +116,7 @@ priv fn file_menu(a: App, t: Tab, e: Entry) -> Vec<MenuItem> {
     items.push(a.entry("Copy", .Copy))
     items.push(a.entry("Copy as path", .CopyPath))
     items.push(a.entry("Add to the shelf", .Shelve))
-    items.push(a.tag_menu(a.subject()))
+    if a.is_on(.MenuTags) { items.push(a.tag_menu(a.subject())) }
     items.push(.Line)
     items.push(a.entry_if(one, "Rename", .Rename))
     items.push(a.entry("Delete", .Trash))

@@ -1,0 +1,60 @@
+/// Quick Look: showing what is selected in another program.
+namespace vein
+
+const PIPE_START: str = "pipe:"
+
+/// Stands between the message for a pipe and the program to start when nobody listens to it.
+const PIPE_ELSE: str = "||"
+
+/// A program that waits for messages instead of being started for every file.
+pub struct PreviewPipe {
+    pub name: str
+    pub message: str
+    /// Starts the program when nothing listens.
+    pub command: str
+}
+
+/// Reads `pipe:\\.\pipe\name message {file} || command`. Nothing when the setting is a plain command.
+pub fn preview_pipe(text: str) -> Option<PreviewPipe> {
+    if !text.starts_with(PIPE_START) { return .None }
+    let rest = text[PIPE_START.len()..text.len()].trim().clone()
+    let space = rest.find(" ") catch { _ => return .Some(PreviewPipe { name: rest, message: "", command: "" }) }
+    let (name, tail) = (rest[0..space].clone(), rest[space..rest.len()].clone())
+    let at = tail.find(PIPE_ELSE) catch { _ => return .Some(PreviewPipe { name, message: tail.trim().clone(), command: "" }) }
+    .Some(PreviewPipe { name, message: tail[0..at].trim().clone(), command: tail[at + PIPE_ELSE.len()..tail.len()].trim().clone() })
+}
+
+/// The program of the user, or the one of macOS. Empty: this window shows the details itself.
+priv fn App.preview_command(a: App) -> str {
+    let own = a.option(.PreviewProgram).trim().clone()
+    if own.is_empty() && std.os.macos() { "qlmanage -p {file}" } else { own }
+}
+
+/// The space bar: shows what is selected, or stops showing it.
+fn App.quick_look(mut a: App, mut c: ui.Cmds<Msg>) {
+    let picked = a.subject()
+    if picked.is_empty() || is_archive_path(picked[0]) { return }
+    let command = a.preview_command()
+    if command.is_empty() {
+        a.toggle_inspector(mut c)
+        return
+    }
+    if preview_pipe(command) is .Some(p) {
+        a.looking = !a.looking
+        a.looked_at = picked[0].clone()
+        a.reqs.push(.Message { pipe: p.name, text: p.message.replace("{file}", picked[0]), command: fill_template(p.command, [("{file}", picked)]) })
+        return
+    }
+    a.reqs.push(.Launch { command: fill_template(command, [("{file}", picked)]) })
+}
+
+/// Tells an open preview that something else is selected.
+fn App.looking_sync(mut a: App) {
+    if !a.looking { return }
+    let picked = a.subject()
+    if picked.is_empty() || picked[0] == a.looked_at { return }
+    a.looked_at = picked[0].clone()
+    let message = a.option(.PreviewMessage)
+    if message.trim().is_empty() || is_archive_path(picked[0]) { return }
+    if preview_pipe(a.preview_command()) is .Some(p) { a.reqs.push(.Message { pipe: p.name, text: message.trim().replace("{file}", picked[0]), command: [] }) }
+}

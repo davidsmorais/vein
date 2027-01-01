@@ -100,6 +100,10 @@ pub fn main() -> u8 {
             let t10 = fork { look_lane(inspect, notes) }
             let t11 = fork { icon_lane(icons, notes) }
             let t12 = fork { network_lane(network, notes) }
+            // As many as `JOB_LANES`; they all take from one inbox.
+            let t13 = fork { job_lane(jobs, notes, lang) }
+            let t14 = fork { job_lane(jobs, notes, lang) }
+            let t15 = fork { job_lane(jobs, notes, lang) }
             let r = ui.app.Runner.open<ui.app.Main, Msg>()
             let ready = false
             let told = Told {}
@@ -174,6 +178,10 @@ pub fn main() -> u8 {
             std.tasks.Task.join_ok(move t10)
             std.tasks.Task.join_ok(move t11)
             std.tasks.Task.join_ok(move t12)
+            std.tasks.Task.join_ok(move t13)
+            std.tasks.Task.join_ok(move t14)
+            std.tasks.Task.join_ok(move t15)
+            a.finish_jobs()
         }
         Lanes.release(move lanes)
         0

@@ -1,13 +1,6 @@
 /// Commands on files: open, copy, move and rename.
 namespace vein
 
-fn App.run(mut a: App, move job: Job, label: str, mut c: ui.Cmds<Msg>) {
-    a.jobs += 1
-    a.job_label = label.clone()
-    a.reqs.push(.Run(move job))
-    c.after(std.time.millis(120), .Tick)
-}
-
 /// Copies or moves, stopping to ask first when names are already taken.
 pub fn App.transfer(mut a: App, sources: [str], dest: str, moving: bool, mut c: ui.Cmds<Msg>) needs { Nat } {
     let list: Vec<str> = []
@@ -17,6 +10,10 @@ pub fn App.transfer(mut a: App, sources: [str], dest: str, moving: bool, mut c: 
         list.push(s.clone())
     }
     if list.is_empty() || dest.is_empty() { return }
+    if a.hands_over_copies() {
+        a.hand_over_copy(list, dest, moving)
+        return
+    }
     let count = clashes(list, dest)
     if count > 0 {
         a.ask = .Clash { sources: move list, dest: dest.clone(), moving, count }
@@ -46,8 +43,24 @@ pub fn App.begin_rename(mut a: App, path: str, mut c: ui.Cmds<Msg>) {
 
 fn App.finish_rename(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
     let .Some(r) = std.mem.replace(mut a.renaming, .None) else { return }
-    if r.field.value.trim() == base_name(r.path) { return }
-    match move rename(r.path, r.field.value) {
+    let name = r.field.value.trim().clone()
+    if name == base_name(r.path) { return }
+    if a.is_on(.WarnExtension) && a.extension_changes(r.path, name) {
+        a.ask = .Extension { path: r.path.clone(), name }
+        return
+    }
+    a.rename_to(r.path, name, mut c)
+}
+
+/// Whether the new name makes another kind of file of it. Folders and files without an ending have none to lose.
+priv fn App.extension_changes(a: App, path: str, name: str) -> bool {
+    if a.tab(a.focus).index_of(path) is .Some(ix) && a.tab(a.focus).at(ix).is_dir() { return false }
+    let old = split_name(base_name(path), false).1
+    !old.is_empty() && std.text.lower(old) != std.text.lower(split_name(name, false).1)
+}
+
+fn App.rename_to(mut a: App, path: str, name: str, mut c: ui.Cmds<Msg>) needs { Nat } {
+    match move rename(path, name) {
         .Ok(step) => {
             if step is .Moved { to, .. } { a.panes[a.focus].tabs[a.panes[a.focus].active].expect = [to.clone()] }
             a.move_tags([step.clone()])
@@ -104,6 +117,14 @@ fn App.trash(mut a: App, move paths: Vec<str>, mut c: ui.Cmds<Msg>) {
         a.ask = .Erase { paths: move paths }
         return
     }
+    if a.is_on(.AskBin) {
+        a.ask = .Trash { paths: move paths }
+        return
+    }
+    a.trash_now(move paths, mut c)
+}
+
+fn App.trash_now(mut a: App, move paths: Vec<str>, mut c: ui.Cmds<Msg>) {
     let label = a.f("Moving {} to the ${bin_name()}", [a.items(paths.len())])
     a.run(.Trash { paths: move paths }, label, mut c)
 }

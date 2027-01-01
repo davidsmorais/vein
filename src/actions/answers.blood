@@ -16,7 +16,7 @@ pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Nat } {
             if a.panes[p].tabs[i].seq != seq { return }
             let first = a.panes[p].tabs[i].loading
             a.pick_begin(mut c)
-            let hidden = a.hidden
+            let hidden = a.hidden_in(p, i)
             a.panes[p].tabs[i].receive(move entries, error, hidden)
             if i == a.panes[p].active && error == 0 { a.size_folders(p, first) }
             let expect = std.mem.take(mut a.panes[p].tabs[i].expect)
@@ -32,7 +32,7 @@ pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Nat } {
         }
         .Found { tab, seq, entries, done, capped } => {
             let .Some((p, i)) = a.find_tab(tab) else { return }
-            let hidden = a.hidden
+            let hidden = a.hidden_in(p, i)
             if a.panes[p].tabs[i].find_seq != seq { return }
             a.edit(p, i) { mut t =>
                 for e in entries { t.entries.push(e.clone()) }
@@ -46,6 +46,7 @@ pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Nat } {
         .Peeked { path, entries, error } => {
             a.peeked(path, move entries, error)
             a.steps_known(path)
+            a.show_followed()
         }
         .Sized { sizes } => a.sized(sizes)
         .Seen { path, full_w, full_h, image } => {
@@ -74,17 +75,17 @@ pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Nat } {
         .Inspected { path, found } => a.inspected(path, move found)
         .Unopened { path, error } => if error != ERR_CANCELLED { a.say(a.f("Couldn't open {}: {}", [base_name(path), a.error(error)]), true, mut c) }
         .Drives { drives, places } => {
+            let first = a.drives.is_empty()
             a.drives = move drives
             a.places = move places
+            // The folder that was opened at the start could not be followed without them.
+            if first { a.follow_folder() }
         }
         .NetKinds { bits, letters } => a.net_kinds_known(bits, letters, mut c)
         .ConnectedBySystem { path } => a.system_connected(path, mut c)
         .Connected { ask, answer } => a.connect_answered(move ask, move answer, mut c)
         .Disconnected { path, error } => a.disconnected(path, error, mut c)
-        .Began { total } => {
-            a.job_total = total
-            a.job_done = 0
-        }
+        .Began { total } => a.job_total += total
         .Finished(r) => a.finished(move r, mut c)
         .Checked { latest, error } => {
             if !error.is_empty() { a.update = .Failed { error: error.clone() } } else if !newer(latest, VERSION) { a.update = .Current } else if a.auto_update && a.can_update {
@@ -92,7 +93,7 @@ pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Nat } {
                 a.install(move v)
             } else {
                 a.update = .Available { version: latest.clone() }
-                a.say(a.f("{} is out. See Settings, About.", ["${app_name()} $latest"]), false, mut c)
+                a.say(a.f("{} is out. See Settings, About and updates.", ["${app_name()} $latest"]), false, mut c)
             }
         }
         .Installed { version, error } => if error.is_empty() {
@@ -106,8 +107,7 @@ pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Nat } {
 }
 
 fn App.finished(mut a: App, move r: Report, mut c: ui.Cmds<Msg>) {
-    a.jobs = if a.jobs > 0 { a.jobs - 1 } else { 0 }
-    a.job_total = 0
+    a.job_ended(r.key)
     // Whatever changed may lie deep inside the folders on show.
     a.sizes.shown = ["", ""]
     let text = r.summary.clone()

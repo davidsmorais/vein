@@ -192,7 +192,7 @@ fn App.up(mut a: App, x: f32, y: f32, ctrl: bool, shift: bool, mut c: ui.Cmds<Ms
         .Files { paths, .. } => {
             let t = a.target_at(x, y, paths)
             a.target = Target {}
-            if !t.dest.is_empty() { a.land(paths, t.dest, shift || (!ctrl && moves_by_default(paths, t.dest)), mut c) }
+            if !t.dest.is_empty() { a.land(paths, t.dest, shift || (!ctrl && a.drag_moves(paths, t.dest)), mut c) }
         }
         _ => {}
     }
@@ -230,6 +230,7 @@ fn App.tick(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
 
 /// Follows the pointer: row highlight, and the image preview after a short rest.
 fn App.hover_at(mut a: App, x: f32, y: f32, mut c: ui.Cmds<Msg>) {
+    a.near_side(a.at_side_edge(x, y), mut c)
     let spot = a.spot_at(x, y)
     if spot == a.hover { return }
     a.hover = spot

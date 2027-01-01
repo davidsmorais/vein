@@ -1,0 +1,110 @@
+/// Reading and changing settings. Only what differs from the usual is saved; a few older settings have
+/// a place of their own in `App`.
+namespace vein
+
+@derive(std.Json)
+pub struct SavedOption {
+    pub key: str
+    pub value: str
+}
+
+/// The value saved under `key`, if it is not the usual one.
+fn App.kept_option(a: App, key: str) -> Option<str> {
+    for o in a.options { if o.key == key { return .Some(o.value.clone()) } }
+    .None
+}
+
+/// Saves `value` under `key`. An unusual value is kept, the usual one forgotten.
+fn App.keep_option(mut a: App, key: str, usual: str, value: str) {
+    a.options = [o.clone() for o in a.options if o.key != key]
+    if value != usual { a.options.push(SavedOption { key: key.clone(), value: value.clone() }) }
+    a.dirty = true
+}
+
+priv fn on_off(on: bool) -> str { if on { ON.clone() } else { OFF.clone() } }
+
+/// The value of a setting as text: `on` and `off` for a switch.
+pub fn App.option(a: App, s: Setting) -> str {
+    let (key, usual) = s.saved_as()
+    match s {
+        // No language is more usual than another.
+        .Language => ""
+        .AutoUpdate => on_off(a.auto_update)
+        .Theme => a.theme.name()
+        .AccentColor => a.accent.name()
+        .GroundColor => choice_name(a.ground)
+        .IconColor => choice_name(a.icon_color)
+        .FileIcons => on_off(a.programs.on)
+        .PinMark => a.pin_mark.name()
+        .WindowOpacity => "${a.window_opacity}"
+        .GroundOpacity => "${a.bg_opacity}"
+        .HiddenFiles => on_off(a.hidden)
+        .HoverPreviews => on_off(a.previews)
+        .FolderSizes => on_off(a.sizes.on)
+        .Details => on_off(a.inspector.on)
+        .TabsAside => on_off(a.tabs_aside)
+        .DefaultManager => on_off((a.defaults & DEFAULT_FOLDERS) != 0 && (a.defaults & DEFAULT_CLI) != 0)
+        .OpenFolders => on_off((a.defaults & DEFAULT_FOLDERS) != 0)
+        .WinE => on_off((a.defaults & DEFAULT_WIN_E) != 0)
+        .FileDialogs => on_off((a.defaults & DEFAULT_DIALOGS) != 0)
+        .Command => on_off((a.defaults & DEFAULT_CLI) != 0)
+        _ => a.kept_option(key) ?? usual
+    }
+}
+
+pub fn App.is_on(a: App, s: Setting) -> bool { a.option(s) == ON }
+
+pub fn App.is_changed(a: App, s: Setting) -> bool { a.option(s) != s.saved_as().1 }
+
+pub fn App.set_option(mut a: App, s: Setting, value: str, mut c: ui.Cmds<Msg>) needs { Nat } {
+    if a.option(s) == value { return }
+    match s {
+        .Language => {}
+        .Theme => a.theme = theme_named(value)
+        .AccentColor => a.accent = accent_named(value)
+        .GroundColor => a.ground = accent_choice(value)
+        .IconColor => a.icon_color = accent_choice(value)
+        .PinMark => a.pin_mark = pin_mark_named(value)
+        .FileIcons => a.programs.on = value == ON
+        // These two are only ever set back; a slider changes them otherwise.
+        .WindowOpacity => a.window_opacity = 100
+        .GroundOpacity => a.bg_opacity = 100
+        .AutoUpdate => a.auto_update = value == ON
+        .HiddenFiles => a.act(.Hidden, "", mut c)
+        .HoverPreviews => a.act(.Previews, "", mut c)
+        .FolderSizes => a.act(.FolderSizes, "", mut c)
+        .Details => a.act(.Inspector, "", mut c)
+        .TabsAside => a.act(.TabsAside, "", mut c)
+        .DefaultManager => a.make_default_manager(mut c)
+        .OpenFolders => a.make_default(DEFAULT_FOLDERS, mut c)
+        .WinE => a.make_default(DEFAULT_WIN_E, mut c)
+        .FileDialogs => a.make_default(DEFAULT_DIALOGS, mut c)
+        .Command => a.make_command(mut c)
+        _ => {
+            let (key, usual) = s.saved_as()
+            a.keep_option(key, usual, value)
+        }
+    }
+    a.dirty = true
+    a.option_took_effect(s)
+}
+
+/// What has to happen at once when a setting changed.
+priv fn App.option_took_effect(mut a: App, s: Setting) needs { Nat } {
+    match s {
+        .FastCopy | .VerifyCopy | .FastBin => a.tell_work_rules()
+        .FollowFolder => a.follow_folder()
+        .SidePeek => a.side_out = false
+        _ => {}
+    }
+    a.fix_scroll()
+}
+
+/// Puts the settings of a page back to what they usually are.
+fn App.reset_page(mut a: App, page: SettingsTab, mut c: ui.Cmds<Msg>) needs { Nat } { for r in page.rows() { if a.is_changed(r.id) { a.set_option(r.id, r.id.saved_as().1, mut c) } } }
+
+pub fn App.changed_on(a: App, page: SettingsTab) -> u64 {
+    let n: u64 = 0
+    for r in page.rows() { if a.is_changed(r.id) { n += 1 } }
+    n
+}

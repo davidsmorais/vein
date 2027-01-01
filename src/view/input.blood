@@ -15,7 +15,7 @@ priv fn react(a: App, move e: ui.InputEvent) -> ui.Reply<Msg> {
             .Send(.Down { x, y, press, clicks, ctrl, shift })
         }
         // Most moves change nothing, and a message means a redraw.
-        .Move => if a.drag is .Idle && a.spot_at(x, y) == a.hover { .Pass } else { .Send(.Move { x, y, ctrl, shift }) }
+        .Move => if a.drag is .Idle && a.spot_at(x, y) == a.hover && a.at_side_edge(x, y) == a.side_near { .Pass } else { .Send(.Move { x, y, ctrl, shift }) }
         // While files are dropped, macOS copies with Option and moves with Command.
         .Up { .. } => if std.os.macos() { .Send(.Up { x, y, ctrl: e.mods.opt, shift: e.mods.cmd || shift }) } else { .Send(.Up { x, y, ctrl, shift }) }
         .Cancel => .Send(.DragOff)

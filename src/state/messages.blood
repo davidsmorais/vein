@@ -59,10 +59,16 @@ pub enum Msg {
     Tint { part: Part, color: Option<Accent> }
     Fade { window: bool, percent: u64 }
     EraseYes
+    TrashYes
+    /// Yes to a name that makes another kind of file.
+    RenameYes
     /// Yes to writing over the file a Save dialog named.
     OverYes
     ToastEnd { seq: u64 }
     ShowSettings { tab: SettingsTab }
+    Option(OptionMsg)
+    /// The pointer has been at the edge of the window for a while, or away from it.
+    SidePeek { seq: u64 }
     /// Time for the next frame of the drawing behind the lists.
     Beat
     /// A picture the user chose before: puts it behind the lists, or takes it off the list.

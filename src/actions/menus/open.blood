@@ -8,7 +8,7 @@ const MENU_REST_MS: i64 = 140
 /// Opens the menu of a place. With `classic` it is the one of Windows, where there is one.
 fn App.open_menu(mut a: App, spot: Spot, x: f32, y: f32, classic: bool = false) needs { Nat } {
     let (items, about) = menu_for(a, spot)
-    items = a.add_shell(spot, about, move items)
+    items = a.add_shell(spot, about, a.offered(items))
     if classic && a.classic_menu() { return }
     a.show_menu(move items, x, y)
     if std.mem.replace(mut a.menu, .None) is .Some(m) {

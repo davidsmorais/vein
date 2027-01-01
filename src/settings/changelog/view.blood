@@ -1,4 +1,4 @@
-/// What changed: the Changelog page, and the window a new version opens with.
+/// What changed in each version, and the window a new version opens with.
 namespace vein
 
 /// What changed in one version, kind by kind.
@@ -21,20 +21,13 @@ priv fn note_list(mut v: ui.View<Msg>, a: App, key: str, name: str, items: Vec<s
     for i in 0..items.len() { v.text_box("$key$i", "•  ${a.t(items[i])}", px(CARD_TEXT_W - 16.0), .Hug, body) }
 }
 
-priv fn changelog_settings(mut v: ui.View<Msg>, a: App) {
-    v.scroll("log", ui.Box { w: px(CARD_TEXT_W), h: px(PAGE_H) }) { mut v =>
-        let all = releases()
-        for i in 0..all.len() { release_notes(mut v, a, "r$i", all[i]) }
-    }
-}
-
 /// The news of this version, shown the first time it runs.
 priv fn whats_new(mut v: ui.View<Msg>, a: App) {
     let c = a.palette()
     let title = ink(mut v, c.text, face(17.0, true))
     v.text("t", a.f("What's new in {}", [app_name()]), title)
     v.spacer("s0", px(1.0), px(4.0))
-    v.scroll("new", ui.Box { w: px(CARD_TEXT_W), h: px(PAGE_H) }) { mut v =>
+    v.scroll("new", ui.Box { w: px(CARD_TEXT_W), h: px(a.page_h()) }) { mut v =>
         let all = releases()
         release_notes(mut v, a, "r", all[0])
     }

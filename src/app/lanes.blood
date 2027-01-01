@@ -82,6 +82,8 @@ fn Lanes.release(move l: Lanes) {
 /// Hands queued work to the lane that does it.
 priv fn post(mut a: App, l: Lanes) needs { Nat } {
     for r in std.mem.take(mut a.reqs) {
+        // The jobs that end before others begin leave nothing to count on.
+        if r is .Run(_) && std.mem.replace(mut a.queue.fresh, false) { Nat.progress_reset() }
         // A send only fails once the window is closing, when nobody needs the answer.
         let _ = match r {
             .List { pane, .. } => if pane == 0 { l.list0.send(r.clone()) } else { l.list1.send(r.clone()) }
@@ -91,7 +93,7 @@ priv fn post(mut a: App, l: Lanes) needs { Nat } {
             .Look { .. } | .Fetch { .. } | .Shot { .. } | .Pick { .. } | .Backdrop { .. } | .Shrink { .. } | .Jump { .. } => l.look.send(r.clone())
             .Inspect { .. } => l.inspect.send(r.clone())
             .Run(_) => l.jobs.send(r.clone())
-            .Drives | .Open { .. } => l.errands.send(r.clone())
+            .Drives | .Open { .. } | .Launch { .. } | .Message { .. } => l.errands.send(r.clone())
             .Sizes { .. } => l.sizes.send(r.clone())
             .Icons { .. } => l.icons.send(r.clone())
             .NetKinds | .Connect(_) | .ConnectBySystem | .ForgetPassword(_) | .Disconnect { .. } => l.network.send(r.clone())

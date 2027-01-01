@@ -17,7 +17,7 @@
 #define SAVE L"{C0B4E2F3-BA21-4773-8DBA-335EC946EB8B}"   // the Save dialog
 #define WIN_E L"{52205FD8-5DFB-447D-801A-D0B52F2E83E1}"  // what Win+E opens
 
-enum { FOLDERS = 1, DIALOGS = 2, BUILT_IN = 4, CLI_ON = 8 };
+enum { FOLDERS = 1, DIALOGS = 2, BUILT_IN = 4, CLI_ON = 8, WIN_E_KEY = 16 };
 // What a value holds: fixed text, this program with or without a folder, or a dialog DLL.
 typedef enum { TEXT, OPEN, START, DLL64, DLL32 } Holds;
 
@@ -35,8 +35,8 @@ static const Entry k_entries[] = {
     {FOLDERS, 5, L"Drive\\shell", NULL, TEXT, L"open"},
     {FOLDERS, 8, L"Drive\\shell\\explore\\command", NULL, OPEN, NULL},
     {FOLDERS, 8, L"Drive\\shell\\explore\\command", L"DelegateExecute", TEXT, L""},
-    {FOLDERS, 10, L"CLSID\\" WIN_E L"\\shell\\opennewwindow\\command", NULL, START, NULL},
-    {FOLDERS, 10, L"CLSID\\" WIN_E L"\\shell\\opennewwindow\\command", L"DelegateExecute", TEXT, L""},
+    {WIN_E_KEY, 10, L"CLSID\\" WIN_E L"\\shell\\opennewwindow\\command", NULL, START, NULL},
+    {WIN_E_KEY, 10, L"CLSID\\" WIN_E L"\\shell\\opennewwindow\\command", L"DelegateExecute", TEXT, L""},
     // Last, so that a program never finds the class half set up.
     {DIALOGS, 13, L"CLSID\\" DIALOG L"\\InprocServer32", L"ThreadingModel", TEXT, L"Apartment"},
     {DIALOGS, 13, L"CLSID\\" DIALOG L"\\InprocServer32", NULL, DLL64, NULL},
@@ -437,13 +437,14 @@ static uint32_t state(const wchar_t *exe) {
     uint32_t on = 0;
     DWORD n;
     if (exe && is_ours(&k_entries[0], exe)) on |= FOLDERS;
+    if (exe && is_ours(&k_entries[10], exe)) on |= WIN_E_KEY;
     if (exe && is_ours(&k_entries[13], exe)) on |= DIALOGS;
     if (resource(L"DIALOG64", &n)) on |= BUILT_IN;
     if (cli_installed(own_exe())) on |= CLI_ON;
     return on;
 }
 
-// What is on: 1 folders, 2 Open and Save dialogs. 4 when this build carries the Open dialog.
+// What is on, as the bits above. BUILT_IN when this build carries the Open dialog.
 uint32_t vein_default_state(void) {
     wchar_t *exe = read_text(SETTINGS, L"Exe");
     uint32_t on = state(exe);
@@ -487,6 +488,8 @@ static void turn_off(uint32_t which, const wchar_t *exe) {
     }
 }
 
+static const uint32_t k_switches[] = {FOLDERS, WIN_E_KEY, DIALOGS};
+
 // Answers 0, or the Windows error, in which case nothing has changed.
 uint32_t vein_default_set(uint32_t which, uint32_t on) {
     const wchar_t *exe = own_exe();
@@ -502,9 +505,9 @@ uint32_t vein_default_set(uint32_t which, uint32_t on) {
             s = turn_on(which, exe);
             if (s != ERROR_SUCCESS) turn_off(which, exe);
         }
-        // Both switches go by one address, so the other one follows.
-        uint32_t other = which == FOLDERS ? DIALOGS : FOLDERS;
-        if (s == ERROR_SUCCESS && (was & other) && old && _wcsicmp(old, exe)) turn_on(other, exe);
+        // All switches go by one address, so the others follow.
+        bool moved = s == ERROR_SUCCESS && old && _wcsicmp(old, exe);
+        for (size_t i = 0; moved && i < 3; i++) if (k_switches[i] != which && (was & k_switches[i])) turn_on(k_switches[i], exe);
     } else if (old) turn_off(which, old);
     free(old);
     if (which == FOLDERS) SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, NULL, NULL);
@@ -520,6 +523,7 @@ void vein_default_refresh(void) {
     if (old && exe[0] && (same || !PathFileExistsW(old))) {
         uint32_t on = state(old);
         if ((on & FOLDERS) && !same) turn_on(FOLDERS, exe);
+        if ((on & WIN_E_KEY) && !same) turn_on(WIN_E_KEY, exe);
         // Save dialogs came later than Open dialogs, so an update may have more to take over.
         if ((on & DIALOGS) && (on & BUILT_IN) && remember_all(DIALOGS, old) == ERROR_SUCCESS) turn_on(DIALOGS, exe);
     }

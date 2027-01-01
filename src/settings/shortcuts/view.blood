@@ -1,0 +1,42 @@
+/// Settings, Keyboard shortcuts: the keys of every command that has some.
+namespace vein
+
+const SHORTCUT_COLUMNS: u64 = 2
+const SHORTCUT_W: f32 = CARD_TEXT_W / 2.0 - 12.0
+const KEYS_W: f32 = 130.0
+
+priv fn shortcuts() -> Vec<(str, Cmd)> {
+    [
+        ("Open", .Open), ("Open in new tab", .OpenTab)
+        ("Back", .Back), ("Forward", .Forward)
+        ("Up one folder", .Up), ("Refresh", .Refresh)
+        ("Cut", .Cut), ("Copy", .Copy)
+        ("Paste", .Paste), ("Copy as path", .CopyPath)
+        ("Rename", .Rename), ("New folder", .NewFolder)
+        ("Delete", .Trash), ("Delete permanently", .Erase)
+        ("Undo", .Undo), ("Redo", .Redo)
+        ("Select all", .SelectAll), ("Properties", .Props)
+        ("New tab", .NewTab), ("Close tab", .CloseTab)
+        ("Two panes", .Dual), ("Show hidden files", .Hidden)
+        ("Hide sidebar", .Sidebar), ("Show details", .Inspector)
+        ("Bookmark this folder", .Bookmark), ("Add to the shelf", .Shelve)
+        ("Open in Terminal", .Terminal), ("Settings", .Settings)
+    ]
+}
+
+priv fn shortcut_list(mut v: ui.View<Msg>, a: App) {
+    let all: Vec<(str, str)> = [(a.t(label), a.keys(cmd)) for (label, cmd) in shortcuts()]
+    all.push((a.t("Search"), find_keys()))
+    all.push((a.t("Quick Look"), a.t("Space")))
+    for i in 0..(all.len() + SHORTCUT_COLUMNS - 1) / SHORTCUT_COLUMNS {
+        v.row("k$i", ui.Box { gap: 24.0 }) { mut v => for j in i * SHORTCUT_COLUMNS..std.num.min((i + 1) * SHORTCUT_COLUMNS, all.len()) { shortcut(mut v, a, j, all[j].0, all[j].1) } }
+    }
+}
+
+priv fn shortcut(mut v: ui.View<Msg>, a: App, i: u64, label: str, keys: str) {
+    let c = a.palette()
+    v.row("s$i", ui.Box { w: px(SHORTCUT_W), h: px(28.0), align: .Center }) { mut v =>
+        line(mut v, "l", label, SHORTCUT_W - KEYS_W, c.text, face(13.0, false))
+        line(mut v, "k", keys, KEYS_W, c.muted, ui.Font.aligned(12.5, ui.FACE_SEMIBOLD, .Right))
+    }
+}

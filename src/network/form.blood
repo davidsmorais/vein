@@ -207,7 +207,7 @@ fn App.disconnected(mut a: App, path: str, error: u32, mut c: ui.Cmds<Msg>) {
 /// No tab can stay on a drive that goes.
 priv fn App.leave_drive(mut a: App, root: str) {
     for p in 0..a.panes.len() {
-        for i in 0..a.panes[p].tabs.len() { if is_within(a.panes[p].tabs[i].path, root) { a.panes[p].tabs[i].path = HOME_PATH.clone() } }
+        for i in 0..a.panes[p].tabs.len() { if is_within(a.panes[p].tabs[i].path, root) { a.panes[p].tabs[i].path = a.first_place() } }
         a.reload(p)
     }
     a.branches = [b.clone() for b in a.branches if !is_within(b, root)]

@@ -49,7 +49,7 @@ static uint32_t copy_one(const char *from, const char *to) {
     if (error && watch.write_error) error = watch.write_error;
     if (!error) {
         if ((uint64_t)st.st_size > watch.seen) add_done((uint64_t)st.st_size - watch.seen);
-        return 0;
+        return work_rule(RULE_VERIFY) ? verify_copy(from, to) : 0;
     }
     if (error != EEXIST) unlink(to);
     return vein_cancelled() ? ERR_CANCELLED : error_code(error);

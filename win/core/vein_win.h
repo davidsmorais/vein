@@ -19,6 +19,12 @@ void widen_words(const uint8_t *s, size_t n, wchar_t (*out)[80], size_t count); 
 wchar_t *widen_path(const uint8_t *s, size_t n); // widen, ready for paths past 260 characters
 void vein_wake(void);
 
+// How jobs are done, in step with native.blood.
+#define RULE_FAST_COPY 1u
+#define RULE_VERIFY 2u
+#define RULE_FAST_BIN 4u
+bool work_rule(uint32_t rule); // copy.c
+
 extern HWND g_hwnd;
 // This window stands in for another program's Open dialog.
 extern bool g_picking;

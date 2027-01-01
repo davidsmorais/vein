@@ -1,0 +1,72 @@
+/// The row of colours to choose from: the presets, which the user can change, and up to three favourites.
+namespace vein
+
+pub const MAX_FAVOURITE_COLORS: u64 = 3
+
+/// Where the favourites are saved, as `#rrggbb,#rrggbb`.
+const FAVOURITE_COLORS_KEY: str = "favourite-colors"
+
+/// A place in the row of colours.
+@derive(Copy, Eq)
+pub enum Swatch {
+    Preset { ix: u64 }
+    Favourite { ix: u64 }
+}
+
+/// The colour of preset `ix`: its own, or the one the user put in its place.
+pub fn App.preset(a: App, ix: u64) -> Accent { if a.kept_option(preset_key(ix)) is .Some(name) { accent_named(name) } else { accent_at(ix) } }
+
+priv fn preset_key(ix: u64) -> str { "swatch-${accent_at(ix).name()}" }
+
+pub fn App.favourite_colors(a: App) -> Vec<Accent> {
+    let .Some(saved) = a.kept_option(FAVOURITE_COLORS_KEY) else { return [] }
+    [accent_named(name) for name in saved.split(",")]
+}
+
+priv fn App.keep_favourite_colors(mut a: App, all: [Accent]) { a.keep_option(FAVOURITE_COLORS_KEY, "", std.text.join([x.name() for x in all], ",")) }
+
+/// The place of a colour in the row, if it is there.
+pub fn App.swatch_of(a: App, x: Accent) -> Option<Swatch> {
+    for ix in 0..accents() { if a.preset(ix) == x { return .Some(.Preset { ix }) } }
+    let own = a.favourite_colors()
+    for ix in 0..own.len() { if own[ix] == x { return .Some(.Favourite { ix }) } }
+    .None
+}
+
+pub fn App.swatch_color(a: App, s: Swatch) -> Accent {
+    match s {
+        .Preset { ix } => a.preset(ix)
+        .Favourite { ix } => a.favourite_colors()[ix]
+    }
+}
+
+fn App.add_favourite_color(mut a: App, x: Accent) {
+    let own = a.favourite_colors()
+    if own.len() == MAX_FAVOURITE_COLORS || own.contains(x) { return }
+    own.push(x)
+    a.keep_favourite_colors(own)
+}
+
+fn App.drop_favourite_color(mut a: App, ix: u64) {
+    let own = a.favourite_colors()
+    a.keep_favourite_colors([own[i] for i in 0..own.len() if i != ix])
+}
+
+/// Puts `x` in that place of the row. Whatever used the colour that was there changes with it.
+fn App.change_swatch(mut a: App, s: Swatch, x: Accent) {
+    let old = a.swatch_color(s)
+    match s {
+        .Preset { ix } => a.keep_option(preset_key(ix), accent_at(ix).name(), x.name())
+        .Favourite { ix } => {
+            let own = a.favourite_colors()
+            own[ix] = x
+            a.keep_favourite_colors(own)
+        }
+    }
+    if a.accent == old { a.accent = x }
+    if a.ground == .Some(old) { a.ground = .Some(x) }
+    if a.icon_color == .Some(old) { a.icon_color = .Some(x) }
+}
+
+/// Whether the user put another colour in that place.
+pub fn App.swatch_changed(a: App, s: Swatch) -> bool { s is .Preset { ix } && a.preset(ix) != accent_at(ix) }

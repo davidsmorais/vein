@@ -9,6 +9,7 @@ pub fn update(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
     a.inspector_sync()
     a.measure_home()
     a.columns_sync()
+    a.looking_sync()
     // Whatever just happened may have set the drawing moving.
     if a.beating() && !a.beat_queued {
         a.beat_queued = true
@@ -43,6 +44,7 @@ priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
             a.target = Target {}
         }
         .Leave => {
+            a.near_side(false, mut c)
             a.hover = .Nowhere
             a.look.state = .Off
         }
@@ -50,7 +52,8 @@ priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
         .Notch { x, y, dy } => a.notch(x, y, dy, mut c)
         .Glide => a.glide_on(mut c)
         .Tick => a.tick(mut c)
-        .Text { text, ns } => a.jump(text, ns)
+        // A space that is not part of a name being typed.
+        .Text { text, ns } => if text == " " && !a.still_typing(ns) { a.quick_look(mut c) } else { a.jump(text, ns) }
         .Step { way, shift, ctrl } => a.step(way, shift, ctrl)
         .Go { path } => {
             a.menu = .None
@@ -69,7 +72,7 @@ priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
         .MenuWheel { x, y, dy } => a.menu_wheel(x, y, dy)
         .Needle { text } => a.search(text, mut c)
         .FindNow { tab, seq } => if a.find_tab(tab) is .Some((p, i)) && a.panes[p].tabs[i].find_seq == seq {
-            let (root, needle, hidden) = (a.panes[p].tabs[i].path.clone(), a.panes[p].tabs[i].needle.clone(), a.hidden)
+            let (root, needle, hidden) = (a.panes[p].tabs[i].path.clone(), a.panes[p].tabs[i].needle.clone(), a.hidden_in(p, i))
             a.reqs.push(.Find { pane: p, tab, seq, root: move root, needle: move needle, hidden })
         }
         .IndexIdle { seq } => if a.index_seq == seq { Nat.index_forget() }
@@ -128,14 +131,7 @@ priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
             a.theme = theme
             a.dirty = true
         }
-        .Tint { part, color } => {
-            match part {
-                .Accent => a.accent = color ?? .Blood
-                .Background => a.ground = color
-                .Icons => a.icon_color = color
-            }
-            a.dirty = true
-        }
+        .Tint { part, color } => a.choose_tint(part, color)
         .Fade { window, percent } => {
             if window { a.window_opacity = std.num.clamp(percent, WINDOW_OPACITY_MIN, 100u64) } else { a.bg_opacity = std.num.clamp(percent, BG_OPACITY_MIN, 100u64) }
             a.dirty = true
@@ -149,7 +145,11 @@ priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
             _ => {}
         }
         .EraseYes => a.erase_agreed(mut c)
-        .ShowSettings { tab } => a.settings_tab = tab
+        .TrashYes => if std.mem.replace(mut a.ask, .Nothing) is .Trash { paths } { a.trash_now(paths.clone(), mut c) }
+        .RenameYes => if std.mem.replace(mut a.ask, .Nothing) is .Extension { path, name } { a.rename_to(path, name, mut c) }
+        .ShowSettings { tab } => a.show_settings(tab)
+        .Option(m) => a.on_option(move m, mut c)
+        .SidePeek { seq } => a.side_waited(seq)
         .UsePicture { path } => a.use_picture(path)
         .ForgetPicture { path } => a.forget_picture(path)
         .Beat => {

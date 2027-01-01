@@ -98,9 +98,7 @@ pub enum Cmd {
     EditPath
     Escape
     StopJob
-    /// Turn VeinExplorer into the default for folders, and for Open dialogs.
-    DefaultFolders
-    DefaultDialogs
+
     /// Make VeinExplorer the default file manager in one go: folders, dialogs when built in,
     /// and the `vein` command on the user's PATH.
     DefaultManager
@@ -108,7 +106,6 @@ pub enum Cmd {
     CheckUpdate
     InstallUpdate
     RestartUpdate
-    AutoUpdate
     /// From what's new to the whole list.
     ShowChangelog
     PickSnip

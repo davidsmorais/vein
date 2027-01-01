@@ -1,0 +1,27 @@
+/// Leaving out the entries that the user does not want in the menus.
+namespace vein
+
+/// The setting that decides about an entry, if there is one.
+priv fn MenuItem.decided_by(i: MenuItem) -> Option<Setting> {
+    let .Do(act) = i else { return .None }
+    let .Do(cmd) = act.deed else { return .None }
+    match cmd {
+        .Terminal => .Some(.MenuTerminal)
+        .Explorer => .Some(.MenuSystem)
+        .Shelve => .Some(.MenuShelf)
+        .CopyPath | .CopyHere => .Some(.MenuPath)
+        _ => .None
+    }
+}
+
+/// `items` without the ones that were turned off, and without lines that then separate nothing.
+fn App.offered(a: App, items: [MenuItem]) -> Vec<MenuItem> {
+    let out: Vec<MenuItem> = []
+    for i in items {
+        if i.decided_by() is .Some(s) && !a.is_on(s) { continue }
+        if i is .Line && (out.is_empty() || out[out.len() - 1] is .Line) { continue }
+        out.push(i.clone())
+    }
+    while !out.is_empty() && out[out.len() - 1] is .Line { let _ = try out.pop() }
+    out
+}
