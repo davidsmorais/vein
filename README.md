@@ -178,17 +178,18 @@ Right-click files or folders and choose **Tags** to mark them with one or more c
 
 The sidebar and the Home page separate internal, external and network drives, and the list refreshes when one comes or goes. Right-click a drive and choose **Change icon** to give it another one.
 
-Press **+** beside **Devices** to connect a shared folder (SMB), an SSH server or an FTP server. Only the kinds this computer can use are listed:
+Press **+** beside **Devices** to connect a shared folder (SMB), or an SSH, WebDAV or FTP server. Only the kinds this computer can use are listed:
 
 | | Windows | Linux | macOS |
 |---|---|---|---|
 | Shared folder (SMB) | Always | `gio` with gvfs and its `smb` part | Always |
 | SSH | [rclone](https://rclone.org/downloads/) and [WinFsp](https://winfsp.dev/rel/) | `gio` with gvfs | Not yet |
-| FTP | [rclone](https://rclone.org/downloads/) and [WinFsp](https://winfsp.dev/rel/) | `gio` with gvfs | Not yet |
+| WebDAV, over https | The same | The same | Always |
+| FTP | The same | The same | Read only |
 
-- On Windows and macOS, the system's own window asks for the password. VeinExplorer does not save it.
+- The window keeps the connections you made, to open them again with one click. It can keep their passwords too, in the safe store of the system: the Credential Manager of Windows, the Keychain of macOS or the keyring of Linux. Otherwise the password is asked for each time and not kept.
 - The first time you connect to an SSH server, VeinExplorer shows its key and asks whether you trust it. If the key changes later, it refuses to connect. On Linux, connect once with `ssh` first so that the system knows the key.
-- On Windows, SSH and FTP drives last until you disconnect them or restart the computer.
+- On Windows, SSH, WebDAV and FTP drives last until you disconnect them or restart the computer.
 - Plain FTP sends the password and the files unencrypted. Use it only on networks you trust.
 
 ### 🎨 Themes and background
