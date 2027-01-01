@@ -58,6 +58,7 @@ priv fn dialog(mut v: ui.View<Msg>, a: App) {
                         push_button(mut v, a, "no", "Cancel", false, .Do(.Escape))
                     }
                 }
+                .Connect(form) => connect_dialog(mut v, a, form)
                 .Settings => settings(mut v, a)
                 .WhatsNew => whats_new(mut v, a)
                 .Nothing => {}

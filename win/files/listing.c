@@ -16,6 +16,8 @@ typedef struct Errand {
     HANDLE done;
     ULONGLONG began;
     wchar_t *path;
+    char *list; // paths that each end in a NUL, for an errand about several
+    size_t list_len;
     void (*run)(struct Errand *);
     Blob *blob;
     uint32_t out;
@@ -26,6 +28,7 @@ static void errand_drop(Errand *e) {
     if (e->done) CloseHandle(e->done);
     blob_drop(e->blob);
     free(e->path);
+    free(e->list);
     free(e);
 }
 
@@ -37,11 +40,14 @@ static DWORD WINAPI errand_main(LPVOID arg) {
     return 0;
 }
 
-// Starts `run` for `path`, which it takes over.
-static Errand *errand_start(wchar_t *path, void (*run)(Errand *)) {
+// Starts what `like` describes, and takes over its path and list.
+static Errand *errand_start(Errand like) {
     Errand *e = calloc(1, sizeof *e);
-    if (!e) { free(path); return NULL; }
-    *e = (Errand){.refs = 2, .done = CreateEventW(NULL, TRUE, FALSE, NULL), .began = GetTickCount64(), .path = path, .run = run};
+    if (!e) { free(like.path); free(like.list); return NULL; }
+    *e = like;
+    e->refs = 2;
+    e->done = CreateEventW(NULL, TRUE, FALSE, NULL);
+    e->began = GetTickCount64();
     HANDLE t = e->done ? CreateThread(NULL, 0, errand_main, e, 0, NULL) : NULL;
     if (t) { CloseHandle(t); return e; }
     errand_drop(e);
@@ -57,11 +63,7 @@ static bool is_link(const WIN32_FIND_DATAW *fd) {
 }
 
 // One record: u8 flags (1 dir, 2 hidden, 4 link), u64 size, i64 unix ns, u32 name length, name.
-static void put_entry(Blob *b, const WIN32_FIND_DATAW *fd) {
-    if (!wcscmp(fd->cFileName, L".") || !wcscmp(fd->cFileName, L"..")) return;
-    char name[MAX_PATH * 4];
-    int nn = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, fd->cFileName, -1, name, sizeof name, NULL, NULL);
-    if (nn <= 1) return; // unpaired surrogates cannot be represented, so the item is left alone
+static void put_record(Blob *b, const WIN32_FIND_DATAW *fd, const char *name, uint32_t name_len) {
     uint8_t flags = 0;
     if (fd->dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) flags |= 1;
     if (fd->dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) flags |= 2;
@@ -69,12 +71,19 @@ static void put_entry(Blob *b, const WIN32_FIND_DATAW *fd) {
     uint64_t size = ((uint64_t)fd->nFileSizeHigh << 32) | fd->nFileSizeLow;
     uint64_t ft = ((uint64_t)fd->ftLastWriteTime.dwHighDateTime << 32) | fd->ftLastWriteTime.dwLowDateTime;
     int64_t ns = ((int64_t)ft - 116444736000000000LL) * 100;
-    uint32_t name_len = (uint32_t)(nn - 1);
     blob_put(b, &flags, 1);
     blob_put(b, &size, 8);
     blob_put(b, &ns, 8);
     blob_put(b, &name_len, 4);
     blob_put(b, name, name_len);
+}
+
+static void put_entry(Blob *b, const WIN32_FIND_DATAW *fd) {
+    if (!wcscmp(fd->cFileName, L".") || !wcscmp(fd->cFileName, L"..")) return;
+    char name[MAX_PATH * 4];
+    int nn = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, fd->cFileName, -1, name, sizeof name, NULL, NULL);
+    // Unpaired surrogates cannot be represented, so the item is left alone.
+    if (nn > 1) put_record(b, fd, name, (uint32_t)(nn - 1));
 }
 
 static void list_dir(Errand *e) {
@@ -109,7 +118,7 @@ static void list_dir(Errand *e) {
 // entries, see `put_entry`, or an error.
 uint64_t vein_list_begin(const uint8_t *path, size_t n) {
     wchar_t *dir = widen_path(path, n);
-    return (uint64_t)(uintptr_t)(dir ? errand_start(dir, list_dir) : NULL);
+    return (uint64_t)(uintptr_t)(dir ? errand_start((Errand){.path = dir, .run = list_dir}) : NULL);
 }
 
 uint32_t vein_list_wait(uint64_t h, uint32_t ms) {
@@ -128,6 +137,40 @@ uint64_t vein_list_end(uint64_t h, uint32_t *err) {
     } else *err = blood_err(ERROR_SEM_TIMEOUT);
     errand_drop(e);
     return (uint64_t)(uintptr_t)b;
+}
+
+// Whether the drive of a path answers. One that doesn't is only asked once, as `dead` remembers.
+static bool reachable(const char *path, uint32_t *dead) {
+    unsigned i = (unsigned)(path[0] | 32) - 'a';
+    if (i >= 26 || path[1] != ':') return true;
+    if (*dead >> i & 1) return false;
+    if (drive_answers((wchar_t)path[0])) return true;
+    *dead |= 1u << i;
+    return false;
+}
+
+// The records of files named by their whole paths, one after the other, without those that are gone.
+static void list_paths(Errand *e) {
+    Blob *b = blob_new();
+    uint32_t dead = 0;
+    for (const char *p = e->list; b && p < e->list + e->list_len; p += strlen(p) + 1) {
+        WIN32_FIND_DATAW fd;
+        wchar_t *w = reachable(p, &dead) ? widen_path((const uint8_t *)p, strlen(p)) : NULL;
+        HANDLE h = w ? FindFirstFileW(w, &fd) : INVALID_HANDLE_VALUE;
+        free(w);
+        if (h == INVALID_HANDLE_VALUE) continue;
+        FindClose(h);
+        put_record(b, &fd, p, (uint32_t)strlen(p));
+    }
+    e->blob = b;
+}
+
+// The same for files from different folders, given as a path list. `wait` and `end` go on from there.
+uint64_t vein_list_these(const uint8_t *list, size_t n) {
+    char *copy = calloc(n + 1, 1);
+    if (!copy) return 0;
+    memcpy(copy, list, n);
+    return (uint64_t)(uintptr_t)errand_start((Errand){.list = copy, .list_len = n, .run = list_paths});
 }
 
 // All of it at once, for those who have nothing else to do.
@@ -160,7 +203,7 @@ uint32_t vein_kind(const uint8_t *path, size_t n) {
         free(w);
         return here.out;
     }
-    Errand *e = errand_start(w, find_kind);
+    Errand *e = errand_start((Errand){.path = w, .run = find_kind});
     if (!e) return 0;
     if (errand_done(e, KIND_PATIENCE_MS)) kind = e->out;
     errand_drop(e);

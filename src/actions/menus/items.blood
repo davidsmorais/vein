@@ -7,6 +7,7 @@ priv fn menu_for(a: App, spot: Spot) -> (Vec<MenuItem>, str) {
         let items = match row.kind {
             .Kept { .. } => kept_menu(a)
             .Bin => bin_menu(a, false)
+            .Tag { color } => a.tag_place_menu(color)
             _ => side_menu(a, row.path)
         }
         return (move items, row.path.clone())
@@ -18,6 +19,7 @@ priv fn menu_for(a: App, spot: Spot) -> (Vec<MenuItem>, str) {
     let t = a.tab(a.focus)
     if is_bin(t.path) { return (bin_menu(a, spot is .Row { .. }), "") }
     if t.at_home() { return ([a.entry("Refresh", .Refresh)], "") }
+    if tag_of_place(t.path) is .Some(color) && spot is .Blank { .. } { return (tag_background_menu(a, color), "") }
     let inside = is_archive_path(t.path.clone())
     let items = if spot is .Row { ix, .. } {
         if inside { member_menu(a, t.at(ix)) } else { file_menu(a, t, t.at(ix)) }
@@ -28,7 +30,7 @@ priv fn menu_for(a: App, spot: Spot) -> (Vec<MenuItem>, str) {
 /// A folder in the sidebar or on the Home page.
 priv fn side_menu(a: App, path: str) -> Vec<MenuItem> {
     if is_home(path) { return [a.entry("Open", .Open), a.entry("Open in new tab", .OpenTab)] }
-    [
+    let items = [
         a.entry("Open", .Open)
         a.entry("Open in new tab", .OpenTab)
         .Line
@@ -36,9 +38,13 @@ priv fn side_menu(a: App, path: str) -> Vec<MenuItem> {
         a.entry("Open in ${system_explorer()}", .Explorer)
         .Line
         if a.is_pinned(path) { a.entry("Unpin from Favourites", .Unpin) } else { a.entry("Pin to Favourites", .Pin) }
+        a.tag_menu([path.clone()])
         a.entry("Copy as path", .CopyPath)
-        a.entry("Properties", .Props)
     ]
+    items.append_move(a.drive_entries(path))
+    items.push(.Line)
+    items.push(a.entry("Properties", .Props))
+    items
 }
 
 /// Something on the shelf.
@@ -110,6 +116,7 @@ priv fn file_menu(a: App, t: Tab, e: Entry) -> Vec<MenuItem> {
     items.push(a.entry("Copy", .Copy))
     items.push(a.entry("Copy as path", .CopyPath))
     items.push(a.entry("Add to the shelf", .Shelve))
+    items.push(a.tag_menu(a.subject()))
     items.push(.Line)
     items.push(a.entry_if(one, "Rename", .Rename))
     items.push(a.entry("Delete", .Trash))

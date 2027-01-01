@@ -14,6 +14,12 @@ priv fn switch(mut v: ui.View<Msg>, a: App, on: bool, cmd: Cmd) {
     v.describe_switch(on)
 }
 
+/// One of several buttons that exclude each other.
+priv fn choice_button(mut v: ui.View<Msg>, a: App, key: str, label: str, on: bool, cmd: Cmd) {
+    push_button(mut v, a, key, label, on, .Do(cmd))
+    v.describe_radio(on)
+}
+
 const TRACK_W: f32 = 180.0
 
 /// A slider from `low` to 100 percent. Pressing or dragging anywhere on it sets the value.

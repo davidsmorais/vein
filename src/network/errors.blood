@@ -1,0 +1,43 @@
+/// Why a server could not be connected, in words that say what to do about it.
+namespace vein
+
+/// Codes of Windows about shared folders, as `blood_err` in win/core/core.c passes them on.
+const BAD_PATH: u32 = 100053
+const BAD_SHARE: u32 = 100067
+const NO_ROUTE: u32 = 101203
+const BAD_PASSWORD: u32 = 101326
+const OTHER_USER: u32 = 101219
+const OPEN_FILES: u32 = 102401
+
+/// `detail` is what the program that makes the connection said last, which is always in English.
+fn App.net_error(a: App, code: u32, detail: str) -> str {
+    match code {
+        BAD_PATH | 110 => return a.t("The server doesn't answer. Check the address and the port, and that it is on.")
+        BAD_SHARE | NO_ROUTE => return a.t("The server doesn't answer, or has no shared folder with that name.")
+        BAD_PASSWORD => return a.t("The user name or the password is wrong, or the server doesn't accept your key.")
+        OTHER_USER => return a.t("You are already connected to that server with another user name. Disconnect it first.")
+        OPEN_FILES => return a.t("A program is using files on it. Close them and try again.")
+        _ => {}
+    }
+    if code != 0 { return a.error(code) }
+    let said = std.text.lower(detail)
+    for s in net_signs() { for sign in s.said { if said.contains(sign) { return a.t(s.meaning) } } }
+    a.f("The server refused: {}", [detail.clone()])
+}
+
+/// Parts of what such programs say, and what they mean.
+priv struct NetSign {
+    said: Vec<str>
+    meaning: str
+}
+
+priv fn net_signs() -> Vec<NetSign> {
+    [
+        NetSign { said: ["unable to authenticate", "530 ", "login incorrect", "permission denied"], meaning: "The user name or the password is wrong, or the server doesn't accept your key." }
+        NetSign { said: ["passphrase"], meaning: "Your SSH key has a password of its own. Add the key to the SSH agent and try again." }
+        NetSign { said: ["key mismatch", "host key"], meaning: "The key of the server is not the one it had before. Someone may be in between: ask its owner before connecting again." }
+        NetSign { said: ["unknown host"], meaning: "This computer has never connected to that server. Connect once with ssh in a terminal to check its key, then try again." }
+        NetSign { said: ["refused", "no such host", "timeout", "timed out"], meaning: "The server doesn't answer. Check the address and the port, and that it is on." }
+        NetSign { said: ["not found", "no such file"], meaning: "That folder is not on the server." }
+    ]
+}

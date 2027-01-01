@@ -14,7 +14,7 @@ pub struct SideColumn {
 }
 
 /// Whether the tab shows columns. Results of a search and places without folders are plain lists.
-pub fn Tab.columned(t: Tab) -> bool { t.view is .Columns && !t.searching() && !is_home(t.path) && !is_bin(t.path) && !is_archive_path(t.path) }
+pub fn Tab.columned(t: Tab) -> bool { t.view is .Columns && !t.searching() && !is_special(t.path) && !is_archive_path(t.path) }
 
 /// How many columns fit in a pane that wide.
 priv fn columns_across(width: f32) -> u64 { std.num.max((width / COLUMN_W).to_u64(), 1u64) }

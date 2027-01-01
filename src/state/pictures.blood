@@ -13,6 +13,9 @@ pub enum PictureSet {
     Glyph
     /// Symbols in white, on coloured tiles.
     Mark
+    /// Drives, in lists and on cards.
+    Device
+    DeviceTile
 }
 
 pub struct Pictures {
@@ -23,6 +26,8 @@ pub struct Pictures {
     pub symbols: Vec<Glyph> = []
     pub glyphs: Vec<ui.ImageId> = []
     pub marks: Vec<ui.ImageId> = []
+    pub devices: Vec<ui.ImageId> = []
+    pub device_tiles: Vec<ui.ImageId> = []
     /// Still to be drawn, the most wanted last.
     pub due: Vec<(PictureSet, u64)> = []
     /// The colours and scale they are drawn for.
@@ -37,6 +42,11 @@ pub fn App.icon(a: App, k: Kind) -> ui.ImageId { a.pictures.icons[k.index()] }
 pub fn App.tile(a: App, k: Kind, view_kind: ViewKind) -> ui.ImageId {
     if view_kind is .Large { a.pictures.posters[k.index()] } else { a.pictures.tiles[k.index()] }
 }
+
+/// The picture of a drive, in lists and on cards.
+pub fn App.device(a: App, d: DeviceIcon) -> ui.ImageId { a.pictures.devices[d.index()] }
+
+pub fn App.device_tile(a: App, d: DeviceIcon) -> ui.ImageId { a.pictures.device_tiles[d.index()] }
 
 /// The picture of a symbol, in the colour of the text.
 pub fn App.glyph(a: App, g: Glyph) -> ui.ImageId { a.pictures.symbol(a.pictures.glyphs, g) }

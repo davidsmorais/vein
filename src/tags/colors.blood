@@ -1,0 +1,54 @@
+/// The colours files can be tagged with, and the places that list them.
+namespace vein
+
+@derive(Copy, Eq)
+pub enum TagColor { Red, Orange, Yellow, Green, Blue, Purple, Grey }
+
+pub const TAG_COLORS: u64 = 7
+
+pub fn tag_at(i: u64) -> TagColor {
+    let all: [TagColor; 7] = [.Red, .Orange, .Yellow, .Green, .Blue, .Purple, .Grey]
+    all[i]
+}
+
+pub fn TagColor.name(t: TagColor) -> str {
+    match t {
+        .Red => "Red"
+        .Orange => "Orange"
+        .Yellow => "Yellow"
+        .Green => "Green"
+        .Blue => "Blue"
+        .Purple => "Purple"
+        .Grey => "Grey"
+    }
+}
+
+pub fn TagColor.color(t: TagColor) -> u32 {
+    match t {
+        .Red => 0xf0443e
+        .Orange => 0xf5902a
+        .Yellow => 0xf2c62e
+        .Green => 0x52b94f
+        .Blue => 0x3b8eea
+        .Purple => 0xa866d6
+        .Grey => 0x9a9a9f
+    }
+}
+
+/// The bit of a colour, for keeping all those of a file in one number.
+pub fn TagColor.bit(t: TagColor) -> u64 {
+    for i in 0..TAG_COLORS { if tag_at(i) == t { return 1u64 << i } }
+    0
+}
+
+const TAG_PLACE: str = "tag:"
+
+/// The place that lists everything tagged with a colour.
+pub fn TagColor.place(t: TagColor) -> str { "$TAG_PLACE${std.text.lower(t.name())}" }
+
+pub fn is_tag(path: str) -> bool { path.starts_with(TAG_PLACE) }
+
+pub fn tag_of_place(path: str) -> Option<TagColor> {
+    for i in 0..TAG_COLORS { if tag_at(i).place() == path { return .Some(tag_at(i)) } }
+    .None
+}

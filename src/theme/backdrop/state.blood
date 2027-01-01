@@ -3,15 +3,23 @@ namespace vein
 
 pub struct Backdrop {
     pub on: bool = true
-    /// The chosen picture; empty for the dithered drop.
+    pub drawing: Drawing = .Drop
+    /// The chosen picture; empty for the drawing.
     pub path: str = ""
     /// The chosen picture, decoded.
     pub pixels: Option<Pixels> = .None
-    /// Whether the dithered drop flows.
+    /// Pictures chosen before, newest first, and small copies of them.
+    pub kept: Vec<str> = []
+    pub shots: Gallery = Gallery {}
+    /// The ones a small copy was asked for.
+    pub asked: Vec<str> = []
+    /// Whether the drawing moves.
     pub animate: bool = false
-    /// The frame of the flow on show.
+    /// The frame of the movement on show.
     pub phase: u64 = 0
+    /// The chosen picture can't be shown, and with `missing` because its file is gone.
     pub failed: bool = false
+    pub missing: bool = false
     pub image: ui.ImageId = ui.ImageId.none()
     /// Size on screen, in points.
     pub w: f32 = 0.0
@@ -20,10 +28,51 @@ pub struct Backdrop {
     pub made: str = ""
 }
 
-/// Asks for the chosen picture unless it is already here. The drop needs no loading.
+/// Asks for the chosen picture unless it is already here. A drawing needs no loading.
 pub fn App.load_backdrop(mut a: App) {
     if a.backdrop.on && !a.backdrop.path.is_empty() && a.backdrop.pixels.is_none() { a.reqs.push(.Backdrop { path: a.backdrop.path.clone() }) }
 }
 
-/// Whether the drop is on show and set to flow.
-pub fn App.dripping(a: App) -> bool { a.backdrop.on && a.backdrop.animate && (a.backdrop.path.is_empty() || a.backdrop.failed) }
+/// Whether a drawing is on show and set to move. It also stands in for a picture that can't be shown.
+pub fn App.beating(a: App) -> bool { a.backdrop.on && a.backdrop.animate && a.draws_backdrop() }
+
+pub fn App.draws_backdrop(a: App) -> bool { a.backdrop.path.is_empty() || a.backdrop.failed }
+
+/// Puts one of the drawings behind the lists.
+fn App.use_drawing(mut a: App, drawing: Drawing) {
+    a.backdrop.drawing = drawing
+    a.aim_backdrop("")
+}
+
+/// Puts a picture behind the lists and remembers it for later.
+fn App.use_picture(mut a: App, path: str) {
+    a.keep_picture(path)
+    a.backdrop.on = true
+    a.aim_backdrop(path)
+    a.load_backdrop()
+}
+
+/// Forgets what was on show before.
+priv fn App.aim_backdrop(mut a: App, path: str) {
+    a.backdrop.path = path.clone()
+    a.backdrop.pixels = .None
+    a.backdrop.failed = false
+    a.backdrop.missing = false
+    a.dirty = true
+}
+
+/// The chosen picture, or nothing when it can't be shown, as the worker answered.
+fn App.backdrop_loaded(mut a: App, path: str, move image: Option<Pixels>, mut c: ui.Cmds<Msg>) {
+    if a.backdrop.path != path { return }
+    a.backdrop.failed = image.is_none()
+    if a.backdrop.failed { a.say(a.f("Can't open the background image {}", [base_name(path)]), true, mut c) }
+    a.backdrop.pixels = move image
+}
+
+/// The file of the chosen picture is not there any more.
+fn App.backdrop_gone(mut a: App, path: str, mut c: ui.Cmds<Msg>) {
+    if a.backdrop.path != path { return }
+    a.backdrop.failed = true
+    a.backdrop.missing = true
+    a.say(PHOTO_GONE, true, mut c)
+}

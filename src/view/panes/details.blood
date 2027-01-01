@@ -56,14 +56,16 @@ priv fn details_row(mut v: ui.View<Msg>, a: App, p: u64, ix: u64, width: f32) ne
     let font = face(13.0, false)
     v.row_ix(ix, ui.Box { h: px(ROW_H), pad: ui.Insets { left: 6.0, right: 14.0 } }) { mut v =>
         v.row("in", ui.Box { style, h: .Fill, align: .Center, pad: ui.Insets { left: 6.0, right: 2.0 } }) { mut v =>
-            v.image("i", ui.Size { w: 20.0, h: 20.0 }, a.icon(e.kind))
+            v.image("i", ui.Size { w: 20.0, h: 20.0 }, a.file_icon(e.path, e.kind))
             v.spacer("g", px(8.0), px(1.0))
             let room = std.num.max(width - m - k - s - 60.0, 40.0)
-            line(mut v, "n", e.name, if e.is_dir() { room - 26.0 } else { room }, c.text, font)
+            let dots = a.dots_w(e.path)
+            line(mut v, "n", e.name, std.num.max(room - dots - (if e.is_dir() { 26.0 } else { 0.0 }), 40.0), c.text, font)
+            tag_dots(mut v, a, e.path)
             if e.is_dir() && !is_archive_path(e.path.clone()) {
                 let pinned = a.is_pinned(e.path)
                 v.row("pin", ui.Box { w: px(26.0), h: .Fill, align: .Center, justify: .Center }) { mut v =>
-                    if pinned || a.hover == (Spot.Row { pane: p, ix }) { v.image("d", ui.Size { w: 15.0, h: 15.0 }, a.glyph(if pinned { .DropFull } else { .Drop })) }
+                    if pinned || a.hover == (Spot.Row { pane: p, ix }) { v.image("d", ui.Size { w: 15.0, h: 15.0 }, a.glyph(a.pin_glyph(pinned))) }
                 }
             }
             if m > 0.0 { line(mut v, "m", when_text(e.modified, a.lang), m, c.muted, font) }

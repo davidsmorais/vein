@@ -1,7 +1,6 @@
 /// Where keyboard focus can be sent. These follow the nesting in `draw`.
 namespace vein
 
-// Where keyboard focus can be sent. These follow the nesting in `draw`.
 pub fn focus_area() -> ui.Id { ui.key("root").child("base").child("area") }
 
 pub fn focus_find() -> ui.Id { ui.key("root").child("base").child("bar").child("search").child("find") }
@@ -13,3 +12,5 @@ pub fn focus_pick() -> ui.Id { ui.key("root").child("base").child("pick").child(
 pub fn focus_rename() -> ui.Id { ui.key("root").child("rename").child("field") }
 
 pub fn focus_extract() -> ui.Id { ui.key("root").child("ask").child("card").child("dest") }
+
+pub fn focus_address() -> ui.Id { ui.key("root").child("ask").child("card").child("address") }

@@ -51,9 +51,10 @@ priv fn name_row(mut v: ui.View<Msg>, a: App, e: Entry, ix: u64, width: f32, loo
     let style = v.style(look)
     v.row_ix(ix, ui.Box { h: px(ROW_H), pad: ui.Insets { left: 6.0, right: 10.0 } }) { mut v =>
         v.row("in", ui.Box { style, h: .Fill, align: .Center, pad: ui.Insets { left: 6.0, right: 2.0 } }) { mut v =>
-            v.image("i", ui.Size { w: 20.0, h: 20.0 }, a.icon(e.kind))
+            v.image("i", ui.Size { w: 20.0, h: 20.0 }, a.file_icon(e.path, e.kind))
             v.spacer("g", px(8.0), px(1.0))
-            line(mut v, "n", e.name, std.num.max(width - 72.0, 40.0), a.palette().text, face(13.0, false))
+            line(mut v, "n", e.name, std.num.max(width - 72.0 - a.dots_w(e.path), 40.0), a.palette().text, face(13.0, false))
+            tag_dots(mut v, a, e.path)
             if e.is_dir() { v.image("m", ui.Size { w: 12.0, h: 12.0 }, a.glyph(.More)) }
         }
     }

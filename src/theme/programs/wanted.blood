@@ -1,0 +1,52 @@
+/// Which icons the window needs now: those of the files on show that were not asked for yet.
+namespace vein
+
+fn App.ask_for_icons(mut a: App) {
+    if !a.programs.on { return }
+    if a.programs.pictures.known.len() > MAX_PROGRAM_ICONS { a.forget_icons() }
+    let wanted: Vec<IconAsk> = []
+    for p in 0..a.panes.len() {
+        a.want_listed(p, mut wanted)
+        if a.tab(p).columned() { a.want_beside(p, mut wanted) }
+    }
+    a.want_inspected(mut wanted)
+    for q in a.shelf { if !has_path(a.shelf_dirs, q) { a.want_icon(q, a.list_icon_px(), mut wanted) } }
+    for k in wanted { let _ = a.programs.asked.insert(k.key.clone()) }
+    if !wanted.is_empty() { a.reqs.push(.Icons { wanted: move wanted }) }
+}
+
+/// The files of the list itself.
+priv fn App.want_listed(a: App, p: u64, mut wanted: Vec<IconAsk>) {
+    let t = a.tab(p)
+    let (first, end) = t.entries_on_show(a.list_rect(p))
+    let px = if t.tiled() { a.tile_icon_px() } else { a.list_icon_px() }
+    for ix in first..end { if !t.at(ix).is_dir() { a.want_icon(t.at(ix).path, px, mut wanted) } }
+}
+
+/// The files of the columns beside the list.
+priv fn App.want_beside(a: App, p: u64, mut wanted: Vec<IconAsk>) {
+    for k in a.side_columns(p) {
+        let entries = a.column_entries(k.dir)
+        let first = (a.column_scroll(k, entries) / ROW_H).to_u64()
+        for ix in first..std.num.min(first + (k.at.h / ROW_H).to_u64() + 2, entries.len()) {
+            if !entries[ix].is_dir() { a.want_icon(entries[ix].path, a.list_icon_px(), mut wanted) }
+        }
+    }
+}
+
+/// The file the details are about.
+priv fn App.want_inspected(a: App, mut wanted: Vec<IconAsk>) {
+    if a.inspector_w() == 0.0 { return }
+    let .One { ix } = a.inspected_subject() else { return }
+    let e = a.tab(a.focus).entries[ix]
+    if !e.is_dir() { a.want_icon(e.path, a.tile_icon_px(), mut wanted) }
+}
+
+priv fn App.want_icon(a: App, path: str, px: u64, mut wanted: Vec<IconAsk>) {
+    let ext = extension(path)
+    if ext.is_empty() { return }
+    let key = icon_key(path, px)
+    if a.programs.asked.contains(key) { return }
+    for k in wanted { if k.key == key { return } }
+    wanted.push(IconAsk { key, path: path.clone(), px, own: has_own_icon(ext) && !is_archive_path(path) })
+}

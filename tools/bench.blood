@@ -55,7 +55,7 @@ priv fn bench_pictures() needs { std.sys.Clock, std.sys.Stdio } {
         for (g, d) in vein.glyph_table() { let _ = vein.glyph_pixels(g, d, 18, "#ffffff") }
         vein.glyph_table().len()
     }))
-    row("the drop", timed({ => vein.drop_frame(4, 0x400000, .None).w }))
+    row("the drop", timed({ => vein.drawn(.Drop, 4, 0x400000, .None).w }))
 }
 
 pub fn main() -> u8 {

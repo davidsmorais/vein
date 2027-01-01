@@ -7,7 +7,6 @@ pub const HEAD_H: f32 = 28.0
 pub const FOOT_H: f32 = 28.0
 pub const ROW_H: f32 = 30.0
 pub const TAB_W: f32 = 176.0
-pub const LOOK: f32 = 500.0
 
 /// A toolbar button, and the space it takes with the gap after it.
 pub const TOOL: f32 = 34.0

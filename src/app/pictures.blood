@@ -40,6 +40,8 @@ priv fn App.order_pictures(mut a: App) -> u64 {
         a.pictures.posters = Vec.filled(KINDS, none)
         a.pictures.glyphs = Vec.filled(symbols, none)
         a.pictures.marks = Vec.filled(symbols, none)
+        a.pictures.devices = Vec.filled(DEVICE_ICONS, none)
+        a.pictures.device_tiles = Vec.filled(DEVICE_ICONS, none)
     }
     let first = a.first_pictures()
     let due: Vec<(PictureSet, u64)> = []
@@ -47,7 +49,9 @@ priv fn App.order_pictures(mut a: App) -> u64 {
         due.push((.Poster, i))
         due.push((.Tile, i))
     }
+    for i in 0..DEVICE_ICONS { due.push((.DeviceTile, i)) }
     for i in 0..a.pictures.symbols.len() { if !first.contains((PictureSet.Glyph, i)) { due.push((.Glyph, i)) } }
+    for i in 0..DEVICE_ICONS { if !first.contains((PictureSet.Device, i)) { due.push((.Device, i)) } }
     for f in first { due.push(f) }
     a.pictures.due = move due
     first.len()
@@ -56,9 +60,13 @@ priv fn App.order_pictures(mut a: App) -> u64 {
 /// What a window shows as soon as it opens.
 priv fn App.first_pictures(a: App) -> Vec<(PictureSet, u64)> {
     let first: Vec<(PictureSet, u64)> = [(PictureSet.Icon, i) for i in 0..KINDS]
+    // Every computer has one; the icons of other drives come right after.
+    first.push((.Device, DeviceIcon.Disk.index()))
     let shown: Vec<Glyph> = [.Search, .Trash, .More, .Close]
     for t in a.toolbar().tools { shown.push(t.glyph) }
     let marked: Vec<Glyph> = place_glyphs()
+    // The cross on the small pictures of the settings.
+    marked.push(.Close)
     for i in 0..a.pictures.symbols.len() {
         let g = a.pictures.symbols[i]
         if marked.contains(g) { first.push((.Mark, i)) }
@@ -69,10 +77,11 @@ priv fn App.first_pictures(a: App) -> Vec<(PictureSet, u64)> {
 
 /// The pixels of one picture and how many there are to a side.
 priv fn picture(set: PictureSet, ix: u64, scale: f32, stroke: str, tint: u32) -> (Vec<u8>, u64) {
-    let size: f32 = match set { .Icon => 20.0, .Tile => 56.0, .Poster => 104.0, .Glyph | .Mark => 18.0 }
+    let size: f32 = match set { .Icon | .Device => 20.0, .DeviceTile => 32.0, .Tile => 56.0, .Poster => 104.0, .Glyph | .Mark => 18.0 }
     let px = (size * scale).to_u64()
     let rgba = match set {
         .Icon | .Tile | .Poster => icon_pixels(kind_at(ix), px)
+        .Device | .DeviceTile => device_pixels(device_icon_at(ix), px)
         .Glyph => symbol_pixels(ix, px, stroke)
         .Mark => return (symbol_pixels(ix, px, "#ffffff"), px)
     }
@@ -85,7 +94,7 @@ priv fn symbol_pixels(ix: u64, px: u64, stroke: str) -> Vec<u8> {
 }
 
 priv fn Pictures.of(p: Pictures, set: PictureSet) -> view Vec<ui.ImageId> from { p } {
-    match set { .Icon => p.icons, .Tile => p.tiles, .Poster => p.posters, .Glyph => p.glyphs, .Mark => p.marks }
+    match set { .Icon => p.icons, .Tile => p.tiles, .Poster => p.posters, .Glyph => p.glyphs, .Mark => p.marks, .Device => p.devices, .DeviceTile => p.device_tiles }
 }
 
 priv fn Pictures.put(mut p: Pictures, set: PictureSet, ix: u64, id: ui.ImageId) {
@@ -95,5 +104,7 @@ priv fn Pictures.put(mut p: Pictures, set: PictureSet, ix: u64, id: ui.ImageId) 
         .Poster => p.posters[ix] = id
         .Glyph => p.glyphs[ix] = id
         .Mark => p.marks[ix] = id
+        .Device => p.devices[ix] = id
+        .DeviceTile => p.device_tiles[ix] = id
     }
 }

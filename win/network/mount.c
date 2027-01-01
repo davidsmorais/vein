@@ -1,0 +1,259 @@
+// SSH and FTP servers as drives, by way of rclone and WinFsp, two free programs that the user
+// installs. One rclone runs for each drive and stays when the window closes; a small file says which.
+#include "network.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+#define PATIENCE_MS 45000
+#define STEP_MS 100
+#define LOG_BYTES 8192
+
+static bool is_file(const wchar_t *path) {
+    DWORD attrs = GetFileAttributesW(path);
+    return attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+static bool find_rclone(wchar_t out[MAX_PATH]) {
+    if (SearchPathW(NULL, L"rclone.exe", NULL, MAX_PATH, out, NULL)) return true;
+    // Where winget puts it, which a program started before the installation doesn't have on its path.
+    wchar_t local[MAX_PATH];
+    if (!GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH)) return false;
+    swprintf(out, MAX_PATH, L"%ls\\Microsoft\\WinGet\\Links\\rclone.exe", local);
+    return is_file(out);
+}
+
+static bool winfsp_here(void) {
+    HKEY key;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\WinFsp", 0, KEY_READ | KEY_WOW64_32KEY, &key)) return false;
+    RegCloseKey(key);
+    return true;
+}
+
+bool mounts_here(void) {
+    wchar_t rclone[MAX_PATH];
+    return find_rclone(rclone) && winfsp_here() && key_tools_here();
+}
+
+// ---- the file that says which program holds a drive
+
+static bool note_path(wchar_t letter, const wchar_t *ending, wchar_t out[MAX_PATH]) {
+    wchar_t local[MAX_PATH];
+    if (!GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH)) return false;
+    swprintf(out, MAX_PATH, L"%ls\\VeinExplorer", local);
+    CreateDirectoryW(out, NULL);
+    wcscat_s(out, MAX_PATH, L"\\network");
+    CreateDirectoryW(out, NULL);
+    size_t n = wcslen(out);
+    swprintf(out + n, MAX_PATH - n, L"\\%lc.%ls", letter, ending);
+    return true;
+}
+
+// A number is used again for another program one day; with the time it began it is one of a kind.
+static uint64_t began_at(HANDLE program) {
+    FILETIME began = {0}, x, y, z;
+    GetProcessTimes(program, &began, &x, &y, &z);
+    return (uint64_t)began.dwHighDateTime << 32 | began.dwLowDateTime;
+}
+
+static void write_note(wchar_t letter, DWORD pid, HANDLE program, const wchar_t *name) {
+    wchar_t path[MAX_PATH];
+    FILE *f = NULL;
+    if (!note_path(letter, L"drive", path) || _wfopen_s(&f, path, L"w, ccs=UTF-8")) return;
+    fwprintf(f, L"%lu %llu %ls\n", pid, began_at(program), name);
+    fclose(f);
+}
+
+// The program that holds the drive, if VeinExplorer started it and it still runs.
+static HANDLE open_note(wchar_t letter, wchar_t *name, size_t cap) {
+    wchar_t path[MAX_PATH];
+    FILE *f = NULL;
+    DWORD pid = 0;
+    unsigned long long began = 0;
+    if (!note_path(letter, L"drive", path) || _wfopen_s(&f, path, L"r, ccs=UTF-8")) return NULL;
+    int read = fwscanf_s(f, L"%lu %llu %[^\n]", &pid, &began, name, (unsigned)cap);
+    fclose(f);
+    HANDLE program = read == 3 ? OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, pid) : NULL;
+    if (program && began_at(program) == began && WaitForSingleObject(program, 0) == WAIT_TIMEOUT) return program;
+    if (program) CloseHandle(program);
+    return NULL;
+}
+
+// What a drive connected here is called. False for any other drive.
+bool mount_name(wchar_t letter, wchar_t *name, size_t cap) {
+    HANDLE program = open_note(letter, name, cap);
+    if (program) CloseHandle(program);
+    return program != NULL;
+}
+
+// Every file is sent before the program that writes it gets to close it, so nothing is lost here.
+uint32_t mount_end(wchar_t letter) {
+    wchar_t name[256], path[MAX_PATH];
+    HANDLE program = open_note(letter, name, 256);
+    if (!program) return blood_err(ERROR_NOT_CONNECTED);
+    uint32_t err = TerminateProcess(program, 0) ? 0 : blood_err(GetLastError());
+    if (!err) WaitForSingleObject(program, 5000);
+    CloseHandle(program);
+    if (!err && note_path(letter, L"drive", path)) DeleteFileW(path);
+    if (!err && note_path(letter, L"log", path)) DeleteFileW(path);
+    return err;
+}
+
+// ---- starting it
+
+// The variables of a new program: those of this one and a few more. Options go here and not on the
+// command line, which every program of the computer can read.
+typedef struct Variables { wchar_t *text; size_t len; } Variables;
+
+static void set(Variables *v, const wchar_t *name, const wchar_t *value) {
+    size_t more = wcslen(name) + wcslen(value) + 2;
+    wchar_t *text = realloc(v->text, (v->len + more + 1) * sizeof *text);
+    if (!text) return;
+    swprintf(text + v->len, more, L"%ls=%ls", name, value);
+    v->text = text;
+    v->len += more;
+    v->text[v->len] = 0;
+}
+
+static Variables own_variables(void) {
+    Variables v = {0};
+    wchar_t *all = GetEnvironmentStringsW();
+    for (wchar_t *at = all; at && *at; at += wcslen(at) + 1) v.len = (size_t)(at - all) + wcslen(at) + 1;
+    v.text = malloc((v.len + 1) * sizeof *v.text);
+    if (v.text) { memcpy(v.text, all, v.len * sizeof *v.text); v.text[v.len] = 0; } else v.len = 0;
+    if (all) FreeEnvironmentStringsW(all);
+    return v;
+}
+
+static void drop_variables(Variables *v) {
+    if (v->text) SecureZeroMemory(v->text, v->len * sizeof *v->text);
+    free(v->text);
+}
+
+// rclone only takes a password in a form of its own, which it makes itself.
+static bool veil(const wchar_t *rclone, const wchar_t *password, wchar_t *out, size_t cap) {
+    char plain[1024] = {0}, veiled[2048] = {0};
+    wchar_t command[MAX_PATH + 16];
+    DWORD code = 1;
+    swprintf(command, MAX_PATH + 16, L"\"%ls\" obscure -", rclone);
+    bool ok = WideCharToMultiByte(CP_UTF8, 0, password, -1, plain, sizeof plain, NULL, NULL) && child_run(command, plain, veiled, sizeof veiled, &code) && !code;
+    SecureZeroMemory(plain, sizeof plain);
+    veiled[strcspn(veiled, "\r\n")] = 0;
+    if (ok) swprintf(out, cap, L"%hs", veiled);
+    return ok && out[0];
+}
+
+// The user's own key, for a server that asks for no password. The agent is asked first, as a key
+// with a password of its own is of no use without it.
+static void set_key(Variables *v) {
+    wchar_t command[MAX_PATH + 32], home[MAX_PATH] = {0}, key[MAX_PATH];
+    char out[64];
+    DWORD code = 1;
+    GetSystemDirectoryW(home, MAX_PATH);
+    swprintf(command, MAX_PATH + 32, L"\"%ls\\OpenSSH\\ssh-add.exe\" -l", home);
+    if (child_run(command, NULL, out, sizeof out, &code) && !code) return;
+    GetEnvironmentVariableW(L"USERPROFILE", home, MAX_PATH);
+    static const wchar_t *const NAMES[] = {L"id_ed25519", L"id_ecdsa", L"id_rsa"};
+    for (int i = 0; i < 3; i++) {
+        swprintf(key, MAX_PATH, L"%ls\\.ssh\\%ls", home, NAMES[i]);
+        if (is_file(key)) { set(v, L"RCLONE_SFTP_KEY_FILE", key); return; }
+    }
+}
+
+static void set_server(Variables *v, const NetAsk *ask, const wchar_t *user, const wchar_t *veiled) {
+    bool ssh = ask->kind == NET_SSH;
+    wchar_t port[8];
+    swprintf(port, 8, L"%u", ask->port ? ask->port : ssh ? 22u : 21u);
+    set(v, ssh ? L"RCLONE_SFTP_HOST" : L"RCLONE_FTP_HOST", ask->host);
+    set(v, ssh ? L"RCLONE_SFTP_PORT" : L"RCLONE_FTP_PORT", port);
+    if (user[0]) set(v, ssh ? L"RCLONE_SFTP_USER" : L"RCLONE_FTP_USER", user);
+    if (veiled[0]) set(v, ssh ? L"RCLONE_SFTP_PASS" : L"RCLONE_FTP_PASS", veiled);
+    else if (ssh) set_key(v);
+}
+
+static void set_mount(Variables *v, const wchar_t *log) {
+    set(v, L"RCLONE_CONFIG", L"NUL"); // the connections the user keeps in rclone are not ours
+    set(v, L"RCLONE_ASK_PASSWORD", L"false");
+    set(v, L"RCLONE_LOG_FILE", log);
+    set(v, L"RCLONE_CONTIMEOUT", L"10s");
+    set(v, L"RCLONE_LOW_LEVEL_RETRIES", L"2");
+    set(v, L"RCLONE_NETWORK_MODE", L"true");
+    set(v, L"RCLONE_DIR_CACHE_TIME", L"10s");
+    set(v, L"RCLONE_VFS_CACHE_MODE", L"writes");
+    set(v, L"RCLONE_VFS_WRITE_BACK", L"0s"); // a copy is done when the server has it, not before
+}
+
+// The last thing rclone said, which is why it gave up.
+static void last_words(const wchar_t *log, wchar_t *out, size_t cap) {
+    char text[LOG_BYTES + 1] = {0};
+    HANDLE h = CreateFileW(log, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;
+    LARGE_INTEGER size = {0}, from = {0};
+    DWORD got = 0;
+    GetFileSizeEx(h, &size);
+    if (size.QuadPart > LOG_BYTES) from.QuadPart = size.QuadPart - LOG_BYTES;
+    SetFilePointerEx(h, from, NULL, FILE_BEGIN);
+    ReadFile(h, text, LOG_BYTES, &got, NULL);
+    CloseHandle(h);
+    char *end = text + got;
+    while (end > text && (end[-1] == '\n' || end[-1] == '\r')) *--end = 0;
+    char *line = strrchr(text, '\n');
+    MultiByteToWideChar(CP_UTF8, 0, line ? line + 1 : text, -1, out, (int)cap);
+    out[cap - 1] = 0;
+}
+
+// Waits for the drive to appear, and no longer than the program lives.
+static bool drive_appears(HANDLE program, wchar_t letter) {
+    for (int waited = 0; waited < PATIENCE_MS; waited += STEP_MS) {
+        if (GetLogicalDrives() >> (letter - L'A') & 1) return true;
+        if (WaitForSingleObject(program, STEP_MS) == WAIT_OBJECT_0) return false;
+    }
+    return false;
+}
+
+static void start_mount(const NetAsk *ask, const wchar_t *rclone, Variables *v, wchar_t letter, const wchar_t *log, const wchar_t *user, NetAnswer *answer) {
+    wchar_t command[2600], name[400];
+    DWORD pid = 0;
+    swprintf(name, 400, user[0] ? L"%ls@%ls" : L"%ls%ls", user, ask->host);
+    swprintf(command, 2600, L"\"%ls\" mount \":%ls:%ls\" %lc:", rclone, ask->kind == NET_SSH ? L"sftp" : L"ftp", ask->path, letter);
+    DeleteFileW(log);
+    HANDLE program = child_start(command, v->text, &pid);
+    if (!program) { answer->code = blood_err(GetLastError()); return; }
+    if (drive_appears(program, letter)) {
+        write_note(letter, pid, program, name);
+        answer->outcome = NET_READY;
+        swprintf(answer->text, NET_TEXT, L"%lc:\\", letter);
+    } else {
+        last_words(log, answer->text, NET_TEXT);
+        TerminateProcess(program, 1);
+        if (!answer->text[0]) answer->code = blood_err(WAIT_TIMEOUT);
+    }
+    CloseHandle(program);
+}
+
+void mount_connect(const NetAsk *ask, NetAnswer *answer) {
+    wchar_t rclone[MAX_PATH], log[MAX_PATH], letter, algorithms[512] = L"", user[256], password[512] = {0}, veiled[1024] = {0};
+    if (!find_rclone(rclone)) { answer->code = blood_err(ERROR_FILE_NOT_FOUND); return; }
+    if (!free_letter(&letter) || !note_path(letter, L"log", log)) { answer->code = blood_err(ERROR_NO_MORE_DEVICES); return; }
+    if (ask->kind == NET_SSH && !host_trusted(ask, algorithms, 512, answer)) return;
+    wcscpy_s(user, 256, ask->user);
+    bool given = ask_password(ask, user, 256, password, 512);
+    bool ready = given && (!password[0] || veil(rclone, password, veiled, 1024));
+    SecureZeroMemory(password, sizeof password);
+    if (!given) { answer->outcome = NET_STOPPED; return; }
+    if (!ready) { answer->code = blood_err(ERROR_INVALID_PASSWORD); return; }
+    Variables v = own_variables();
+    set_mount(&v, log);
+    set_server(&v, ask, user, veiled);
+    SecureZeroMemory(veiled, sizeof veiled);
+    if (ask->kind == NET_SSH) {
+        wchar_t home[MAX_PATH] = {0}, hosts[MAX_PATH];
+        GetEnvironmentVariableW(L"USERPROFILE", home, MAX_PATH);
+        swprintf(hosts, MAX_PATH, L"%ls\\.ssh\\known_hosts", home);
+        set(&v, L"RCLONE_SFTP_KNOWN_HOSTS_FILE", hosts);
+        set(&v, L"RCLONE_SFTP_HOST_KEY_ALGORITHMS", algorithms);
+        set(&v, L"RCLONE_SFTP_SHELL_TYPE", L"none"); // nothing is run on the server, only files are asked for
+    }
+    answer->text[0] = 0;
+    start_mount(ask, rclone, &v, letter, log, user, answer);
+    drop_variables(&v);
+}

@@ -52,10 +52,11 @@ pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Nat } {
             if a.look.path != path || a.look.state is .Off { return }
             a.look.full_w = full_w
             a.look.full_h = full_h
-            let k = std.num.min(LOOK / std.num.max(image.w, image.h).to_f32(), 1.0 / a.scale)
+            let k = std.num.min(a.look.side / std.num.max(image.w, image.h).to_f32(), 1.0 / a.scale)
             a.look.w = image.w.to_f32() * k
             a.look.h = image.h.to_f32() * k
             a.look.fresh = .Some(move image)
+            a.look.side = a.fitted_side()
             a.look.state = .Ready
         }
         .Unlisted { path } => {
@@ -63,28 +64,22 @@ pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Nat } {
             if a.is_pinned(path) && !has_path(a.unlisted, path) { a.unlisted.push(path.clone()) }
             a.dirty = true
         }
-        .Picked { path } => {
-            a.backdrop.path = path.clone()
-            a.backdrop.on = true
-            a.backdrop.pixels = .None
-            a.backdrop.failed = false
-            a.load_backdrop()
-            a.dirty = true
-        }
+        .Picked { path } => a.use_picture(path)
         .Brought { path, error, use_it } => a.brought(path, error, use_it, mut c)
-        .Backdrop { path, image } => {
-            if a.backdrop.path != path { return }
-            a.backdrop.failed = image.is_none()
-            if a.backdrop.failed { a.say(a.f("Can't open the background image {}", [base_name(path)]), true, mut c) }
-            a.backdrop.pixels = move image
-        }
+        .Backdrop { path, image } => a.backdrop_loaded(path, move image, mut c)
+        .BackdropGone { path } => a.backdrop_gone(path, mut c)
+        .Shrunk { path, image } => a.backdrop.shots.add(path, move image)
         .Unseen { path } => if a.look.path == path { a.look.state = .Off }
+        .IconFound { key, image } => a.icon_found(key, move image)
         .Inspected { path, found } => a.inspected(path, move found)
         .Unopened { path, error } => if error != ERR_CANCELLED { a.say(a.f("Couldn't open {}: {}", [base_name(path), a.error(error)]), true, mut c) }
         .Drives { drives, places } => {
             a.drives = move drives
             a.places = move places
         }
+        .NetKinds { bits } => a.net_kinds_known(bits, mut c)
+        .Connected { ask, answer } => a.connect_answered(move ask, move answer, mut c)
+        .Disconnected { path, error } => a.disconnected(path, error, mut c)
         .Began { total } => {
             a.job_total = total
             a.job_done = 0
@@ -120,6 +115,7 @@ fn App.finished(mut a: App, move r: Report, mut c: ui.Cmds<Msg>) {
         text = "$text. ${a.count(r.failures.len(), "problem", "problems")}: ${r.failures[0]}"
     }
     a.say(text, !r.failures.is_empty(), mut c)
+    a.move_tags(r.steps)
     if !r.steps.is_empty() { a.remember(r.turn, UndoItem { label: move r.label, steps: move r.steps }) }
     for p in 0..a.panes.len() {
         a.reload(p)

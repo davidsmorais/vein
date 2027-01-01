@@ -1,17 +1,53 @@
 /// Settings, Background: the picture behind the lists.
 namespace vein
 
+const SHOTS_ACROSS: u64 = 5
+
 priv fn background_settings(mut v: ui.View<Msg>, a: App) {
     setting(mut v, a, "back", "Background image") { mut v => switch(mut v, a, a.backdrop.on, .Backdrop) }
     if !a.backdrop.on { return }
-    let own = !a.backdrop.path.is_empty()
-    let name = if !own { "Dithered blood drop" } else if a.backdrop.failed { a.f("{} can't be opened", [base_name(a.backdrop.path)]) } else { base_name(a.backdrop.path) }
-    setting(mut v, a, "pick", name) { mut v =>
-        push_button(mut v, a, "choose", "Choose image...", false, .Do(.PickBackdrop))
-        if own { push_button(mut v, a, "drop", "Use the drop", false, .Do(.DropBackdrop)) }
+    setting(mut v, a, "drawing", "Drawing") { mut v =>
+        for i in 0..DRAWINGS {
+            let d = drawing_at(i)
+            choice_button(mut v, a, "d$i", d.name(), a.backdrop.path.is_empty() && d == a.backdrop.drawing, .Draw { drawing: d })
+        }
     }
-    // Only the drop can flow: it also stands in for a picture that can't be opened.
-    if !own || a.backdrop.failed {
-        setting(mut v, a, "flow", "Animate the drop") { mut v => switch(mut v, a, a.backdrop.animate, .Animate) }
+    if a.draws_backdrop() { setting(mut v, a, "flow", "Animate the drawing") { mut v => switch(mut v, a, a.backdrop.animate, .Animate) } }
+    setting(mut v, a, "pick", "Your images") { mut v => push_button(mut v, a, "choose", "Choose image...", false, .Do(.PickBackdrop)) }
+    kept_pictures(mut v, a)
+    if a.backdrop.failed {
+        let text = if a.backdrop.missing { a.t(PHOTO_GONE) } else { a.f("{} can't be opened", [base_name(a.backdrop.path)]) }
+        line(mut v, "why", text, CARD_TEXT_W, a.palette().accent, face(12.5, false))
     }
+}
+
+priv fn kept_pictures(mut v: ui.View<Msg>, a: App) {
+    let kept = a.backdrop.kept
+    for row in 0..(kept.len() + SHOTS_ACROSS - 1) / SHOTS_ACROSS {
+        v.row("shots$row", ui.Box { gap: 8.0 }) { mut v =>
+            for i in row * SHOTS_ACROSS..std.num.min((row + 1) * SHOTS_ACROSS, kept.len()) { kept_picture(mut v, a, i, kept[i]) }
+        }
+    }
+}
+
+/// A small copy of a picture, framed while it is the one in use, with a button to take it off the list.
+priv fn kept_picture(mut v: ui.View<Msg>, a: App, i: u64, path: str) {
+    let c = a.palette()
+    let on = same_path(a.backdrop.path, path)
+    let frame = v.style(ui.Style { bg: .Some(rgb(c.line)), border_w: 2.0, border: .Some(if on { rgb(c.accent) } else { rgb(c.line) }), hover_border: .Some(rgb(c.accent)), radius: 6.0, clip_children: true })
+    let cross = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x000000, 0.6)), hover_bg: .Some(rgb(c.accent)), radius: 9.0 })
+    v.stack("shot$i", ui.Box { style: frame, w: px(SHOT_W + 4.0), h: px(SHOT_H + 4.0) }) { mut v =>
+        v.col("mid", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            if a.backdrop.shots.get(path) is .Some(id) { v.image("i", ui.Size { w: SHOT_W, h: SHOT_H }, id) } else { line(mut v, "n", base_name(path), SHOT_W - 12.0, c.muted, face(11.0, false)) }
+        }
+        v.row("end", ui.Box { w: .Fill, h: .Fill, justify: .End, pad: ui.Insets.all(4.0) }) { mut v =>
+            v.row("x", ui.Box { style: cross, w: px(18.0), h: px(18.0), align: .Center, justify: .Center }) { mut v =>
+                v.image("g", ui.Size { w: 10.0, h: 10.0 }, a.mark(.Close))
+                v.describe_image(a.t("Take it off the list"))
+            }
+            v.on_click(.ForgetPicture { path: path.clone() })
+        }
+    }
+    v.describe_radio(on)
+    v.on_click(.UsePicture { path: path.clone() })
 }

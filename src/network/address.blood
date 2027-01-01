@@ -1,0 +1,135 @@
+/// The address of a folder on another computer, as people write it.
+namespace vein
+
+/// In step with `NET_` in win/network/network.h and linux/vein_linux.c.
+@derive(Copy, Eq)
+pub enum NetKind { Share, Ssh, Ftp }
+
+pub const NET_KINDS: u64 = 3
+
+pub fn net_kind_at(i: u64) -> NetKind {
+    match i {
+        1 => .Ssh
+        2 => .Ftp
+        _ => .Share
+    }
+}
+
+pub fn NetKind.index(k: NetKind) -> u64 {
+    match k {
+        .Share => 0
+        .Ssh => 1
+        .Ftp => 2
+    }
+}
+
+pub fn NetKind.name(k: NetKind) -> str {
+    match k {
+        .Share => "Shared folder (SMB)"
+        .Ssh => "SSH"
+        .Ftp => "FTP"
+    }
+}
+
+/// What an address of that kind looks like.
+pub fn NetKind.example(k: NetKind) -> str {
+    match k {
+        .Share => if std.os.windows() { "\\\\server\\folder" } else { "server/folder" }
+        .Ssh => "user@server:22/folder"
+        .Ftp => "server/folder"
+    }
+}
+
+/// Why an address can't be one.
+@derive(Copy, Eq)
+pub enum BadAddress { Odd, NoServer, NoFolder, BadPort }
+
+pub fn BadAddress.text(b: BadAddress) -> str {
+    match b {
+        .Odd => "That address is not valid."
+        .NoServer => "Type the address of the server first."
+        .NoFolder => "Type the shared folder too, after the name of the server."
+        .BadPort => "The port has to be a number from 1 to 65535."
+    }
+}
+
+pub struct NetAddress {
+    pub kind: NetKind
+    pub user: str = ""
+    pub host: str = ""
+    /// 0 for the usual one.
+    pub port: u64 = 0
+    /// Starts with a slash only when the address says so with SSH, where it otherwise is the user's own folder.
+    pub path: str = ""
+}
+
+const PORT_MAX: u64 = 65535
+
+/// Reads an address, or answers why it can't be one. A scheme in front of it, like `ftp://`, wins over `kind`.
+pub fn read_address(kind: NetKind, typed: str) -> NetAddress fails { BadAddress } {
+    let (real, rest) = without_scheme(kind, typed.trim().replace("\\", "/"))
+    if rest.contains("\"") { fail BadAddress.Odd }
+    while rest.starts_with("/") { rest = rest[1..rest.len()].clone() }
+    let (place, path) = cut(rest, "/")
+    let (user, server) = split_user(place)
+    let (host, port) = split_port(server)?
+    if !is_host(host) { fail BadAddress.NoServer }
+    while path.ends_with("/") { path = path[0..path.len() - 1].clone() }
+    if real is .Share && path.is_empty() { fail BadAddress.NoFolder }
+    if real is .Ssh && !path.is_empty() { path = "/$path" }
+    NetAddress { kind: real, user, host, port, path }
+}
+
+priv fn without_scheme(kind: NetKind, address: str) -> (NetKind, str) {
+    let at = address.find("://") catch { _ => return (kind, address.clone()) }
+    let rest = address[at + 3..address.len()].clone()
+    match std.text.lower(address[0..at]) {
+        "smb" => (.Share, rest)
+        "ssh" | "sftp" => (.Ssh, rest)
+        "ftp" => (.Ftp, rest)
+        _ => (kind, rest)
+    }
+}
+
+/// What is before the first `mark` and what is after it.
+priv fn cut(s: str, mark: str) -> (str, str) {
+    let at = s.find(mark) catch { _ => return (s.clone(), "") }
+    (s[0..at].clone(), s[at + mark.len()..s.len()].clone())
+}
+
+/// The user and the rest. A user name can hold an `@` itself, so the last one counts.
+priv fn split_user(place: str) -> (str, str) {
+    let at = place.rfind("@") catch { _ => return ("", place.clone()) }
+    (place[0..at].clone(), place[at + 1..place.len()].clone())
+}
+
+/// A server and its port. Addresses with colons of their own stand in brackets.
+priv fn split_port(server: str) -> (str, u64) fails { BadAddress } {
+    let host = server.clone()
+    let tail = ""
+    if server.starts_with("[") {
+        let (inside, after) = cut(server[1..server.len()].clone(), "]")
+        host = inside
+        tail = after.replace(":", "")
+    } else {
+        let (before, after) = cut(server, ":")
+        host = before
+        tail = after
+    }
+    if tail.is_empty() { return (host, 0) }
+    let port = std.text.parse_u64(tail) catch { _ => fail BadAddress.BadPort }
+    if port == 0 || port > PORT_MAX { fail BadAddress.BadPort }
+    (host, port)
+}
+
+/// Whether `host` can be the name of a server. One that starts with a dash would be read as an
+/// option by the programs that get it.
+priv fn is_host(host: str) -> bool {
+    if host.is_empty() || host.starts_with("-") { return false }
+    for i in 0..host.len() {
+        let c = host.byte(i)
+        let plain = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_' || c == ':' || c >= 128
+        if !plain { return false }
+    }
+    true
+}

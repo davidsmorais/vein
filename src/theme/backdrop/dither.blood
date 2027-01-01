@@ -1,0 +1,47 @@
+/// Turning a drawing into dots of a single colour.
+namespace vein
+
+/// The dots across and down a drawing.
+pub const ART_COLS: u64 = 104
+pub const ART_ROWS: u64 = 136
+
+/// The frames in one turn of the movement, and how long each is shown.
+pub const ART_PHASES: u64 = 36
+
+pub const FRAME_MS: u64 = 80
+
+/// The 8 by 8 Bayer threshold at a cell, from 0 to 63.
+pub fn bayer(x: u64, y: u64) -> u64 {
+    let v: u64 = 0
+    for b in 0..3u64 {
+        let (i, j) = ((x >> b) & 1, (y >> b) & 1)
+        v = v * 4 + (i ^ j) * 2 + j
+    }
+    v
+}
+
+/// A drawing in one colour, or with a `phase` one frame of it moving. It is shaded only by the density
+/// of its dots, and each dot is `cell` pixels wide, so the pattern lands exactly on the pixels of the screen.
+pub fn drawn(d: Drawing, cell: u64, color: u32, phase: Option<u64>) -> Pixels {
+    let (w, h) = (ART_COLS * cell, ART_ROWS * cell)
+    let out = Vec.filled<u8>(w * h * 4, 0)
+    let swell = if phase is .Some(p) { swell_at(p) } else { 0.0 }
+    let s = svg.render(d.art(swell), ART_COLS, ART_ROWS) catch { _ => return Pixels { w, h, rgba: move out } }
+    let (r, g, b) = (((color >> 16) & 255).to_u8(), ((color >> 8) & 255).to_u8(), (color & 255).to_u8())
+    for y in 0..ART_ROWS {
+        for x in 0..ART_COLS {
+            let i = (y * ART_COLS + x) * 4
+            let tone = s.pixels[i].to_u64() * s.pixels[i + 3].to_u64() / 255
+            let tone = if phase is .Some(p) { d.moved(tone, x, y, p) } else { tone }
+            if tone * 64 <= bayer(x, y) * 255 + 127 { continue }
+            for dy in 0..cell { for dx in 0..cell {
+                let dot = ((y * cell + dy) * w + x * cell + dx) * 4
+                out[dot] = r
+                out[dot + 1] = g
+                out[dot + 2] = b
+                out[dot + 3] = 255
+            } }
+        }
+    }
+    Pixels { w, h, rgba: move out }
+}

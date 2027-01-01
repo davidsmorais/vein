@@ -1,0 +1,28 @@
+/// What the menu of a drive has besides the entries of any folder.
+namespace vein
+
+fn App.drive_entries(a: App, path: str) -> Vec<MenuItem> {
+    if !a.is_drive(path) { return [] }
+    let items: Vec<MenuItem> = [.Line, a.submenu("Change icon", .Large, a.device_icon_items(path))]
+    if a.can_disconnect(path) { items.push(a.entry("Disconnect", .Disconnect)) }
+    items
+}
+
+/// Every picture, with the one in use ticked.
+priv fn App.device_icon_items(a: App, path: str) -> Vec<MenuItem> {
+    let now = a.device_icon(path)
+    [a.device_choice(device_icon_at(i), now) for i in 0..DEVICE_ICONS]
+}
+
+priv fn App.device_choice(a: App, icon: DeviceIcon, now: DeviceIcon) -> MenuItem {
+    .Do(Act { label: a.t(icon.name()), deed: .Do(.DeviceIcon { icon }), device: .Some(icon), ticked: icon == now })
+}
+
+/// Commands about a drive, whose menu is the only place they come from.
+fn App.act_on_drive(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) -> bool {
+    match cmd {
+        .DeviceIcon { icon } => a.set_device_icon(about, .Some(icon))
+        _ => return a.act_on_network(cmd, about, mut c)
+    }
+    true
+}

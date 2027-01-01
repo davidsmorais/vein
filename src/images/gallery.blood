@@ -1,0 +1,39 @@
+/// Pictures that come from the workers one by one and are kept on the graphics card under a name.
+namespace vein
+
+pub struct Gallery {
+    pub known: Map<str, ui.ImageId> = Map.new()
+    /// Pixels waiting for the main loop to turn them into textures.
+    pub fresh: Vec<Arrival> = []
+    /// Textures that nothing shows any more.
+    pub unused: Vec<ui.ImageId> = []
+}
+
+pub struct Arrival {
+    pub key: str
+    pub image: Pixels
+}
+
+pub fn Gallery.get(g: Gallery, key: str) -> Option<ui.ImageId> { g.known.get_cloned_str(key) }
+
+pub fn Gallery.add(mut g: Gallery, key: str, move image: Pixels) { g.fresh.push(Arrival { key: key.clone(), image: move image }) }
+
+pub fn Gallery.clear(mut g: Gallery) {
+    for id in g.known.values() { g.unused.push(id) }
+    g.known = Map.new()
+}
+
+pub fn Gallery.drop_one(mut g: Gallery, key: str) {
+    if g.known.remove(key) is .Some(id) { g.unused.push(id) }
+}
+
+/// Hands over what came in and lets go of what nothing shows. Answers whether there is something new to draw.
+fn Gallery.hang(mut g: Gallery, mut sh: ui.Window) -> bool needs { ui.WindowHost } {
+    for id in std.mem.take(mut g.unused) { sh.release_image(id) }
+    let fresh = std.mem.take(mut g.fresh)
+    for f in fresh {
+        if g.get(f.key) is .Some(old) { sh.release_image(old) }
+        g.known.insert(f.key.clone(), sh.upload_image(f.image.rgba, f.image.w, f.image.h))
+    }
+    !fresh.is_empty()
+}

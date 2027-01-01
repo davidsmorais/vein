@@ -13,18 +13,21 @@ pub fn is_bin(path: str) -> bool { path == BIN_PATH }
 
 pub fn is_home(path: str) -> bool { path == HOME_PATH }
 
+/// Whether `path` is one of these places or a tag, so that nothing can be created or put in it.
+pub fn is_special(path: str) -> bool { is_bin(path) || is_home(path) || is_tag(path) }
+
 /// Whether the tab shows the Home page. A search from there shows a list instead.
 pub fn Tab.at_home(t: Tab) -> bool { is_home(t.path) && !t.searching() }
 
 /// What a tab or a drop target is called.
 pub fn App.place_name(a: App, path: str) -> str {
-    if is_bin(path) { a.t(bin_name()) } else if is_home(path) { a.t("Home") } else if path == SHELF_PATH { a.t(Section.Shelf.name()) } else { base_name(path) }
+    if tag_of_place(path) is .Some(t) { a.t(t.name()) } else if is_bin(path) { a.t(bin_name()) } else if is_home(path) { a.t("Home") } else if path == SHELF_PATH { a.t(Section.Shelf.name()) } else { base_name(path) }
 }
 
 fn App.tab_name(a: App, t: Tab) -> str { if t.searching() { a.f("Search: {}", [t.needle.clone()]) } else { a.place_name(t.path) } }
 
 fn App.tab_icon(a: App, t: Tab) -> ui.ImageId {
-    if is_bin(t.path) { a.glyph(.Trash) } else if is_home(t.path) { a.glyph(.Home) } else { a.icon(if is_root(t.path) { .Drive } else { .Folder }) }
+    if is_tag(t.path) { a.glyph(.Tag) } else if is_bin(t.path) { a.glyph(.Trash) } else if is_home(t.path) { a.glyph(.Home) } else { if is_root(t.path) { a.device(a.device_icon(t.path)) } else { a.icon(.Folder) } }
 }
 
 /// The name an entry of `t` is shown under. In the Recycle Bin the file itself has another one.

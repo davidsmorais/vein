@@ -175,7 +175,8 @@ test "the preview waits for a rest, ignores folders and stays in the window" {
         send(mut a, .Peek { seq: a.look.seq })
         assert a.reqs.len() == 1
         let (x, y) = a.look_corner()
-        assert x >= 0.0 && x + vein.LOOK <= a.w && y >= 0.0 && y + vein.LOOK <= a.h
+        let side = a.look.side
+        assert side > 0.0 && x >= 0.0 && x + side <= a.w && y >= 0.0 && y + side <= a.h
     }
 }
 
@@ -256,7 +257,7 @@ test "a chosen background loads, a broken one falls back, and the drop comes bac
         assert a.backdrop.pixels.is_none()
         vein.got(mut a, .Backdrop { path: "/t/a.png", image: .None }, mut c)
         assert a.backdrop.failed && a.toast_bad
-        send(mut a, .Do(.DropBackdrop))
+        send(mut a, .Do(.Draw { drawing: .Drop }))
         assert a.backdrop.path.is_empty() && !a.backdrop.failed
     }
 }
@@ -287,8 +288,8 @@ fn contrast(a: u32, b: u32) -> f64 {
 }
 
 test "the drop is dithered in one colour and a picture is cropped from its middle" {
-    let d = vein.drop_frame(2, 0x38101a, .None)
-    assert d.w == vein.DROP_COLS * 2 && d.h == vein.DROP_ROWS * 2
+    let d = vein.drawn(.Drop, 2, 0x38101a, .None)
+    assert d.w == vein.ART_COLS * 2 && d.h == vein.ART_ROWS * 2
     let on: u64 = 0
     for i in 0..d.w * d.h {
         let k = i * 4
@@ -424,25 +425,25 @@ test "the drop flows only when asked to, on show and in focus" {
     provide { std.sys.Host, vein.Nat } {
         let a = sample(1)
         send(mut a, .Nothing)
-        assert !a.drip_queued
+        assert !a.beat_queued
         send(mut a, .Do(.Animate))
-        assert a.backdrop.animate && a.dirty && a.drip_queued
-        send(mut a, .Drip)
-        assert a.backdrop.phase == 1 && a.drip_queued
+        assert a.backdrop.animate && a.dirty && a.beat_queued
+        send(mut a, .Beat)
+        assert a.backdrop.phase == 1 && a.beat_queued
         a.focused = false
-        send(mut a, .Drip)
-        assert a.backdrop.phase == 1 && a.drip_queued
+        send(mut a, .Beat)
+        assert a.backdrop.phase == 1 && a.beat_queued
         a.focused = true
         a.backdrop.path = "C:\\t\\a.png"
-        send(mut a, .Drip)
-        assert a.backdrop.phase == 1 && !a.drip_queued
+        send(mut a, .Beat)
+        assert a.backdrop.phase == 1 && !a.beat_queued
     }
 }
 
 test "a flowing frame differs from the still drop and from the next one" {
-    let still = vein.drop_frame(1, 0x38101a, .None)
-    let one = vein.drop_frame(1, 0x38101a, .Some(0))
-    let two = vein.drop_frame(1, 0x38101a, .Some(9))
+    let still = vein.drawn(.Drop, 1, 0x38101a, .None)
+    let one = vein.drawn(.Drop, 1, 0x38101a, .Some(0))
+    let two = vein.drawn(.Drop, 1, 0x38101a, .Some(9))
     assert one.rgba != still.rgba && one.rgba != two.rgba
 }
 

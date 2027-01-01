@@ -43,10 +43,13 @@ priv fn look_once(req: Req, out: std.sync.Channel<Note>) needs { Nat, std.sys.Fs
             .None => tell(out, .Unseen { path: path.clone() })
         }
         .Inspect { path, px } => if move glimpse(path, px) is .Some(found) { tell(out, .Inspected { path: path.clone(), found: move found }) }
-        .Backdrop { path } => match move load_preview(path, BACKDROP_PX) {
+        .Shrink { path, w, h } => if move load_preview(path, std.num.max(w, h) * 2) is .Some(got) {
+            tell(out, .Shrunk { path: path.clone(), image: cropped(got.2, w.to_f32(), h.to_f32()) })
+        }
+        .Backdrop { path } => if !exists(path) { tell(out, .BackdropGone { path: path.clone() }) } else { match move load_preview(path, BACKDROP_PX) {
             .Some(got) => tell(out, .Backdrop { path: path.clone(), image: .Some(move got.2) })
             .None => tell(out, .Backdrop { path: path.clone(), image: .None })
-        }
+        } }
         .Jump { favourites, recent, words } => {
             let h = Nat.jump(pack_paths(titled(favourites)), pack_paths(titled(recent)), pack_paths(words))
             if h == 0 { return }

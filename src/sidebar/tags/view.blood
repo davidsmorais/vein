@@ -1,0 +1,9 @@
+/// Drawing a colour in the sidebar.
+namespace vein
+
+priv fn tag_row(mut v: ui.View<Msg>, a: App, r: SideRow, ix: u64, color: TagColor) {
+    plain_row(mut v, a, r, ix, 11.0) { mut v, room =>
+        tag_dot(mut v, color, 12.0)
+        line(mut v, "t", r.label, room - 23.0, a.palette().text, face(13.0, false))
+    }
+}

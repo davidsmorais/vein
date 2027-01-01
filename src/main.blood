@@ -81,6 +81,8 @@ pub fn main() -> u8 {
             let updates = lanes.updates
             let errands = lanes.errands
             let sizes = lanes.sizes
+            let icons = lanes.icons
+            let network = lanes.network
             let notes = lanes.notes
             let t0 = fork { list_lane(list0, notes) }
             let t1 = fork { list_lane(list1, notes) }
@@ -93,6 +95,8 @@ pub fn main() -> u8 {
             let t8 = fork { errand_lane(errands, notes, lang) }
             let t9 = fork { size_lane(sizes, notes) }
             let t10 = fork { look_lane(inspect, notes) }
+            let t11 = fork { icon_lane(icons, notes) }
+            let t12 = fork { network_lane(network, notes) }
             let r = ui.app.Runner.open<ui.app.Main, Msg>()
             let ready = false
             let told = Told {}
@@ -144,6 +148,7 @@ pub fn main() -> u8 {
                     save(mut a)
                     if !picking { a.refresh_jump() }
                 }
+                a.ask_for_icons()
                 post(mut a, lanes)
             }
             Nat.stop()
@@ -164,6 +169,8 @@ pub fn main() -> u8 {
             std.tasks.Task.join_ok(move t8)
             std.tasks.Task.join_ok(move t9)
             std.tasks.Task.join_ok(move t10)
+            std.tasks.Task.join_ok(move t11)
+            std.tasks.Task.join_ok(move t12)
         }
         Lanes.release(move lanes)
         0

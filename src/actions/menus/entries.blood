@@ -6,12 +6,12 @@ fn App.entry(a: App, label: str, cmd: Cmd) -> MenuItem { a.entry_if(true, label,
 
 /// The same, greyed out unless `on`.
 fn App.entry_if(a: App, on: bool, label: str, cmd: Cmd) -> MenuItem {
-    .Do(Act { label: a.t(label), deed: .Do(cmd), keys: a.keys(cmd), glyph: cmd.glyph(), on })
+    .Do(Act { label: a.t(label), deed: .Do(cmd), keys: a.keys(cmd), glyph: a.cmd_glyph(cmd), on })
 }
 
 /// One of several that exclude each other.
 fn App.choice(a: App, ticked: bool, label: str, cmd: Cmd) -> MenuItem {
-    .Do(Act { label: a.t(label), deed: .Do(cmd), keys: a.keys(cmd), glyph: cmd.glyph(), ticked })
+    .Do(Act { label: a.t(label), deed: .Do(cmd), keys: a.keys(cmd), glyph: a.cmd_glyph(cmd), ticked })
 }
 
 fn App.submenu(a: App, label: str, glyph: Glyph, move items: Vec<MenuItem>) -> MenuItem { .More { label: a.t(label), glyph: .Some(glyph), picture: 0, items: move items, native: false } }

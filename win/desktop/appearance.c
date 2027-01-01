@@ -12,6 +12,14 @@
 // Provided by Blood's `ui` package, linked into the same program.
 extern uint32_t blood_win_set_window_opacity(void *hwnd, float alpha);
 
+// The size in pixels of the monitor that shows most of the window.
+uint64_t vein_monitor(void) {
+    MONITORINFO info = {.cbSize = sizeof info};
+    if (!g_hwnd || !GetMonitorInfoW(MonitorFromWindow(g_hwnd, MONITOR_DEFAULTTONEAREST), &info)) return 0;
+    RECT r = info.rcMonitor;
+    return (uint64_t)(uint32_t)(r.right - r.left) | (uint64_t)(uint32_t)(r.bottom - r.top) << 32;
+}
+
 void vein_opacity(uint32_t percent) {
     if (g_hwnd) blood_win_set_window_opacity(g_hwnd, (float)percent / 100.0f);
 }

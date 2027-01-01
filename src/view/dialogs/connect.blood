@@ -1,0 +1,89 @@
+/// Drawing the dialog that connects a folder of another computer.
+namespace vein
+
+const CONNECT_W: f32 = 486.0
+
+/// A picture to choose from, and the space around it.
+const ICON_CELL: f32 = 44.0
+
+priv fn connect_dialog(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
+    let c = a.palette()
+    let title = ink(mut v, c.text, face(17.0, true))
+    let text = ink(mut v, c.muted, face(13.5, false))
+    if !f.stranger.is_empty() {
+        stranger_question(mut v, a, f, title, text)
+        return
+    }
+    v.text("t", a.t("Connect a network drive"), title)
+    kind_choice(mut v, a, f, text)
+    if a.net_kinds_here().is_empty() {
+        close_row(mut v, a)
+        return
+    }
+    address_field(mut v, a, f)
+    v.text("il", a.t("Icon"), text)
+    v.row("icons", ui.Box { gap: 4.0 }) { mut v => for i in 0..DEVICE_ICONS { icon_cell(mut v, a, device_icon_at(i), f.icon) } }
+    if !f.error.is_empty() {
+        let bad = ink(mut v, c.accent, face(13.0, true))
+        v.text_box("e", a.t(f.error), px(CONNECT_W), .Hug, bad)
+    }
+    v.spacer("s", px(1.0), px(6.0))
+    v.row("go", ui.Box { gap: 8.0 }) { mut v =>
+        push_button(mut v, a, "yes", if f.busy { "Connecting..." } else { "Connect" }, true, .ConnectGo)
+        push_button(mut v, a, "no", "Cancel", false, .Do(.Escape))
+    }
+}
+
+/// The kinds that work here, and what the others would need.
+priv fn kind_choice(mut v: ui.View<Msg>, a: App, f: ConnectForm, text: ui.StyleId) {
+    let here = a.net_kinds_here()
+    v.row("kinds", ui.Box { gap: 8.0, pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
+        for k in here {
+            push_button(mut v, a, k.name(), k.name(), k == f.kind, .ConnectWith { kind: k })
+            v.describe_radio(k == f.kind)
+        }
+    }
+    if here.len() < NET_KINDS { v.text_box("more", a.t(missing_kinds()), px(CONNECT_W), .Hug, text) }
+}
+
+priv fn missing_kinds() -> str {
+    if std.os.windows() { "SSH and FTP show here once rclone and WinFsp, two free programs, are installed." } else { "More kinds show here once the gvfs package for them is installed." }
+}
+
+priv fn address_field(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
+    let c = a.palette()
+    let style = v.style(ui.Style { bg: .Some(rgb(c.bg)), color: .Some(rgb(c.text)), border_w: 1.0, border: .Some(rgb(c.accent)), radius: 7.0, pad: ui.Insets.xy(10.0, 7.0), font: face(13.5, false) })
+    let hint = ink(mut v, c.muted, face(12.5, false))
+    v.text_field("address", a.t("Address"), f.field.clone(), ui.FieldSpec { w: px(CONNECT_W), h: px(34.0), style }) { move ch => Msg.ConnectText { change: move ch } }
+    v.on_key(.Enter, ui.Mods {}, .ConnectGo)
+    v.on_key(.Escape, ui.Mods {}, .Do(.Escape))
+    v.text("ex", a.f("For example: {}", [a.t(f.kind.example())]), hint)
+}
+
+priv fn icon_cell(mut v: ui.View<Msg>, a: App, icon: DeviceIcon, now: DeviceIcon) {
+    let c = a.palette()
+    let on = icon == now
+    let style = v.style(ui.Style { bg: .Some(rgb(if on { c.picked } else { c.raised })), hover_bg: .Some(rgb(c.hover)), border_w: 1.0, border: .Some(rgb(if on { c.accent } else { c.line })), radius: 8.0 })
+    v.row(icon.name(), ui.Box { style, w: px(ICON_CELL), h: px(ICON_CELL), align: .Center, justify: .Center }) { mut v => v.image("i", ui.Size { w: 32.0, h: 32.0 }, a.device_tile(icon)) }
+    v.on_click(.ConnectIcon { icon })
+    v.describe_radio(on)
+}
+
+/// Before a server is trusted for the first time, the user compares its keys.
+priv fn stranger_question(mut v: ui.View<Msg>, a: App, f: ConnectForm, title: ui.StyleId, text: ui.StyleId) {
+    let keys = ink(mut v, a.palette().text, face(12.5, false))
+    v.text("t", a.t("Is this your server?"), title)
+    v.text_box("b", a.t("You have never connected to it from this computer. If one of these keys is the one its owner gave you, go on. If not, somebody may be posing as it."), px(CONNECT_W), .Hug, text)
+    v.spacer("g", px(1.0), px(4.0))
+    v.text_box("k", f.stranger, px(CONNECT_W), .Hug, keys)
+    v.spacer("s", px(1.0), px(6.0))
+    v.row("go", ui.Box { gap: 8.0 }) { mut v =>
+        push_button(mut v, a, "yes", "Trust it and connect", true, .ConnectGo)
+        push_button(mut v, a, "no", "Cancel", false, .Do(.Escape))
+    }
+}
+
+priv fn close_row(mut v: ui.View<Msg>, a: App) {
+    v.spacer("s", px(1.0), px(6.0))
+    v.row("go", ui.Box {}) { mut v => push_button(mut v, a, "no", "Close", false, .Do(.Escape)) }
+}

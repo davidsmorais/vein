@@ -17,6 +17,9 @@ pub enum Glyph {
     Plus
     Drop
     DropFull
+    Star
+    StarFull
+    Tag
     Gear
     More
     Check
@@ -60,6 +63,8 @@ pub enum Glyph {
     Inspector
 }
 
+const STAR_STROKES: str = "M12 3.500 L14.700 9 L20.700 9.800 L16.300 14 L17.400 20 L12 17.100 L6.600 20 L7.700 14 L3.300 9.800 L9.300 9 Z"
+
 /// Every symbol with its strokes, in the order their pictures are kept.
 pub fn glyph_table() -> Vec<(Glyph, str)> {
     [
@@ -77,6 +82,9 @@ pub fn glyph_table() -> Vec<(Glyph, str)> {
         (.Plus, "M12 5 V19 M5 12 H19")
         (.Drop, "M12 3 C12 3 18.500 10.500 18.500 15 A6.500 6.500 0 0 1 5.500 15 C5.500 10.500 12 3 12 3 Z")
         (.DropFull, "M12 3 C12 3 18.500 10.500 18.500 15 A6.500 6.500 0 0 1 5.500 15 C5.500 10.500 12 3 12 3 Z")
+        (.Star, STAR_STROKES)
+        (.StarFull, STAR_STROKES)
+        (.Tag, "M3.500 4.500 H11 L20.500 14 L14 20.500 L3.500 11 Z M8 9 H8.100")
         (.Gear, "M18 12 A6 6 0 1 1 6 12 A6 6 0 1 1 18 12 M14.200 12 A2.200 2.200 0 1 1 9.800 12 A2.200 2.200 0 1 1 14.200 12 M18 12 H20.500 M3.500 12 H6 M12 3.500 V6 M12 18 V20.500 M16.240 7.760 L18 6 M6 18 L7.760 16.240 M16.240 16.240 L18 18 M6 6 L7.760 7.760")
         (.More, "M9 6 L15 12 L9 18")
         (.Check, "M5 12.500 L10 17.500 L19 7")
@@ -122,7 +130,11 @@ pub fn glyph_table() -> Vec<(Glyph, str)> {
 }
 
 pub fn glyph_pixels(g: Glyph, strokes: str, px: u64, stroke: str) -> Vec<u8> {
-    let (body, edge) = if g is .DropFull { ("#e0263c", "#ff6a78") } else { ("none", stroke.clone()) }
+    let (body, edge) = match g {
+        .DropFull => ("#e0263c", "#ff6a78")
+        .StarFull => ("#f0a81c", "#ffd36b")
+        _ => ("none", stroke.clone())
+    }
     let art = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path d=\"$strokes\" fill=\"$body\" stroke=\"$edge\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
     let s = svg.render(art, px, px) catch { _ => return Vec.filled<u8>(px * px * 4, 0) }
     move s.pixels

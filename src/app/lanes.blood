@@ -17,6 +17,10 @@ pub linear struct Lanes {
     errands: std.sync.Channel<Req>
     /// What the folders on show hold.
     sizes: std.sync.Channel<Req>
+    /// The icons of files.
+    icons: std.sync.Channel<Req>
+    /// Connecting network drives.
+    network: std.sync.Channel<Req>
     notes: std.sync.Channel<Note>
 }
 
@@ -33,6 +37,8 @@ fn Lanes.open() -> Lanes {
         updates: std.sync.Channel.unbounded<Req>()
         errands: std.sync.Channel.unbounded<Req>()
         sizes: std.sync.Channel.unbounded<Req>()
+        icons: std.sync.Channel.unbounded<Req>()
+        network: std.sync.Channel.unbounded<Req>()
         notes: std.sync.Channel.unbounded<Note>()
     }
 }
@@ -50,11 +56,13 @@ fn Lanes.close(l: Lanes) {
     l.updates.close()
     l.errands.close()
     l.sizes.close()
+    l.icons.close()
+    l.network.close()
     l.notes.close()
 }
 
 fn Lanes.release(move l: Lanes) {
-    let Lanes { list0, list1, find0, find1, peek, look, inspect, jobs, updates, errands, sizes, notes } = move l
+    let Lanes { list0, list1, find0, find1, peek, look, inspect, jobs, updates, errands, sizes, icons, network, notes } = move l
     std.sync.Channel.release(move list0)
     std.sync.Channel.release(move list1)
     std.sync.Channel.release(move find0)
@@ -66,6 +74,8 @@ fn Lanes.release(move l: Lanes) {
     std.sync.Channel.release(move updates)
     std.sync.Channel.release(move errands)
     std.sync.Channel.release(move sizes)
+    std.sync.Channel.release(move icons)
+    std.sync.Channel.release(move network)
     std.sync.Channel.release(move notes)
 }
 
@@ -75,13 +85,16 @@ priv fn post(mut a: App, l: Lanes) needs { Nat } {
         // A send only fails once the window is closing, when nobody needs the answer.
         let _ = match r {
             .List { pane, .. } => if pane == 0 { l.list0.send(r.clone()) } else { l.list1.send(r.clone()) }
+            .ListThese { pane, .. } => if pane == 0 { l.list0.send(r.clone()) } else { l.list1.send(r.clone()) }
             .Find { pane, .. } => if pane == 0 { l.find0.send(r.clone()) } else { l.find1.send(r.clone()) }
             .Peek { .. } => l.peek.send(r.clone())
-            .Look { .. } | .Fetch { .. } | .Shot { .. } | .Pick { .. } | .Backdrop { .. } | .Jump { .. } => l.look.send(r.clone())
+            .Look { .. } | .Fetch { .. } | .Shot { .. } | .Pick { .. } | .Backdrop { .. } | .Shrink { .. } | .Jump { .. } => l.look.send(r.clone())
             .Inspect { .. } => l.inspect.send(r.clone())
             .Run(_) => l.jobs.send(r.clone())
             .Drives | .Open { .. } => l.errands.send(r.clone())
             .Sizes { .. } => l.sizes.send(r.clone())
+            .Icons { .. } => l.icons.send(r.clone())
+            .NetKinds | .Connect(_) | .Disconnect { .. } => l.network.send(r.clone())
             .Check | .Install { .. } => l.updates.send(r.clone())
         }
         // The folder being worked on may be one that nobody looks at any more.

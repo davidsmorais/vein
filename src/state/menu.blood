@@ -27,6 +27,10 @@ pub struct Act {
     pub ticked: bool = false
     /// Which of `ShellMenu.pictures` it shows, counted from 1.
     pub picture: u64 = 0
+    /// A coloured dot in place of the symbol.
+    pub dot: Option<TagColor> = .None
+    /// The same with the picture of a drive.
+    pub device: Option<DeviceIcon> = .None
     /// Set on entries of the menu of Windows: what a pin remembers them by.
     pub pin: str = ""
 }

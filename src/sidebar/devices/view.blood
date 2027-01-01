@@ -6,7 +6,7 @@ priv fn drive_row(mut v: ui.View<Msg>, a: App, r: SideRow, ix: u64, used: f32, o
     let font = face(13.0, false)
     plain_row(mut v, a, r, ix, 2.0) { mut v, room =>
         arrow(mut v, a, open)
-        v.image("i", ui.Size { w: 18.0, h: 18.0 }, a.icon(.Drive))
+        v.image("i", ui.Size { w: 18.0, h: 18.0 }, a.device(a.device_icon(r.path)))
         line(mut v, "t", r.label, room - 88.0, c.text, font)
         let track = fill(mut v, c.line, 2.0)
         let full = fill(mut v, c.accent, 2.0)

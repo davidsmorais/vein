@@ -46,6 +46,16 @@ priv fn appearance_settings(mut v: ui.View<Msg>, a: App) {
     setting(mut v, a, "accent", "Accent color") { mut v => swatches(mut v, a, .Accent) }
     setting(mut v, a, "ground", "Background color") { mut v => swatches(mut v, a, .Background) }
     setting(mut v, a, "icons", "Icon color") { mut v => swatches(mut v, a, .Icons) }
+    setting(mut v, a, "files", "File icons") { mut v =>
+        choice_button(mut v, a, "programs", "Of their programs", a.programs.on, .ProgramIcons { on: true })
+        choice_button(mut v, a, "drops", "Blood drops", !a.programs.on, .ProgramIcons { on: false })
+    }
+    setting(mut v, a, "pins", "Favourites mark") { mut v =>
+        for i in 0..PIN_MARKS {
+            let m = pin_mark_at(i)
+            choice_button(mut v, a, "m$i", m.name(), m == a.pin_mark, .PinMark { mark: m })
+        }
+    }
     // Only Windows can fade the window or show what is behind it.
     if !std.os.windows() { return }
     setting(mut v, a, "solid", "Window opacity") { mut v => opacity_slider(mut v, c, "window", a.window_opacity, WINDOW_OPACITY_MIN, true) }

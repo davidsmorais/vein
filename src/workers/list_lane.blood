@@ -6,6 +6,7 @@ namespace vein
 priv struct Late {
     tab: u64
     seq: u64
+    /// Empty for files from different folders.
     path: str
     /// From `Nat.list_begin`.
     asked: u64
@@ -39,6 +40,10 @@ pub fn list_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) need
 
 /// Answers `req`, or adds it to `late`.
 priv fn list_once(req: Req, mut late: Vec<Late>, out: std.sync.Channel<Note>) needs { Nat, std.sys.Process } {
+    if req is .ListThese { tab, seq, paths, .. } {
+        wait_or_keep(Late { tab, seq, path: "", asked: Nat.list_these(pack_paths(paths)) }, mut late, out)
+        return
+    }
     let .List { tab, seq, path, .. } = req else { return }
     if is_home(path) {
         // The page draws itself from what the window knows.
@@ -47,10 +52,12 @@ priv fn list_once(req: Req, mut late: Vec<Late>, out: std.sync.Channel<Note>) ne
         tell(out, .Listed { tab, seq, entries: read_bin(), error: 0 })
     } else if is_archive_path(path) {
         listed(tab, seq, read_archive_dir(path), out)
-    } else {
-        let asked = Nat.list_begin(path)
-        if Nat.list_wait(asked, AT_ONCE_MS) != 0 { listed(tab, seq, read_end(asked, path), out) } else { late.push(Late { tab, seq, path: path.clone(), asked }) }
-    }
+    } else { wait_or_keep(Late { tab, seq, path: path.clone(), asked: Nat.list_begin(path) }, mut late, out) }
+}
+
+/// Gives a listing that has started a moment to end, and sets it aside if it takes longer.
+priv fn wait_or_keep(move l: Late, mut late: Vec<Late>, out: std.sync.Channel<Note>) needs { Nat } {
+    if Nat.list_wait(l.asked, AT_ONCE_MS) != 0 { listed(l.tab, l.seq, read_end(l.asked, l.path), out) } else { late.push(move l) }
 }
 
 /// Tells about the late ones that have an answer by now, and returns the others.

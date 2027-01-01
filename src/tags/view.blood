@@ -1,0 +1,29 @@
+/// Drawing the coloured dots of a file.
+namespace vein
+
+/// A dot, and the space it takes with the gap after it.
+const DOT: f32 = 9.0
+
+const DOT_STEP: f32 = 12.0
+
+/// The space between the last dot and the next column.
+const DOT_MARGIN: f32 = 6.0
+
+/// The room the dots of a file take in a row.
+fn App.dots_w(a: App, path: str) -> f32 {
+    let count = a.tags_of(path).len()
+    if count == 0 { 0.0 } else { count.to_f32() * DOT_STEP + DOT_MARGIN }
+}
+
+priv fn tag_dots(mut v: ui.View<Msg>, a: App, path: str) {
+    let all = a.tags_of(path)
+    if all.is_empty() { return }
+    v.row("tags", ui.Box { w: px(a.dots_w(path)), h: px(DOT), gap: DOT_STEP - DOT }) { mut v =>
+        for t in all { tag_dot(mut v, t, DOT) }
+    }
+}
+
+priv fn tag_dot(mut v: ui.View<Msg>, t: TagColor, size: f32) {
+    let style = fill(mut v, t.color(), size / 2.0)
+    v.rect(t.name(), ui.Box { style, w: px(size), h: px(size) })
+}

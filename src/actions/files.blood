@@ -50,6 +50,7 @@ fn App.finish_rename(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
     match move rename(r.path, r.field.value) {
         .Ok(step) => {
             if step is .Moved { to, .. } { a.panes[a.focus].tabs[a.panes[a.focus].active].expect = [to.clone()] }
+            a.move_tags([step.clone()])
             a.remember(.Done, UndoItem { label: a.t("rename"), steps: [move step] })
             for p in 0..a.panes.len() { a.reload(p) }
         }
@@ -97,6 +98,12 @@ fn App.land(mut a: App, paths: [str], dest: str, moving: bool, mut c: ui.Cmds<Ms
 }
 
 fn App.trash(mut a: App, move paths: Vec<str>, mut c: ui.Cmds<Msg>) {
+    // Nothing is deleted for good without a question first.
+    for q in paths {
+        if a.has_bin(q) { continue }
+        a.ask = .Erase { paths: move paths }
+        return
+    }
     let label = a.f("Moving {} to the ${bin_name()}", [a.items(paths.len())])
     a.run(.Trash { paths: move paths }, label, mut c)
 }

@@ -24,7 +24,7 @@ extern HWND g_hwnd;
 extern bool g_picking;
 
 // watch.c
-#define WATCH_DRIVES 8u // an answer to `vein_watch_take`: a drive that was slow has answered
+#define WATCH_DRIVES 8u // an answer to `vein_watch_take`: a drive came, went, or was slow and has answered
 #define WATCH_SHELL 16u // the entries of a menu of Windows are there, see shell_menu.c
 void watch_start(void);
 void watch_stop(void);
@@ -46,3 +46,12 @@ struct IDropTarget *drop_target(void);
 bool drive_is_remote(const wchar_t *path);
 bool drive_answers(wchar_t letter); // drives.c
 bool drive_awake(const wchar_t *path);   // drives.c
+// What `vein_drives` says of each drive, in step with `read_drives` in src/workers/errand_lane.blood.
+#define DRIVE_INTERNAL 0u
+#define DRIVE_EXTERNAL 1u
+#define DRIVE_NETWORK 2u
+#define DRIVE_CONNECTED 4u // a bit beside the kind: it can be taken off this computer
+#define DRIVE_NO_BIN 8u    // another one: what is deleted there is gone at once
+
+// mount.c
+bool mount_name(wchar_t letter, wchar_t *name, size_t cap);

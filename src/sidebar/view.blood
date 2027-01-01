@@ -26,10 +26,12 @@ priv fn side_row(mut v: ui.View<Msg>, a: App, r: SideRow, ix: u64) {
         .Branch { depth, open } => branch_row(mut v, a, r, ix, depth, open)
         .Tab { pane, ix: tab } => side_tab(mut v, a, r, ix, pane, tab)
         .Kept { icon } => kept_row(mut v, a, r, ix, icon)
+        .Tag { color } => tag_row(mut v, a, r, ix, color)
         .Bin => plain_row(mut v, a, r, ix, 8.0) { mut v, room =>
             v.image("i", ui.Size { w: 18.0, h: 18.0 }, a.glyph(.Trash))
             line(mut v, "t", r.label, room - 26.0, a.palette().text, face(13.0, false))
         }
+        .Group => v.row("h", ui.Box { h: .Fill, align: .Center, pad: ui.Insets.xy(18.0, 0.0) }) { mut v => line(mut v, "t", r.label, r.at.w - 36.0, a.palette().muted, face(11.0, false)) }
         .Hint => v.row("h", ui.Box { h: .Fill, align: .Center, pad: ui.Insets.xy(14.0, 0.0) }) { mut v => line(mut v, "t", r.label, r.at.w - 28.0, a.palette().muted, face(12.0, false)) }
     }
 }

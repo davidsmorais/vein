@@ -1,0 +1,93 @@
+/// Which files are tagged, and with what. VeinExplorer keeps the tags itself and changes no file.
+namespace vein
+
+pub struct Tags {
+    /// One entry for each colour of each file, as they are saved: `tag:red|C:\a.txt`.
+    pub marks: Vec<str> = []
+    /// The colours of each file, as their bits together. Made from `marks`.
+    pub by_path: Map<str, u64> = Map.new()
+}
+
+priv fn mark_of(t: TagColor, path: str) -> str { "${t.place()}|$path" }
+
+/// A saved entry as its colour and its path, or nothing if it makes no sense.
+priv fn read_mark(mark: str) -> Option<(TagColor, str)> {
+    let at = mark.find("|") catch { _ => return .None }
+    let .Some(t) = tag_of_place(mark[0..at]) else { return .None }
+    .Some((t, mark[at + 1..mark.len()].clone()))
+}
+
+/// The name a path goes by in `by_path`. Case only matters on Linux.
+priv fn tag_key(path: str) -> str { if is_drive_path(path) { std.text.lower(path) } else { path.clone() } }
+
+/// Puts these tags in place of all others.
+fn App.set_tags(mut a: App, move marks: Vec<str>) {
+    let by_path: Map<str, u64> = Map.new()
+    for m in marks {
+        let .Some((t, path)) = read_mark(m) else { continue }
+        let key = tag_key(path)
+        by_path.insert(key.clone(), (by_path.get_cloned_str(key) ?? 0) | t.bit())
+    }
+    a.tags = Tags { marks: move marks, by_path: move by_path }
+}
+
+/// The colours of a file, as their bits together.
+pub fn App.tag_bits(a: App, path: str) -> u64 { if a.tags.marks.is_empty() { 0 } else { a.tags.by_path.get_cloned_str(tag_key(path)) ?? 0 } }
+
+pub fn App.tags_of(a: App, path: str) -> Vec<TagColor> {
+    let bits = a.tag_bits(path)
+    [tag_at(i) for i in 0..TAG_COLORS if (bits & tag_at(i).bit()) != 0]
+}
+
+/// The files with a colour.
+pub fn App.tagged(a: App, t: TagColor) -> Vec<str> {
+    let out: Vec<str> = []
+    for m in a.tags.marks { if read_mark(m) is .Some((color, path)) && color == t { out.push(path.clone()) } }
+    out
+}
+
+/// Whether all of `paths` have a colour.
+pub fn App.all_tagged(a: App, paths: [str], t: TagColor) -> bool {
+    for q in paths { if (a.tag_bits(q) & t.bit()) == 0 { return false } }
+    !paths.is_empty()
+}
+
+/// Gives all of `paths` a colour, or takes it off when every one has it.
+fn App.toggle_tag(mut a: App, paths: [str], t: TagColor) {
+    let off = a.all_tagged(paths, t)
+    let marks = [m.clone() for m in a.tags.marks if !(read_mark(m) is .Some((color, path)) && color == t && has_path(paths, path))]
+    if !off { for q in paths { marks.push(mark_of(t, q)) } }
+    a.retag(move marks)
+}
+
+fn App.clear_tags(mut a: App, paths: [str]) { a.retag([m.clone() for m in a.tags.marks if !(read_mark(m) is .Some((_, path)) && has_path(paths, path))]) }
+
+/// Takes a colour off everything that has it.
+fn App.forget_tag(mut a: App, t: TagColor) { a.retag([m.clone() for m in a.tags.marks if !(read_mark(m) is .Some((color, _)) && color == t)]) }
+
+/// The tags of something that was moved or renamed go along, and those of what is inside it.
+fn App.move_tags(mut a: App, steps: [Step]) {
+    if a.tags.marks.is_empty() { return }
+    let changed = false
+    let marks: Vec<str> = []
+    for m in a.tags.marks {
+        let .Some((t, old)) = read_mark(m) else { continue }
+        let path = moved_by(steps, old)
+        if path != old { changed = true }
+        marks.push(mark_of(t, path))
+    }
+    if changed { a.retag(move marks) }
+}
+
+/// Where `path` is after `steps`.
+priv fn moved_by(steps: [Step], path: str) -> str {
+    for s in steps { if s is .Moved { from, to } && is_within(path, from) { return "$to${path[from.len()..path.len()]}" } }
+    path.clone()
+}
+
+priv fn App.retag(mut a: App, move marks: Vec<str>) {
+    a.set_tags(move marks)
+    a.dirty = true
+    a.fix_scroll()
+    for p in 0..a.panes.len() { if is_tag(a.tab(p).path) { a.reload(p) } }
+}

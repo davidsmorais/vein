@@ -1,0 +1,28 @@
+/// Asks Windows for the icons of files, one after the other.
+namespace vein
+
+pub fn icon_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) needs { Nat } {
+    while (try inbox.recv()).ok() is .Some(req) {
+        let .Icons { wanted } = req else { continue }
+        for k in wanted { tell(out, .IconFound { key: k.key.clone(), image: find_icon(k) }) }
+    }
+}
+
+/// The icon at the size asked for, or nothing if Windows has none for that file.
+priv fn find_icon(k: IconAsk) -> Option<Pixels> needs { Nat } {
+    let h = Nat.file_icon(k.path, k.px.to_u32(), if k.own { 1 } else { 0 })
+    if h == 0 { return .None }
+    let raw = take_blob(h)
+    if raw.len() < 4 { return .None }
+    let side = read_le(raw, 0, 4)
+    if raw.len() < 4 + side * side * 4 { return .None }
+    .Some(fitted(Pixels { w: side, h: side, rgba: raw.view_of()[4..raw.len()].to_vec() }, k.px))
+}
+
+/// Shrunk to `px` a side. A smaller icon stays as it is, since enlarging would blur it.
+priv fn fitted(move p: Pixels, px: u64) -> Pixels {
+    if p.w <= px { return p }
+    let full = image.Image { w: p.w.to_u32(), h: p.h.to_u32(), pixels: p.rgba.clone() }
+    let small = image.resize(full, px.to_u32(), px.to_u32()) catch { _ => return p }
+    Pixels { w: px, h: px, rgba: move small.pixels }
+}

@@ -5,14 +5,15 @@ pub fn update(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
     apply(mut a, move m, mut c)
     a.pick_sync()
     a.shell_sync()
+    a.ask_shots()
     a.inspector_sync()
     a.measure_home()
     a.columns_sync()
-    // Whatever just happened may have set the drop flowing.
-    if a.dripping() && !a.drip_queued {
-        a.drip_queued = true
+    // Whatever just happened may have set the drawing moving.
+    if a.beating() && !a.beat_queued {
+        a.beat_queued = true
         // Out of focus there is nothing to move, only the return to look out for.
-        c.after(std.time.millis(if a.focused { DRIP_MS.to_i64() } else { 500 }), .Drip)
+        c.after(std.time.millis(if a.focused { FRAME_MS.to_i64() } else { 500 }), .Beat)
     }
 }
 
@@ -73,7 +74,8 @@ priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
         }
         .IndexIdle { seq } => if a.index_seq == seq { Nat.index_forget() }
         .Peek { seq } => if a.look.seq == seq && a.look.state is .Waiting && a.drag is .Idle {
-            a.reqs.push(.Look { path: a.look.path.clone(), px: (LOOK * a.scale).to_u64() })
+            a.look.side = a.preview_side(Nat.monitor())
+            a.reqs.push(.Look { path: a.look.path.clone(), px: (a.look.side * a.scale).to_u64() })
         }
         .Spring { seq } => if a.target_seq == seq && a.target.spot is .Tab { pane, ix } {
             // Not `show_tab`: that would end the drag.
@@ -115,6 +117,10 @@ priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
             a.finish_extract(mut c)
             c.focus(focus_area())
         }
+        .ConnectText { change } => a.connect_edit(change)
+        .ConnectWith { kind } => a.connect_with(kind, mut c)
+        .ConnectIcon { icon } => a.connect_icon(icon, mut c)
+        .ConnectGo => a.connect_go()
         .Speak { lang } => {
             a.lang = lang
             a.dirty = true
@@ -147,9 +153,11 @@ priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
         }
         .EraseYes => a.erase_agreed(mut c)
         .ShowSettings { tab } => a.settings_tab = tab
-        .Drip => {
-            a.drip_queued = false
-            if a.focused && a.dripping() { a.backdrop.phase = (a.backdrop.phase + 1) % DROP_PHASES }
+        .UsePicture { path } => a.use_picture(path)
+        .ForgetPicture { path } => a.forget_picture(path)
+        .Beat => {
+            a.beat_queued = false
+            if a.focused && a.beating() { a.backdrop.phase = (a.backdrop.phase + 1) % ART_PHASES }
         }
         .ToastEnd { seq } => if a.toast_seq == seq { a.toast = "" }
     }

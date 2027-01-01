@@ -2,17 +2,27 @@
 namespace vein
 
 priv fn tile(mut v: ui.View<Msg>, a: App, p: u64, ix: u64) {
-    let c = a.palette()
     let t = a.tab(p)
     let e = t.at(ix)
     let style = v.style(row_style(a, t, e, .Row { pane: p, ix }))
-    let font = ui.Font.aligned(12.5, ui.FACE_REGULAR, .Center)
     let (w, h) = t.tile_size()
     let s = t.tile_picture()
     v.col_at("tile", ix, ui.Box { w: px(w), h: px(h), pad: ui.Insets.all(3.0) }) { mut v =>
         v.col("in", ui.Box { style, h: .Fill, align: .Center, gap: 8.0, pad: ui.Insets { top: 12.0 } }) { mut v =>
-            v.image("i", ui.Size { w: s, h: s }, a.tile(e.kind, t.view))
-            line(mut v, "n", e.name, w - 18.0, c.text, font)
+            v.image("i", ui.Size { w: s, h: s }, a.file_tile(e.path, e.kind, t.view))
+            tile_name(mut v, a, e, w - 18.0)
         }
+    }
+}
+
+/// The name, in the middle, with the dots of its tags before it.
+priv fn tile_name(mut v: ui.View<Msg>, a: App, e: Entry, width: f32) {
+    let font = ui.Font.aligned(12.5, ui.FACE_REGULAR, .Center)
+    let dots = a.dots_w(e.path)
+    let room = std.num.max(width - dots, 30.0)
+    let used = if dots == 0.0 { room } else { std.num.min(v.measure_text(e.name, font) + 4.0, room) }
+    v.row("name", ui.Box { align: .Center, justify: .Center }) { mut v =>
+        tag_dots(mut v, a, e.path)
+        line(mut v, "n", e.name, used, a.palette().text, font)
     }
 }

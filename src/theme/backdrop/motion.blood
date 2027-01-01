@@ -1,0 +1,55 @@
+/// How the drawings behind the lists move. One turn has `ART_PHASES` frames and then starts again.
+namespace vein
+
+/// The heart beats this many times in a turn, which makes some 62 beats a minute.
+const BEATS: f32 = 3.0
+
+/// Where the heart of the circulatory system is, and how far from it a pulse runs in one beat.
+const HEART_X: f32 = 54.0
+
+const HEART_Y: f32 = 44.0
+const PULSE_REACH: f32 = 96.0
+
+/// What is at least this dark is the shadow of the body, which does not move.
+const SHADOW_TONE: u64 = 48
+
+/// `tone` of the cell at `x`, `y` as one frame has it. The highlights, which are all white, stay put.
+fn Drawing.moved(d: Drawing, tone: u64, x: u64, y: u64, phase: u64) -> u64 {
+    if tone == 0 || tone == 255 { return tone }
+    match d {
+        .Drop => flowing(tone, x, y, phase)
+        .Heart => brighter(tone, 0.85 + 0.3 * swell_at(phase))
+        .Vessels => if tone <= SHADOW_TONE { tone } else { brighter(tone, 0.55 + 1.2 * pulse_at(x, y, phase)) }
+    }
+}
+
+priv fn brighter(tone: u64, by: f32) -> u64 { std.num.min((tone.to_f32() * by).to_u64(), 254u64) }
+
+/// A wave running down the drop.
+priv fn flowing(tone: u64, x: u64, y: u64, phase: u64) -> u64 {
+    let sway = 5.0 * std.f32.sin(x.to_f32() / 14.0)
+    let turn = (y.to_f32() + sway) / 44.0 - phase.to_f32() / ART_PHASES.to_f32()
+    brighter(tone, 1.0 + 0.45 * std.f32.sin(turn * 6.2831855))
+}
+
+/// How full the heart is at one frame, from 0 to 1: a strong beat and a weaker one right after.
+fn swell_at(phase: u64) -> f32 {
+    let t = part_of_one(phase.to_f32() * BEATS / ART_PHASES.to_f32())
+    std.num.min(hump(t, 0.14, 0.16) + 0.6 * hump(t, 0.42, 0.16), 1.0)
+}
+
+/// How strongly the pulse is felt at a place, from 0 to 1. It leaves the heart with each beat.
+priv fn pulse_at(x: u64, y: u64, phase: u64) -> f32 {
+    let (dx, dy) = (x.to_f32() - HEART_X, y.to_f32() - HEART_Y)
+    let way = std.f32.sqrt(dx * dx + dy * dy) / PULSE_REACH
+    hump(part_of_one(phase.to_f32() * BEATS / ART_PHASES.to_f32() - way + 2.0), 0.3, 0.3)
+}
+
+/// A smooth hill 1 high at `middle`, and flat farther than `wide` from it.
+priv fn hump(t: f32, middle: f32, wide: f32) -> f32 {
+    let off = (t - middle) / wide
+    std.num.max(1.0 - off * off, 0.0)
+}
+
+/// What is left of `t`, which is not negative, without its whole part.
+priv fn part_of_one(t: f32) -> f32 { t - t.to_u64().to_f32() }

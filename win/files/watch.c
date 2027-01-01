@@ -9,6 +9,7 @@
 #include <string.h>
 
 #define WATCH_SLOTS 2
+#define DRIVES_EVERY_MS 2000 // how often to look whether a drive came or went
 
 static HANDLE g_watch_thread, g_watch_ctl;
 static SRWLOCK g_watch_lock = SRWLOCK_INIT;
@@ -19,6 +20,7 @@ static volatile LONG g_watch_hits;
 
 static DWORD WINAPI watch_main(LPVOID arg) {
     (void)arg;
+    DWORD drives = GetLogicalDrives();
     HANDLE dirs[WATCH_SLOTS] = {INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE};
     for (;;) {
         HANDLE waits[WATCH_SLOTS + 1] = {g_watch_ctl};
@@ -26,7 +28,11 @@ static DWORD WINAPI watch_main(LPVOID arg) {
         DWORD n = 1;
         for (int i = 0; i < WATCH_SLOTS; i++)
             if (dirs[i] != INVALID_HANDLE_VALUE) { slot_of[n] = i; waits[n++] = dirs[i]; }
-        DWORD r = WaitForMultipleObjects(n, waits, FALSE, INFINITE);
+        DWORD r = WaitForMultipleObjects(n, waits, FALSE, DRIVES_EVERY_MS);
+        // No message tells of every kind: those of servers come and go in silence.
+        DWORD now = GetLogicalDrives();
+        if (now != drives) { drives = now; watch_hit(WATCH_DRIVES); }
+        if (r == WAIT_TIMEOUT) continue;
         if (r == WAIT_OBJECT_0) {
             for (int i = 0; i < WATCH_SLOTS; i++) {
                 AcquireSRWLockExclusive(&g_watch_lock);

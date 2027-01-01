@@ -1,0 +1,76 @@
+/// Where a drive is, and the pictures a drive can be shown with.
+namespace vein
+
+/// In step with `DRIVE_KIND_` in win/core/vein_win.h and linux/vein_linux.c.
+@derive(Copy, Eq)
+pub enum DriveKind { Internal, External, Network }
+
+pub const DRIVE_KINDS: u64 = 3
+
+pub fn drive_kind_at(i: u64) -> DriveKind {
+    match i {
+        1 => .External
+        2 => .Network
+        _ => .Internal
+    }
+}
+
+/// The name of the group in the sidebar.
+pub fn DriveKind.name(k: DriveKind) -> str {
+    match k {
+        .Internal => "Internal"
+        .External => "External"
+        .Network => "Network"
+    }
+}
+
+/// The name of the group on the Home page, where nothing else says that they are drives.
+pub fn DriveKind.title(k: DriveKind) -> str {
+    match k {
+        .Internal => "Internal drives"
+        .External => "External drives"
+        .Network => "Network drives"
+    }
+}
+
+/// The picture a drive has until the user chooses another one.
+pub fn DriveKind.icon(k: DriveKind) -> DeviceIcon {
+    match k {
+        .Internal => .Disk
+        .External => .Usb
+        .Network => .Network
+    }
+}
+
+@derive(Copy, Eq)
+pub enum DeviceIcon { Disk, Usb, Network, Server, Laptop, Phone, Cloud }
+
+pub const DEVICE_ICONS: u64 = 7
+
+pub fn device_icon_at(i: u64) -> DeviceIcon {
+    let all: [DeviceIcon; 7] = [.Disk, .Usb, .Network, .Server, .Laptop, .Phone, .Cloud]
+    all[i]
+}
+
+pub fn DeviceIcon.index(d: DeviceIcon) -> u64 {
+    for i in 0..DEVICE_ICONS { if device_icon_at(i) == d { return i } }
+    0
+}
+
+/// The name in the window, and the one saved.
+pub fn DeviceIcon.name(d: DeviceIcon) -> str {
+    match d {
+        .Disk => "Disk"
+        .Usb => "USB drive"
+        .Network => "Network drive"
+        .Server => "Server"
+        .Laptop => "Laptop"
+        .Phone => "Phone"
+        .Cloud => "Cloud"
+    }
+}
+
+pub fn device_icon_named(name: str) -> Option<DeviceIcon> {
+    for i in 0..DEVICE_ICONS { if device_icon_at(i).name() == name { return .Some(device_icon_at(i)) } }
+    .None
+}

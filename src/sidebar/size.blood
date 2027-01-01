@@ -12,6 +12,9 @@ pub const SIDE_GRIP: f32 = 4.0
 
 pub const SIDE_ROW: f32 = 30.0
 
+/// The name of a group of drives.
+pub const SIDE_GROUP: f32 = 22.0
+
 /// Air above the first row.
 pub const SIDE_TOP: f32 = 6.0
 

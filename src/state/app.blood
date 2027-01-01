@@ -27,6 +27,8 @@ pub struct Look {
     pub w: f32 = 0.0
     pub h: f32 = 0.0
     pub image: ui.ImageId = ui.ImageId.none()
+    /// The side of the card, which depends on the monitor.
+    pub side: f32 = 0.0
     /// Pixels waiting for the main loop to turn them into a texture.
     pub fresh: Option<Pixels> = .None
 }
@@ -49,6 +51,11 @@ pub struct App {
     pub focus: u64 = 0
     pub places: Vec<Place> = []
     pub drives: Vec<Place> = []
+    /// The pictures chosen for drives, as they are saved: `Cloud|Z:\`.
+    pub device_icons: Vec<str> = []
+    /// Which kinds of network drive work here, one bit for each `NetKind`.
+    pub net_kinds: u32 = 0
+    pub tags: Tags = Tags {}
     pub favourites: Vec<str> = []
     /// Folders opened lately, newest first.
     pub recent: Vec<str> = []
@@ -65,6 +72,7 @@ pub struct App {
     /// Background and icon colours; unset means the accent.
     pub ground: Option<Accent> = .None
     pub icon_color: Option<Accent> = .None
+    pub pin_mark: PinMark = .Drop
     /// The Windows accent colour, as last read.
     pub system_accent: u32 = 0xd4213d
     pub window_opacity: u64 = 100
@@ -98,12 +106,13 @@ pub struct App {
     pub can_update: bool = false
     /// The last version whose news this user has been shown.
     pub seen_version: str = ""
-    /// A `Drip` is on its way, so no second chain of them is started.
-    pub drip_queued: bool = false
-    /// Whether the window has the keyboard. The drop rests without it.
+    /// A `Beat` is on its way, so no second chain of them is started.
+    pub beat_queued: bool = false
+    /// Whether the window has the keyboard. The drawing rests without it.
     pub focused: bool = true
     pub backdrop: Backdrop = Backdrop {}
     pub pictures: Pictures = Pictures {}
+    pub programs: ProgramIcons = ProgramIcons {}
     pub shell: ShellMenu = ShellMenu {}
     pub sizes: Sizes = Sizes {}
     pub inspector: Inspector = Inspector {}

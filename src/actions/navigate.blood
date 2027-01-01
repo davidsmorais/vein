@@ -15,7 +15,8 @@ pub fn App.reload(mut a: App, p: u64) {
     let seq = a.id()
     a.panes[p].tabs[a.panes[p].active].seq = seq
     let (tab, path) = (a.tab(p).id, a.tab(p).path.clone())
-    a.reqs.push(.List { pane: p, tab, seq, path: move path })
+    let req: Req = if tag_of_place(path) is .Some(t) { .ListThese { pane: p, tab, seq, paths: a.tagged(t) } } else { .List { pane: p, tab, seq, path: move path } }
+    a.reqs.push(move req)
     if a.tab(p).at_home() { a.reqs.push(.Drives) }
 }
 
@@ -83,7 +84,7 @@ fn App.travel(mut a: App, p: u64, back: bool) {
 pub fn App.visited(mut a: App, path: str) {
     // Looking for a file to upload says little about where someone works.
     if a.pick.is_some() { return }
-    if is_bin(path) || is_home(path) { return }
+    if is_special(path) { return }
     if !a.recent.is_empty() && same_path(a.recent[0], path) { return }
     let list: Vec<str> = [path.clone()]
     for q in a.recent { if !same_path(q, path) && list.len() < MAX_RECENT { list.push(q.clone()) } }

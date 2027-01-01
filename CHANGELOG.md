@@ -10,11 +10,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Pictures in TIFF and TGA show in previews and can be the background.
+- On Windows, files show the icon of the program that opens them. Settings > Appearance goes back to the droplets.
+- Colour tags for files and folders, from the right-click menu. Each colour in use has its own page in the sidebar.
+- A star instead of the droplet to mark bookmarks, in Settings > Appearance.
+- The background can be a beating heart or the circulatory system besides the drop, and all three can be animated.
+- Background pictures you chose before are kept to pick again.
+- Drives are split into internal, external and network, each with its own icon. Right-click one to change it.
+- Connect network drives with the + beside Devices: shared folders (SMB), SSH and FTP. On Windows, SSH and FTP need rclone and WinFsp; on Linux, all of them need gvfs.
 
 ### Changed
 
 - The mouse wheel glides instead of jumping.
+- The preview of a picture is as large as the monitor allows.
 - VeinExplorer builds with Blood 0.0.29.
+
+### Fixed
+
+- On Windows, the list of drives refreshes when one is connected or goes away.
+- A background picture that was moved or deleted gives a clear message instead of an empty background.
+- Deleting from a drive without a Recycle Bin asks before deleting for good. Before, the files were gone and the message said they were in the bin.
 
 ## [0.5.0-alpha.1] - 2026-12-31
 

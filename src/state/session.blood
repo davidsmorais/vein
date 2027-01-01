@@ -22,6 +22,10 @@ pub struct Saved {
     pub panes: Vec<SavedPane> = []
     pub focus: u64 = 0
     pub favourites: Vec<str> = []
+    /// See `Tags.marks`.
+    pub tags: Vec<str> = []
+    /// See `App.device_icons`.
+    pub device_icons: Vec<str> = []
     pub hidden: bool = false
     /// Empty means the one that fits this system, see `theme_named`.
     pub theme: str = ""
@@ -29,6 +33,7 @@ pub struct Saved {
     /// Empty means the accent.
     pub background: str = ""
     pub icon_color: str = ""
+    pub pin_mark: str = ""
     pub window_opacity: u64 = 100
     pub bg_opacity: u64 = 100
     pub side_w: u64 = 212
@@ -42,8 +47,12 @@ pub struct Saved {
     pub lang: str = ""
     pub previews: bool = true
     pub folder_sizes: bool = true
+    pub program_icons: bool = true
     pub backdrop: bool = true
     pub backdrop_path: str = ""
+    /// Which drawing it is when there is no picture, and the pictures chosen before.
+    pub drawing: str = ""
+    pub backdrop_images: Vec<str> = []
     pub animate: bool = false
     /// Folders opened lately, newest first.
     pub recent: Vec<str> = []
@@ -71,6 +80,8 @@ pub fn blended(move mine: Saved, base: Saved, disk: Saved, second: bool) -> Save
     s.recent = shared(s.recent, base.recent, disk.recent)
     s.recent.truncate(MAX_RECENT)
     s.unlisted = shared(s.unlisted, base.unlisted, disk.unlisted)
+    s.tags = shared(s.tags, base.tags, disk.tags)
+    s.backdrop_images = shared(s.backdrop_images, base.backdrop_images, disk.backdrop_images)
     if second {
         s.panes = disk.panes.clone()
         s.focus = disk.focus

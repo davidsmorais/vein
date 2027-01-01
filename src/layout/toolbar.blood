@@ -77,9 +77,9 @@ pub fn App.toolbar(a: App) -> Toolbar {
 
 priv fn App.right_tools(a: App, t: Tab) -> Vec<Tool> {
     let pinned = a.is_pinned(t.path)
-    let tools: Vec<Tool> = [Tool { key: "pin", tip: if pinned { "Remove bookmark" } else { "Bookmark this folder" }, glyph: if pinned { .DropFull } else { .Drop }, cmd: .Bookmark }]
+    let tools: Vec<Tool> = [Tool { key: "pin", tip: if pinned { "Remove bookmark" } else { "Bookmark this folder" }, glyph: a.pin_glyph(pinned), cmd: .Bookmark }]
     if a.pick.is_none() && a.bar_w() > ROOMY {
-        let real = !is_archive_path(t.path) && !is_bin(t.path) && !is_home(t.path)
+        let real = !is_archive_path(t.path) && !is_special(t.path)
         tools.push(Tool { key: "new", tip: "New", glyph: .Plus, cmd: .NewMenu, on: real })
         tools.push(Tool { key: "paste", tip: "Paste", glyph: .Paste, cmd: .Paste, on: real })
     }

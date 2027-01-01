@@ -3,7 +3,7 @@ namespace vein
 
 /// A part of the sidebar that folds away under its name.
 @derive(Copy, Eq)
-pub enum Section { Tabs, Quick, Shelf, Devices }
+pub enum Section { Tabs, Quick, Shelf, Devices, Tags }
 
 /// The name in the window, and the one saved.
 pub fn Section.name(s: Section) -> str {
@@ -12,6 +12,7 @@ pub fn Section.name(s: Section) -> str {
         .Quick => "Quick access"
         .Shelf => "Shelf"
         .Devices => "Devices"
+        .Tags => "Tags"
     }
 }
 
@@ -20,6 +21,8 @@ pub enum RowKind {
     Heading { section: Section, open: bool }
     /// A tile of quick access.
     Tile { glyph: Glyph, color: u32 }
+    /// The name of some of the drives.
+    Group
     /// A drive and how full it is, from 0 to 1.
     Drive { used: f32, open: bool }
     /// A folder below a drive.
@@ -27,6 +30,8 @@ pub enum RowKind {
     Tab { pane: u64, ix: u64 }
     /// Something kept on the shelf.
     Kept { icon: Kind }
+    /// Everything tagged with a colour.
+    Tag { color: TagColor }
     Bin
     /// A quiet line of explanation.
     Hint
@@ -54,6 +59,14 @@ fn SideRows.add(mut s: SideRows, move row: SideRow) {
     s.y += SIDE_ROW
 }
 
+/// Adds a quiet name above some rows of a section.
+fn SideRows.group(mut s: SideRows, move label: str) {
+    s.add(SideRow { kind: .Group, label: move label })
+    let row = s.rows.len() - 1
+    s.y -= SIDE_ROW - SIDE_GROUP
+    s.rows[row].at.h = SIDE_GROUP
+}
+
 /// Adds the name of a section, with a little air above it. Answers whether the section is open.
 fn SideRows.head(mut s: SideRows, a: App, section: Section) -> bool {
     let open = !a.folded.contains(section.name())
@@ -68,6 +81,7 @@ pub fn App.side_rows(a: App) -> Vec<SideRow> {
     quick_rows(a, mut s)
     if a.pick.is_none() { shelf_rows(a, mut s) }
     device_rows(a, mut s)
+    if a.pick.is_none() { tag_rows(a, mut s) }
     if a.pick.is_none() && std.os.windows() { bin_row(a, mut s) }
     s.rows
 }
@@ -102,6 +116,7 @@ pub fn SideRow.on_arrow(r: SideRow, x: f32) -> bool {
 pub fn SideRow.drop_path(r: SideRow) -> str {
     match r.kind {
         .Heading { section, .. } => if section is .Shelf { SHELF_PATH.clone() } else { "" }
+        .Tag { .. } | .Group => ""
         .Hint | .Kept { .. } => SHELF_PATH.clone()
         _ => r.path.clone()
     }

@@ -8,7 +8,7 @@ fn App.press_side(mut a: App, spot: Spot, x: f32, y: f32, press: Press, shift: b
         .Heading { section, .. } => if press is .Left {
             if heading_button_at(a, section, x, a.side()) is .Some(cmd) { a.act(cmd, "", mut c) } else { a.fold(section.name()) }
         }
-        .Hint => {}
+        .Hint | .Group => {}
         .Tab { pane, ix: tab } => match press {
             .Left => if x > row.at.right() - 34.0 && a.can_close(pane) { a.close_tab(pane, tab) } else { a.show_tab(pane, tab) }
             .Middle => a.close_tab(pane, tab)

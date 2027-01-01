@@ -1,7 +1,7 @@
 /// Reading folders from disk.
 namespace vein
 
-/// Reads the records written by `vein_list`.
+/// Reads the records written by `vein_list`, or with an empty `dir` those of `vein_list_these`, which hold whole paths.
 pub fn parse_listing(raw: [u8], dir: str) -> Vec<Entry> {
     let out: Vec<Entry> = []
     let at: u64 = 0
@@ -12,11 +12,12 @@ pub fn parse_listing(raw: [u8], dir: str) -> Vec<Entry> {
         let n = read_le(raw, at + 17, 4)
         at += 21
         if at + n > raw.len() { break }
-        let name = utf8(raw[at..at + n])
+        let given = utf8(raw[at..at + n])
+        let (name, path) = if dir.is_empty() { (base_name(given), given.clone()) } else { (given.clone(), join(dir, given)) }
         at += n
         let is_dir = (flags & 1) != 0
         out.push(Entry {
-            path: join(dir, name)
+            path: move path
             kind: if is_dir { .Folder } else { kind_of(name) }
             name: move name
             size: if is_dir { 0 } else { size }

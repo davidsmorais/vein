@@ -6,12 +6,19 @@ const BRANCH_MAX: u64 = 400
 
 priv fn device_rows(a: App, mut s: SideRows) {
     if !s.head(a, .Devices) { return }
-    for d in a.drives {
-        let used = if d.total == 0 { 0.0 } else { 1.0 - d.free.to_f32() / d.total.to_f32() }
-        let open = has_path(a.branches, d.path)
-        s.add(SideRow { kind: .Drive { used, open }, label: d.name.clone(), path: d.path.clone() })
-        if open { branch_rows(a, d.path, 1, mut s) }
+    for i in 0..DRIVE_KINDS {
+        let here = a.drives_of(drive_kind_at(i))
+        if here.is_empty() { continue }
+        s.group(a.t(drive_kind_at(i).name()))
+        for d in here { drive_rows(a, d, mut s) }
     }
+}
+
+priv fn drive_rows(a: App, d: Place, mut s: SideRows) {
+    let used = if d.total == 0 { 0.0 } else { 1.0 - d.free.to_f32() / d.total.to_f32() }
+    let open = has_path(a.branches, d.path)
+    s.add(SideRow { kind: .Drive { used, open }, label: d.name.clone(), path: d.path.clone() })
+    if open { branch_rows(a, d.path, 1, mut s) }
 }
 
 priv fn branch_rows(a: App, path: str, depth: u64, mut s: SideRows) {

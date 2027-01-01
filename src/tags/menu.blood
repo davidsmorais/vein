@@ -1,0 +1,50 @@
+/// The entries of a menu that give files their colours.
+namespace vein
+
+/// The colours, ticked when everything in `paths` has them.
+fn App.tag_menu(a: App, paths: [str]) -> MenuItem {
+    let items: Vec<MenuItem> = []
+    let any = false
+    for i in 0..TAG_COLORS {
+        let t = tag_at(i)
+        items.push(.Do(Act { label: a.t(t.name()), deed: .Do(.Tag { color: t }), dot: .Some(t), ticked: a.all_tagged(paths, t) }))
+    }
+    for q in paths { if a.tag_bits(q) != 0 { any = true } }
+    items.push(.Line)
+    items.push(a.entry_if(any, "Remove all tags", .Untag))
+    a.submenu("Tags", .Tag, move items)
+}
+
+/// A colour in the sidebar.
+fn App.tag_place_menu(a: App, t: TagColor) -> Vec<MenuItem> {
+    [
+        a.entry("Open", .Open)
+        a.entry("Open in new tab", .OpenTab)
+        .Line
+        a.entry("Take this tag off everything", .ForgetTag { color: t })
+    ]
+}
+
+/// Commands about tags. `about` is the folder a sidebar menu was opened for, or empty.
+fn App.act_on_tags(mut a: App, cmd: Cmd, about: str) -> bool {
+    let paths: Vec<str> = if about.is_empty() { a.subject() } else { [about.clone()] }
+    match cmd {
+        .Tag { color } => a.toggle_tag(paths, color)
+        .Untag => a.clear_tags(paths)
+        .ForgetTag { color } => a.forget_tag(color)
+        _ => return false
+    }
+    true
+}
+
+/// The background of a list of tagged files.
+fn tag_background_menu(a: App, t: TagColor) -> Vec<MenuItem> {
+    [
+        a.submenu("View", .Grid, a.view_items())
+        a.submenu("Sort by", .Sort, a.sort_items())
+        a.entry("Refresh", .Refresh)
+        .Line
+        a.entry("Select all", .SelectAll)
+        a.entry("Take this tag off everything", .ForgetTag { color: t })
+    ]
+}

@@ -47,7 +47,7 @@ pub fn App.target_at(a: App, x: f32, y: f32, paths: [str]) -> Target {
             if e.is_dir() { e.path.clone() } else { a.tab(pane).path.clone() }
         }
     }
-    if dest.is_empty() || is_home(dest) { return Target {} }
+    if dest.is_empty() || is_home(dest) || is_tag(dest) { return Target {} }
     for p in paths { if is_within(dest, p) && dest != SHELF_PATH { return Target {} } }
     let snug: Spot = if spot is .Row { pane, ix } && !a.tab(pane).at(ix).is_dir() { .Blank { pane } } else { spot }
     Target { dest: move dest, spot: snug }

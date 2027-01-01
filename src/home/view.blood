@@ -29,7 +29,7 @@ priv fn home_card(mut v: ui.View<Msg>, a: App, k: HomeCard, spot: Spot) {
         home_badge(mut v, a, k.kind)
         v.col("w", ui.Box { w: px(room), gap: 3.0 }) { mut v =>
             line(mut v, "n", k.label, room, c.text, face(13.0, true))
-            if k.kind is .Drive { used } {
+            if k.kind is .Drive { used, .. } {
                 let track = fill(mut v, c.line, 2.0)
                 let full = fill(mut v, c.accent, 2.0)
                 v.row("use", ui.Box { style: track, h: px(5.0) }) { mut v => v.rect("f", ui.Box { style: full, w: px(room * std.num.clamp(used, 0.0, 1.0)), h: px(5.0) }) }
@@ -40,10 +40,8 @@ priv fn home_card(mut v: ui.View<Msg>, a: App, k: HomeCard, spot: Spot) {
 }
 
 priv fn home_badge(mut v: ui.View<Msg>, a: App, kind: CardKind) {
-    let .Folder { glyph, color } = kind else {
-        v.image("i", ui.Size { w: 32.0, h: 32.0 }, a.icon(.Drive))
-        return
-    }
+    if kind is .Drive { icon, .. } { v.image("i", ui.Size { w: 32.0, h: 32.0 }, a.device_tile(icon)) }
+    let .Folder { glyph, color } = kind else { return }
     let badge = v.style(ui.Style { bg: .Some(rgb(color)), radius: 8.0 })
     v.row("b", ui.Box { style: badge, w: px(32.0), h: px(32.0), align: .Center, justify: .Center }) { mut v => v.image("g", ui.Size { w: 19.0, h: 19.0 }, a.mark(glyph)) }
 }

@@ -1,0 +1,58 @@
+/// The drawings that can be behind the lists, in greys that `drawn` turns into dots.
+namespace vein
+
+@derive(Copy, Eq)
+pub enum Drawing { Drop, Heart, Vessels }
+
+pub const DRAWINGS: u64 = 3
+
+pub fn drawing_at(i: u64) -> Drawing {
+    let all: [Drawing; 3] = [.Drop, .Heart, .Vessels]
+    all[i]
+}
+
+/// The name in the window, and the one saved.
+pub fn Drawing.name(d: Drawing) -> str {
+    match d {
+        .Drop => "Blood drop"
+        .Heart => "Heart"
+        .Vessels => "Circulatory system"
+    }
+}
+
+pub fn drawing_named(name: str) -> Drawing {
+    for i in 0..DRAWINGS { if drawing_at(i).name() == name { return drawing_at(i) } }
+    .Drop
+}
+
+/// The art of a drawing in a box of `ART_COLS` by `ART_ROWS`. `swell` is how full of blood the heart is, from 0 to 1.
+fn Drawing.art(d: Drawing, swell: f32) -> str {
+    let shade = "<defs><linearGradient id=\"b\" x1=\"0\" y1=\"0.2\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#a8a8a8\"/><stop offset=\"0.5\" stop-color=\"#6c6c6c\"/><stop offset=\"1\" stop-color=\"#1c1c1c\"/></linearGradient></defs>"
+    let body = match d {
+        .Drop => drop_art()
+        .Heart => heart_art(1.0 + 0.07 * swell)
+        .Vessels => vessels_art(1.0 + 0.3 * swell)
+    }
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 104 136\">$shade$body</svg>"
+}
+
+priv fn drop_art() -> str {
+    "<path d=\"M52 4 C52 4 97 62 97 88 A45 45 0 0 1 7 88 C7 62 52 4 52 4 Z\" fill=\"url(#b)\"/><path d=\"M24 74 C17 88 19 104 32 114 C26 100 25 88 30 76 Z\" fill=\"#ffffff\"/>"
+}
+
+/// `size` grows it around its middle.
+priv fn heart_art(size: f32) -> str {
+    "<g transform=\"translate(52 68) scale($size) translate(-52 -68)\"><path d=\"M52 116 C24 94 8 74 8 51 C8 35 20 24 33 24 C42 24 49 29 52 37 C55 29 62 24 71 24 C84 24 96 35 96 51 C96 74 80 94 52 116 Z\" fill=\"url(#b)\"/><path d=\"M19 44 C16 58 22 70 31 79 C27 67 25 56 29 42 C31 35 23 35 19 44 Z\" fill=\"#ffffff\"/></g>"
+}
+
+/// A body as a shadow, and over it the vessels with the heart they lead to. `size` is that of the heart.
+priv fn vessels_art(size: f32) -> str {
+    let shadow = "fill=\"none\" stroke=\"#242424\" stroke-linecap=\"round\""
+    let wide = "fill=\"none\" stroke=\"#9a9a9a\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\""
+    let fine = "fill=\"none\" stroke=\"#787878\" stroke-width=\"1.4\" stroke-linecap=\"round\""
+    let flesh = "<circle cx=\"52\" cy=\"14\" r=\"11\" fill=\"#242424\"/><path d=\"M52 24 V34\" stroke-width=\"9\" $shadow/><path d=\"M46 44 H58 M47 58 H57 M47 72 H57\" stroke-width=\"24\" $shadow/><path d=\"M35 38 L24 62 L15 88 M69 38 L80 62 L89 88\" stroke-width=\"9\" $shadow/><path d=\"M43 78 L41 104 L39 130 M61 78 L63 104 L65 130\" stroke-width=\"12\" $shadow/>"
+    let trunk = "<path d=\"M52 42 V76 M52 76 C47 80 44 90 43 104 L40 131 M52 76 C57 80 60 90 61 104 L64 131 M52 40 C44 34 36 36 33 44 L24 63 L15 90 M52 40 C60 34 68 36 71 44 L80 63 L89 90 M50 40 C50 30 46 26 46 12 M54 40 C54 30 58 26 58 12\" $wide/>"
+    let twigs = "<path d=\"M46 18 C42 16 42 10 46 7 M58 18 C62 16 62 10 58 7 M52 50 C44 50 40 54 38 60 M52 50 C60 50 64 54 66 60 M52 60 C46 60 43 64 41 69 M52 60 C58 60 61 64 63 69 M30 50 L24 52 M74 50 L80 52 M26 60 L20 72 M78 60 L84 72 M19 78 L11 88 M85 78 L93 88 M17 84 L19 94 M87 84 L85 94 M44 92 L50 102 M60 92 L54 102 M42 108 L36 118 M62 108 L68 118 M41 120 L47 130 M63 120 L57 130\" $fine/>"
+    let heart = "<g transform=\"translate(54 44) scale($size) translate(-54 -44)\"><path d=\"M54 52 C48 48 46 45 46 41 C46 36 52 35 54 39 C56 35 62 36 62 41 C62 45 60 48 54 52 Z\" fill=\"#ffffff\"/></g>"
+    "$flesh$trunk$twigs$heart"
+}

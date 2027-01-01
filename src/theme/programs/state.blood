@@ -1,0 +1,68 @@
+/// The icons of the programs that files open with, in place of the drops.
+namespace vein
+
+/// The window holds 1024 pictures at most, and draws with some 300 others. Past this many, all are
+/// forgotten and those on show asked for again.
+const MAX_PROGRAM_ICONS: u64 = 600
+
+/// The sides of an icon in lists and in the icon views, in points.
+const LIST_ICON: f32 = 20.0
+
+const TILE_ICON: f32 = 104.0
+
+pub struct ProgramIcons {
+    pub on: bool = true
+    /// By `icon_key`. The ones with no icon of their own are in `asked` and not here.
+    pub pictures: Gallery = Gallery {}
+    pub asked: Set<str> = Set.new()
+}
+
+/// An icon to look for. `own` asks the file itself, and not only its type.
+pub struct IconAsk {
+    pub key: str
+    pub path: str
+    pub px: u64
+    pub own: bool
+}
+
+/// Whether files with this extension each have an icon of their own.
+fn has_own_icon(ext: str) -> bool {
+    match ext {
+        "exe" | "lnk" | "url" | "ico" | "cur" | "ani" | "scr" => true
+        _ => false
+    }
+}
+
+/// What the icon of a file is remembered by: all files of a type share one, except those with their own.
+fn icon_key(path: str, px: u64) -> str {
+    let ext = extension(path)
+    if has_own_icon(ext) { "$px $path" } else { "$px .$ext" }
+}
+
+/// The picture of a file in lists.
+pub fn App.file_icon(a: App, path: str, kind: Kind) -> ui.ImageId { a.program_icon(path, kind, a.list_icon_px()) ?? a.icon(kind) }
+
+/// The picture of a file in the icon views.
+pub fn App.file_tile(a: App, path: str, kind: Kind, view_kind: ViewKind) -> ui.ImageId { a.program_icon(path, kind, a.tile_icon_px()) ?? a.tile(kind, view_kind) }
+
+priv fn App.program_icon(a: App, path: str, kind: Kind, px: u64) -> Option<ui.ImageId> {
+    if !a.programs.on || kind is .Folder | .Drive { return .None }
+    a.programs.pictures.get(icon_key(path, px))
+}
+
+fn App.list_icon_px(a: App) -> u64 { (LIST_ICON * a.scale).to_u64() }
+
+fn App.tile_icon_px(a: App) -> u64 { (TILE_ICON * a.scale).to_u64() }
+
+/// Takes in an answer. Nothing is kept for a file without an icon: it goes on showing its drop.
+fn App.icon_found(mut a: App, key: str, move image: Option<Pixels>) {
+    if move image is .Some(p) { a.programs.pictures.add(key, move p) }
+}
+
+/// Asks for every icon again, because other programs may have been chosen. The old ones show meanwhile.
+fn App.renew_icons(mut a: App) { a.programs.asked = Set.new() }
+
+fn App.forget_icons(mut a: App) {
+    a.programs.pictures.clear()
+    a.programs.asked = Set.new()
+}

@@ -51,6 +51,11 @@ pub enum Msg {
     RenameGo
     ExtractText { change: ui.FieldChange }
     ExtractGo
+    /// The dialog for network drives: its address, its kind, its picture, and yes.
+    ConnectText { change: ui.FieldChange }
+    ConnectWith { kind: NetKind }
+    ConnectIcon { icon: DeviceIcon }
+    ConnectGo
     Answer { clash: Clash }
     Paint { theme: Theme }
     Speak { lang: Lang }
@@ -61,8 +66,11 @@ pub enum Msg {
     OverYes
     ToastEnd { seq: u64 }
     ShowSettings { tab: SettingsTab }
-    /// Time for the next frame of the flowing drop.
-    Drip
+    /// Time for the next frame of the drawing behind the lists.
+    Beat
+    /// A picture the user chose before: puts it behind the lists, or takes it off the list.
+    UsePicture { path: str }
+    ForgetPicture { path: str }
     FocusList
     PickText { change: ui.FieldChange }
     Nothing

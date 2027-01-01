@@ -42,7 +42,12 @@ pub enum Cmd {
     FolderSizes
     Backdrop
     PickBackdrop
-    DropBackdrop
+    /// Files with the icon of the program that opens them, or with drops.
+    ProgramIcons { on: bool }
+    /// What marks a bookmarked folder.
+    PinMark { mark: PinMark }
+    /// One of the drawings behind the lists.
+    Draw { drawing: Drawing }
     Animate
     Back
     Forward
@@ -65,6 +70,16 @@ pub enum Cmd {
     ShelfCopy
     ShelfMove
     ShelfClear
+    /// Give the selection a colour or take it off, and take off all of them.
+    Tag { color: TagColor }
+    Untag
+    /// Take a colour off everything that has it.
+    ForgetTag { color: TagColor }
+    /// Another picture for a drive.
+    DeviceIcon { icon: DeviceIcon }
+    /// Asks for a folder of another computer, or takes one off this one.
+    Connect
+    Disconnect
     /// In the Recycle Bin.
     Restore
     EmptyBin
@@ -161,7 +176,6 @@ pub fn Cmd.glyph(c: Cmd) -> Option<Glyph> {
         .Refresh => .Refresh
         .Undo => .Undo
         .Redo => .Redo
-        .Pin | .Bookmark => .Drop
         .Unpin => .Unpin
         .Terminal => .Terminal
         .Explorer => .Outside
@@ -172,7 +186,7 @@ pub fn Cmd.glyph(c: Cmd) -> Option<Glyph> {
         .TabsAside => .Tab
         .Shelve | .ShelfCopy => .Shelf
         .ShelfMove => .Move
-        .ShelfClear => .Close
+        .ShelfClear | .Disconnect => .Close
         .Restore => .Undo
         .EmptyBin => .Erase
         .View { view } => view.glyph()

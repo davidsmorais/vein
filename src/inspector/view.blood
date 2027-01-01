@@ -21,15 +21,15 @@ priv fn inspector(mut v: ui.View<Msg>, a: App) needs { std.sys.Clock } {
 
 priv fn about_here(mut v: ui.View<Msg>, a: App) {
     let t = a.tab(a.focus)
-    big_icon(mut v, a, .Folder)
+    big_icon(mut v, a.tile(.Folder, .Large))
     heading(mut v, a, a.place_name(t.path))
     if t.at_home() { return }
     fact(mut v, a, "Items", a.items(t.shown.len()))
-    if !is_bin(t.path) { fact(mut v, a, "Location", t.path) }
+    if !is_special(t.path) { fact(mut v, a, "Location", t.path) }
 }
 
 priv fn about_many(mut v: ui.View<Msg>, a: App, count: u64, bytes: u64) {
-    big_icon(mut v, a, .File)
+    big_icon(mut v, a.tile(.File, .Large))
     heading(mut v, a, a.f("{} selected", [a.items(count)]))
     if bytes > 0 { fact(mut v, a, "Total size", size_text(bytes)) }
 }
@@ -39,7 +39,7 @@ priv fn about_one(mut v: ui.View<Msg>, a: App, e: Entry) needs { std.sys.Clock }
     if k.w > 0.0 && !k.image.is_none() && k.fresh.is_none() {
         let by = std.num.min(std.num.min(INNER / k.w, PICTURE_H / k.h), 1.0)
         v.col("picture", ui.Box { h: px(PICTURE_H), align: .Center, justify: .Center }) { mut v => v.image("i", ui.Size { w: k.w * by, h: k.h * by }, k.image) }
-    } else { big_icon(mut v, a, e.kind) }
+    } else { big_icon(mut v, a.file_tile(e.path, e.kind, .Large)) }
     heading(mut v, a, e.name)
     fact(mut v, a, "Type", type_label(e, a.lang))
     if !e.is_dir() || e.sized { fact(mut v, a, "Size", size_text(e.size)) }
@@ -47,11 +47,13 @@ priv fn about_one(mut v: ui.View<Msg>, a: App, e: Entry) needs { std.sys.Clock }
     if e.modified > 0 { fact(mut v, a, if e.from.is_empty() { "Modified" } else { "Deleted" }, when_text(e.modified, a.lang)) }
     let from = if e.from.is_empty() { parent(e.path) ?? "" } else { parent(e.from) ?? "" }
     if !from.is_empty() { fact(mut v, a, "Location", from) }
+    let tags = a.tags_of(e.path)
+    if !tags.is_empty() { fact(mut v, a, "Tags", std.text.join([a.t(t.name()) for t in tags], ", ")) }
     if !k.text.is_empty() { page(mut v, a, k.text) }
 }
 
-priv fn big_icon(mut v: ui.View<Msg>, a: App, kind: Kind) {
-    v.col("icon", ui.Box { h: px(132.0), align: .Center, justify: .Center }) { mut v => v.image("i", ui.Size { w: 104.0, h: 104.0 }, a.tile(kind, .Large)) }
+priv fn big_icon(mut v: ui.View<Msg>, image: ui.ImageId) {
+    v.col("icon", ui.Box { h: px(132.0), align: .Center, justify: .Center }) { mut v => v.image("i", ui.Size { w: 104.0, h: 104.0 }, image) }
 }
 
 priv fn heading(mut v: ui.View<Msg>, a: App, text: str) {

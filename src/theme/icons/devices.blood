@@ -1,0 +1,32 @@
+/// The pictures of drives, drawn with the same drop, shine and line as the icons of files.
+namespace vein
+
+const DEVICE_LINE: str = "fill=\"none\" stroke=\"#ffe8e4\" stroke-opacity=\"0.55\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\""
+
+/// A drop of blood whose tip is at (x, y), ten wide.
+priv fn small_drop(x: f32, y: f32) -> str {
+    let low = y + 10.0
+    "<path d=\"M$x $y C$x $y ${x + 5.0} ${y + 6.0} ${x + 5.0} $low A5 5 0 0 1 ${x - 5.0} $low C${x - 5.0} ${y + 6.0} $x $y $x $y Z\" fill=\"#ff3b52\"/>"
+}
+
+/// A box of that place and size with its shine along the top.
+priv fn shiny_box(x: f32, y: f32, w: f32, h: f32, round: f32) -> str {
+    "<rect x=\"$x\" y=\"$y\" width=\"$w\" height=\"$h\" rx=\"$round\" fill=\"url(#b)\"/><rect x=\"${x + 4.0}\" y=\"${y + 3.0}\" width=\"${w - 8.0}\" height=\"6\" rx=\"3\" fill=\"url(#g)\"/>"
+}
+
+pub fn device_svg(d: DeviceIcon) -> str {
+    let body = match d {
+        .Disk => "${shiny_box(5.0, 17.0, 54.0, 30.0, 7.0)}<path d=\"M13 38 H34\" $DEVICE_LINE/>${small_drop(48.0, 28.0)}"
+        .Usb => "<path d=\"M6 25 H20 V39 H6 Z\" fill=\"#d8b4ae\"/><path d=\"M10 29.5 H14 M10 34.5 H14\" stroke=\"#4a1018\" stroke-width=\"2.5\"/>${shiny_box(18.0, 17.0, 42.0, 30.0, 8.0)}<path d=\"M26 38 H36\" $DEVICE_LINE/>${small_drop(49.0, 28.0)}"
+        .Network => "${shiny_box(5.0, 6.0, 54.0, 28.0, 7.0)}<path d=\"M13 26 H32\" $DEVICE_LINE/>${small_drop(48.0, 16.0)}<path d=\"M32 36 V46 M8 53 H23 M41 53 H56\" stroke=\"#c2485a\" stroke-width=\"4.5\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"53\" r=\"6.5\" fill=\"#ff3b52\"/>"
+        .Server => "${shiny_box(9.0, 5.0, 46.0, 25.0, 6.0)}${shiny_box(9.0, 34.0, 46.0, 25.0, 6.0)}<path d=\"M17 22 H32 M17 51 H32\" $DEVICE_LINE/>${small_drop(45.0, 13.0)}${small_drop(45.0, 42.0)}"
+        .Laptop => "${shiny_box(11.0, 9.0, 42.0, 34.0, 6.0)}<path d=\"M4 47 H60 C60 52 57 55 52 55 H12 C7 55 4 52 4 47 Z\" fill=\"#c2485a\"/>${small_drop(32.0, 21.0)}"
+        .Phone => "${shiny_box(17.0, 4.0, 30.0, 56.0, 8.0)}${small_drop(32.0, 23.0)}<path d=\"M27 52 H37\" $DEVICE_LINE/>"
+        .Cloud => "<path d=\"M18 52 A14 14 0 0 1 16 24.5 A17 17 0 0 1 48 23 A14.5 14.5 0 0 1 46 52 Z\" fill=\"url(#b)\"/><path d=\"M20 24 C23 15 38 13 43 22 C36 18 27 19 20 24 Z\" fill=\"url(#g)\"/>${small_drop(32.0, 31.0)}"
+    }
+    let (hi, lo) = ("#8c2a37", "#2f0a10")
+    "${icon_defs(hi, lo)}$body</svg>"
+}
+
+/// Straight RGBA pixels for one picture, `px` on each side.
+pub fn device_pixels(d: DeviceIcon, px: u64) -> Vec<u8> { svg_pixels(device_svg(d), px) }

@@ -93,9 +93,9 @@ It takes a couple of minutes.
 
 ### 🖼️ Image previews
 
-Rest the pointer on an image to see it at up to 500 x 500, never stretched. Works with PNG, JPEG, GIF, WebP, BMP and SVG.
+Rest the pointer on an image to see it larger, never stretched. How large depends on the monitor the window is on. Works with PNG, JPEG, GIF, WebP, BMP, TIFF, TGA and SVG.
 
-![A 500 by 500 preview of a photo over the file list](docs/preview.png)
+![A preview of a photo over the file list](docs/preview.png)
 
 ### 🔍 Search
 
@@ -111,7 +111,7 @@ Listing and extracting run through an archive tool found on the system: `bsdtar`
 
 ### 🩸 An icon for every kind of file
 
-Folders drip. Files are droplets, with their own colour and symbol for images, video, audio, documents, code, archives and more.
+On Windows, files carry the icon of the program that opens them. Files without one, and every file on Linux, are droplets with their own colour and symbol for images, video, audio, documents, code, archives and more. **Settings > Appearance** can make them all droplets. Folders drip.
 
 ![The icon view](docs/icons.png)
 
@@ -127,13 +127,35 @@ Open as many tabs as you like, or put two folders side by side and drag between 
 
 ### 💧 Bookmarks
 
-Click the droplet next to the path bar to bookmark the folder you are in. Every folder in the list has one too when you point at it. Bookmarks sit at the top of the sidebar.
+Click the droplet next to the path bar to bookmark the folder you are in. Every folder in the list has one too when you point at it. Bookmarks sit at the top of the sidebar. If you prefer a star, change the mark in **Settings > Appearance**.
+
+### 🏷️ Colour tags
+
+Right-click files or folders and choose **Tags** to mark them with one or more colours. The dots show beside the name, and each colour in use has a page in the sidebar with everything that carries it. Tags follow what you rename or move in VeinExplorer. They are kept in its own settings, so other programs don't see them.
+
+### 🔌 Devices and network drives
+
+The sidebar and the Home page separate internal, external and network drives, and the list refreshes when one comes or goes. Right-click a drive and choose **Change icon** to give it another one.
+
+Press **+** beside **Devices** to connect a shared folder (SMB), an SSH server or an FTP server. Only the kinds this computer can use are listed:
+
+| | Windows | Linux |
+|---|---|---|
+| Shared folder (SMB) | Always | `gio` with gvfs and its `smb` part |
+| SSH | [rclone](https://rclone.org/downloads/) and [WinFsp](https://winfsp.dev/rel/) | `gio` with gvfs |
+| FTP | [rclone](https://rclone.org/downloads/) and [WinFsp](https://winfsp.dev/rel/) | `gio` with gvfs |
+
+- On Windows, the system's own window asks for the password. VeinExplorer does not save it.
+- The first time you connect to an SSH server, VeinExplorer shows its key and asks whether you trust it. If the key changes later, it refuses to connect. On Linux, connect once with `ssh` first so that the system knows the key.
+- On Windows, SSH and FTP drives last until you disconnect them or restart the computer.
+- Plain FTP sends the password and the files unencrypted. Use it only on networks you trust.
 
 ### 🎨 Themes and background
 
-The gear opens settings. Pick Dark, Darker or Light, or on Linux **Omarchy**, which follows your current Omarchy theme live. Keep the dithered drop, choose your own picture or turn the background off. The settings are split into Appearance, Background, Files, About and Changelog tabs.
+The gear opens settings. Pick Dark, Darker or Light, or on Linux **Omarchy**, which follows your current Omarchy theme live. Keep the dithered drawing, choose your own picture or turn the background off. The settings are split into Appearance, Background, Files, About and Changelog tabs.
 
-- **Animated drop:** switch it on to set the dithered drop flowing. It rests while the window is not focused.
+- **Drawing:** a drop of blood, a beating heart or the circulatory system. Switch the animation on to see it move. It rests while the window is not focused.
+- **Your pictures:** the ones you choose are kept to pick again. If one was moved or deleted, VeinExplorer says so and goes back to the drawing.
 - **Accent colour:** Blood, five other presets, or whatever Windows is using (Windows only).
 - **Background and icon colour:** both follow the accent (**Auto**) until you pick another.
 - **Window opacity** (Windows only)**:** fades the whole window, text included.
@@ -198,7 +220,7 @@ The button and both switches change the registry for your user only (`HKCU\Softw
 - Tabs, bookmarks and settings come back next time
 - With several windows open, the tabs of the first one are the ones that come back
 
-Deleting uses the Recycle Bin. Ctrl+Z brings back what you deleted on Windows, and Ctrl+Y does it again.
+Deleting uses the Recycle Bin. Where there is none, as on network drives, it asks before deleting for good. Ctrl+Z brings back what you deleted on Windows, and Ctrl+Y does it again.
 
 ## ⌨️ Keys
 
@@ -213,7 +235,6 @@ Deleting uses the Recycle Bin. Ctrl+Z brings back what you deleted on Windows, a
 | Ctrl+G | List or icons |
 | Ctrl+H, Alt+P | Show hidden files, show details |
 | Ctrl+Shift+F | Search the whole computer |
-
 | Ctrl+, | Settings |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste |
 | Ctrl+Z, Ctrl+Y | Undo, redo |
@@ -237,6 +258,9 @@ Deleting uses the Recycle Bin. Ctrl+Z brings back what you deleted on Windows, a
 | `src/shell_menu/` | The entries Windows and other programs add to the menu |
 | `src/view/` | Drawing: `toolbar/`, `panes/`, `overlays/`, `dialogs/` and the shared pieces in `kit.blood` |
 | `src/sidebar/` | The sidebar, with a folder for each section |
+| `src/devices/` | Kinds of drive, their icons and their menu |
+| `src/network/` | The form that connects a network drive, its addresses and errors |
+| `src/tags/` | Colour tags: their state, menu and dots |
 | `src/home/` | The Home page |
 | `src/inspector/` | The panel with details of what is selected |
 | `src/settings/` | The settings panel, with a folder for each page |
@@ -246,6 +270,7 @@ Deleting uses the Recycle Bin. Ctrl+Z brings back what you deleted on Windows, a
 | `win/core/` | What the Windows helpers share, and the single instance |
 | `win/files/` | Listing, drives, copying, deleting and the Recycle Bin |
 | `win/desktop/` | Title bar, clipboard, drag and drop, jump list, other programs |
+| `win/network/` | Connecting and disconnecting network drives, and asking for their passwords |
 | `win/setup/` | Being the default explorer, and updates |
 | `linux/` | The same helpers for Linux |
 | `src/app/`, `src/main.blood` | Starting up, the main loop and shutting down |

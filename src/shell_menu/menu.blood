@@ -23,12 +23,12 @@ priv fn App.aim_shell(mut a: App, spot: Spot, about: str) -> bool {
     if !std.os.windows() || a.pick.is_some() { return false }
     let here = a.tab(a.focus).path.clone()
     if spot is .Side { .. } | .Card { .. } {
-        if about.is_empty() || is_bin(about) || is_home(about) || is_archive_path(about) { return false }
+        if about.is_empty() || is_special(about) || is_archive_path(about) { return false }
         a.shell.paths = [about.clone()]
         a.shell.inside = false
         return true
     }
-    if is_bin(here) || (is_home(here) && !(spot is .Row { .. })) || is_archive_path(here) { return false }
+    if is_bin(here) || ((is_home(here) || is_tag(here)) && !(spot is .Row { .. })) || is_archive_path(here) { return false }
     a.shell.inside = !(spot is .Row { .. })
     a.shell.paths = if a.shell.inside { [move here] } else { a.subject() }
     true

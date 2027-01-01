@@ -48,6 +48,21 @@ pub fn Tab.reveal(mut t: Tab, ix: u64, r: ui.Rect) {
     t.clamp_scroll(r)
 }
 
+/// The rows that are at least partly on show, as (first, end).
+pub fn Tab.rows_on_show(t: Tab, r: ui.Rect) -> (u64, u64) {
+    let cols = t.columns(r.w)
+    let count = (t.shown.len() + cols - 1) / cols
+    let first = std.num.min((t.scroll / t.row_height()).to_u64(), count)
+    (first, std.num.min(first + (r.h / t.row_height()).to_u64() + 2, count))
+}
+
+/// The entries in those rows, as (first, end).
+pub fn Tab.entries_on_show(t: Tab, r: ui.Rect) -> (u64, u64) {
+    let cols = t.columns(r.w)
+    let (first, end) = t.rows_on_show(r)
+    (first * cols, std.num.min(end * cols, t.shown.len()))
+}
+
 /// Widths of the Modified, Type (or Folder) and Size columns; 0 hides one.
 pub fn column_widths(width: f32) -> (f32, f32, f32) {
     (if width > 430.0 { 136.0 } else { 0.0 }, if width > 560.0 { 128.0 } else { 0.0 }, 84.0)
@@ -100,12 +115,6 @@ pub fn Tab.thumb(t: Tab, r: ui.Rect) -> Option<(f32, f32)> {
     if max <= 0.0 || r.h < 40.0 { return .None }
     let h = std.num.max(r.h * r.h / t.content_height(r.w), 32.0)
     .Some(((r.h - h) * t.scroll / max, h))
-}
-
-/// Top left of the preview: beside the pointer, flipped or pushed back so it stays in the window.
-pub fn App.look_corner(a: App) -> (f32, f32) {
-    let x = if a.look.x + 20.0 + LOOK <= a.w { a.look.x + 20.0 } else { a.look.x - 20.0 - LOOK }
-    (std.num.clamp(x, 0.0, std.num.max(a.w - LOOK, 0.0)), std.num.clamp(a.look.y - LOOK / 2.0, 0.0, std.num.max(a.h - LOOK, 0.0)))
 }
 
 pub fn App.fix_scroll(mut a: App) {

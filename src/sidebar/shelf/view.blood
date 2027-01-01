@@ -3,7 +3,7 @@ namespace vein
 
 priv fn kept_row(mut v: ui.View<Msg>, a: App, r: SideRow, ix: u64, icon: Kind) {
     plain_row(mut v, a, r, ix, 8.0) { mut v, room =>
-        v.image("i", ui.Size { w: 18.0, h: 18.0 }, a.icon(icon))
+        v.image("i", ui.Size { w: 18.0, h: 18.0 }, a.file_icon(r.path, icon))
         line(mut v, "t", r.label, room - 48.0, a.palette().text, face(13.0, false))
         if a.hover == (Spot.Side { ix }) { v.image("x", ui.Size { w: 12.0, h: 12.0 }, a.glyph(.Close)) }
     }

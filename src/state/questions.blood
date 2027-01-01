@@ -12,4 +12,6 @@ pub enum Ask {
     Over { path: str }
     /// Where an extraction should land. Empty `members` means the whole archive.
     Extract { archive: str, members: Vec<str>, field: ui.TextField }
+    /// A folder of another computer.
+    Connect(ConnectForm)
 }

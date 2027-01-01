@@ -7,6 +7,7 @@ const HEAD_BUTTON: f32 = 22.0
 priv fn heading_buttons(a: App, s: Section) -> Vec<(Glyph, Cmd)> {
     match s {
         .Tabs => [(.Plus, .NewTab)]
+        .Devices if a.pick.is_none() => [(.Plus, .Connect)]
         .Shelf if !a.shelf.is_empty() => [(.Copy, .ShelfCopy), (.Move, .ShelfMove), (.Close, .ShelfClear)]
         _ => []
     }

@@ -1,0 +1,55 @@
+/// Connecting folders of other computers, which can take as long as the other side wants.
+namespace vein
+
+/// Everything needed to connect, and what comes back with the answer.
+pub struct NetAsk {
+    pub address: NetAddress
+    /// The keys of the server the user has agreed to.
+    pub trusted: str = ""
+    pub icon: DeviceIcon = .Network
+    /// The title and the message of the question for a password.
+    pub words: Vec<str> = []
+}
+
+pub enum NetAnswer {
+    /// The drive is there.
+    Ready { path: str }
+    /// The user gave up.
+    Stopped
+    /// Nobody has seen this server before.
+    Stranger { keys: str }
+    /// A code of the system, or what the connecting program said.
+    Refused { code: u32, detail: str }
+}
+
+pub fn network_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) needs { Nat } {
+    while (try inbox.recv()).ok() is .Some(req) {
+        match req {
+            .NetKinds => tell(out, .NetKinds { bits: Nat.net_kinds() })
+            .Connect(ask) => {
+                let answer = net_connect(ask)
+                tell(out, .Connected { ask: ask.clone(), answer: move answer })
+            }
+            .Disconnect { path } => {
+                let error = Nat.net_disconnect(path)
+                tell(out, .Disconnected { path: path.clone(), error })
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The request and the answer are in step with `vein_net_connect`.
+priv fn net_connect(ask: NetAsk) -> NetAnswer needs { Nat } {
+    let at = ask.address
+    let port = if at.port == 0 { "" } else { "${at.port}" }
+    let raw = take_blob(Nat.net_connect(at.kind.index().to_u32(), pack_paths([at.host.clone(), port, at.user.clone(), at.path.clone(), ask.trusted.clone(), ask.words[0].clone(), ask.words[1].clone()])))
+    if raw.len() < 9 { return .Refused { code: ERR_NOT_SUPPORTED, detail: "" } }
+    let text = utf8(raw[8..raw.len() - 1])
+    match read_le(raw, 0, 4) {
+        0 => .Ready { path: text }
+        1 => .Stopped
+        2 => .Stranger { keys: text }
+        _ => .Refused { code: read_le(raw, 4, 4).to_u32(), detail: text }
+    }
+}

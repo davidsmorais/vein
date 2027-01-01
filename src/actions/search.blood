@@ -17,7 +17,8 @@ pub fn App.search(mut a: App, text: str, mut c: ui.Cmds<Msg>) {
         t.find_seq = seq
         t.scroll = 0.0
         t.rebuild(hidden)
-        t.finding = t.searching()
+        // There is nothing below the files of a tag.
+        t.finding = t.searching() && !is_tag(t.path)
     }
     if is_home(a.tab(p).path) {
         a.index_seq = seq

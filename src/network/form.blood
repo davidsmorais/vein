@@ -1,0 +1,142 @@
+/// The dialog that connects a folder of another computer: what is in it, and what happens to it.
+namespace vein
+
+pub struct ConnectForm {
+    pub kind: NetKind
+    pub field: ui.TextField
+    pub icon: DeviceIcon = .Network
+    /// What went wrong the last time.
+    pub error: str = ""
+    /// The server is being asked.
+    pub busy: bool = false
+    /// The keys of a server nobody has seen before. While there are any, the dialog asks about them.
+    pub stranger: str = ""
+}
+
+/// The kinds that work on this computer.
+pub fn App.net_kinds_here(a: App) -> Vec<NetKind> { [net_kind_at(i) for i in 0..NET_KINDS if (a.net_kinds & (1u32 << i.to_u32())) != 0] }
+
+fn App.act_on_network(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) -> bool {
+    match cmd {
+        .Connect => {
+            a.ask = .Connect(ConnectForm { kind: .Share, field: ui.TextField {} })
+            a.look.state = .Off
+            // What is installed may have changed since the last time.
+            a.reqs.push(.NetKinds)
+            c.focus(focus_address())
+        }
+        .Disconnect => {
+            // Windows lets go of no drive that a tab here still looks at.
+            a.leave_drive(about)
+            a.reqs.push(.Disconnect { path: about.clone() })
+        }
+        _ => return false
+    }
+    true
+}
+
+/// Changes the dialog, if it is open.
+priv fn App.edit_form(mut a: App, change: |mut ConnectForm| -> ()) {
+    if !(a.ask is .Connect(_)) { return }
+    if std.mem.replace(mut a.ask, .Nothing) is .Connect(old) {
+        let form = old.clone()
+        change(mut form)
+        a.ask = .Connect(move form)
+    }
+}
+
+/// Which kinds work is known now. The dialog starts with the first of them.
+fn App.net_kinds_known(mut a: App, bits: u32, mut c: ui.Cmds<Msg>) {
+    let field_was_missing = a.net_kinds_here().is_empty()
+    a.net_kinds = bits
+    let here = a.net_kinds_here()
+    if here.is_empty() { return }
+    a.edit_form() { mut f => if !here.contains(f.kind) { f.kind = here[0] } }
+    // The focus asked for when the dialog opened had no field to go to.
+    if field_was_missing && a.ask is .Connect(_) { c.focus(focus_address()) }
+}
+
+fn App.connect_edit(mut a: App, change: ui.FieldChange) {
+    a.edit_form() { mut f => let _ = f.field.apply_change(change) }
+}
+
+fn App.connect_with(mut a: App, kind: NetKind, mut c: ui.Cmds<Msg>) {
+    a.edit_form() { mut f =>
+        f.kind = kind
+        f.error = ""
+    }
+    c.focus(focus_address())
+}
+
+fn App.connect_icon(mut a: App, icon: DeviceIcon, mut c: ui.Cmds<Msg>) {
+    a.edit_form() { mut f => f.icon = icon }
+    // Enter goes on to connect.
+    c.focus(focus_address())
+}
+
+/// Asks the server, with the address in the dialog. After a question about its keys this is the yes.
+fn App.connect_go(mut a: App) {
+    let .Connect(form) = a.ask else { return }
+    if form.busy || a.net_kinds_here().is_empty() { return }
+    let (icon, trusted) = (form.icon, form.stranger.clone())
+    let address = read_address(form.kind, form.field.value) catch {
+        why => {
+            a.edit_form() { mut f => f.error = why.text() }
+            return
+        }
+    }
+    let words: Vec<str> = [a.f("Connect to {}", [address.host.clone()]), a.t(if address.kind is .Ssh { "User name and password. Leave the password empty to use your SSH key." } else { "User name and password. FTP sends both without encryption." })]
+    a.reqs.push(.Connect(NetAsk { address: move address, trusted, icon, words }))
+    a.edit_form() { mut f =>
+        f.kind = address_kind(f)
+        f.error = ""
+        f.stranger = ""
+        f.busy = true
+    }
+}
+
+/// The kind the address in the dialog says itself, or the one chosen.
+priv fn address_kind(f: ConnectForm) -> NetKind { if (try read_address(f.kind, f.field.value)).ok() is .Some(found) { found.kind } else { f.kind } }
+
+fn App.connect_answered(mut a: App, move ask: NetAsk, move answer: NetAnswer, mut c: ui.Cmds<Msg>) {
+    let waiting = a.ask is .Connect(form) && form.busy
+    a.edit_form() { mut f => f.busy = false }
+    match answer {
+        .Ready { path } => {
+            a.set_device_icon(path, if ask.icon is .Network { .None } else { .Some(ask.icon) })
+            a.reqs.push(.Drives)
+            a.say(a.f("Connected to {}", [ask.address.host.clone()]), false, mut c)
+            if !waiting { return }
+            a.ask = .Nothing
+            a.go(a.focus, path)
+            c.focus(focus_area())
+        }
+        .Stopped => {}
+        .Stranger { keys } => a.edit_form() { mut f => f.stranger = keys.clone() }
+        .Refused { code, detail } => {
+            let why = a.net_error(code, detail)
+            if waiting { a.edit_form() { mut f => f.error = why.clone() } } else { a.say(why, true, mut c) }
+        }
+    }
+}
+
+fn App.disconnected(mut a: App, path: str, error: u32, mut c: ui.Cmds<Msg>) {
+    if error == ERR_CANCELLED { return }
+    if error != 0 {
+        a.say(a.f("Couldn't disconnect {}: {}", [path.clone(), a.net_error(error, "")]), true, mut c)
+        return
+    }
+    a.set_device_icon(path, .None)
+    a.reqs.push(.Drives)
+    a.say(a.f("Disconnected {}", [path.clone()]), false, mut c)
+}
+
+/// No tab can stay on a drive that goes.
+priv fn App.leave_drive(mut a: App, root: str) {
+    for p in 0..a.panes.len() {
+        for i in 0..a.panes[p].tabs.len() { if is_within(a.panes[p].tabs[i].path, root) { a.panes[p].tabs[i].path = HOME_PATH.clone() } }
+        a.reload(p)
+    }
+    a.branches = [b.clone() for b in a.branches if !is_within(b, root)]
+    a.recent = [q.clone() for q in a.recent if !is_within(q, root)]
+}

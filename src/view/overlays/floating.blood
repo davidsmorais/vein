@@ -29,11 +29,11 @@ priv fn preview(mut v: ui.View<Msg>, a: App) {
     let strip = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(c.bg, 0.82)) })
     let hold = v.style(ui.Style { overlay: true, blocks_input: false })
     v.col("look", ui.Box { style: hold, w: .Fill, h: .Fill, pad: ui.Insets { left: x, top: y } }) { mut v =>
-        v.stack("card", ui.Box { style: card, w: px(LOOK), h: px(LOOK) }) { mut v =>
+        v.stack("card", ui.Box { style: card, w: px(a.look.side), h: px(a.look.side) }) { mut v =>
             v.col("mid", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => v.image("img", ui.Size { w: a.look.w, h: a.look.h }, a.look.image) }
             v.col("low", ui.Box { w: .Fill, h: .Fill, justify: .End }) { mut v =>
                 v.row("cap", ui.Box { style: strip, h: px(30.0), align: .Center, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
-                    line(mut v, "n", base_name(a.look.path), 340.0, c.text, face(12.5, true))
+                    line(mut v, "n", base_name(a.look.path), a.look.side - 154.0, c.text, face(12.5, true))
                     line(mut v, "d", "${a.look.full_w} x ${a.look.full_h}", 130.0, c.muted, ui.Font.aligned(12.5, ui.FACE_REGULAR, .Right))
                 }
             }

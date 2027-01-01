@@ -28,8 +28,8 @@ priv fn settings_tab(mut v: ui.View<Msg>, a: App, i: u64) {
     }
 }
 
-/// As tall as the longest page of settings, so the card keeps its size from page to page.
-const PAGE_H: f32 = 274.0
+/// The card keeps its size from page to page; a longer page scrolls.
+const PAGE_H: f32 = 314.0
 
 priv fn settings(mut v: ui.View<Msg>, a: App) {
     let c = a.palette()
@@ -39,7 +39,7 @@ priv fn settings(mut v: ui.View<Msg>, a: App) {
         for i in 0..SETTINGS_TABS { settings_tab(mut v, a, i) }
     }
     v.spacer("s0", px(1.0), px(4.0))
-    v.col("page", ui.Box { h: px(PAGE_H), gap: 6.0 }) { mut v =>
+    v.scroll("page", ui.Box { h: px(PAGE_H), gap: 6.0 }) { mut v =>
         match a.settings_tab {
             .Appearance => appearance_settings(mut v, a)
             .Background => background_settings(mut v, a)

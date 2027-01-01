@@ -15,7 +15,7 @@ pub enum CardKind {
     Heading
     Folder { glyph: Glyph, color: u32 }
     /// A drive and how full it is, from 0 to 1.
-    Drive { used: f32 }
+    Drive { used: f32, icon: DeviceIcon }
 }
 
 pub struct HomeCard {
@@ -53,7 +53,7 @@ priv fn HomePage.section(mut h: HomePage, title: str, cards: [HomeCard], high: f
 pub fn App.home_cards(a: App, width: f32) -> Vec<HomeCard> {
     let h = HomePage { width }
     h.section(a.t("Quick access"), a.quick_cards(), 56.0)
-    h.section(a.t("Drives"), [a.drive_card(d) for d in a.drives], 76.0)
+    for i in 0..DRIVE_KINDS { h.section(a.t(drive_kind_at(i).title()), [a.drive_card(d) for d in a.drives_of(drive_kind_at(i))], 76.0) }
     h.section(a.t("Recent folders"), a.recent_cards(), 56.0)
     h.cards
 }
@@ -65,14 +65,14 @@ priv fn App.quick_cards(a: App) -> Vec<HomeCard> {
 priv fn App.drive_card(a: App, d: Place) -> HomeCard {
     let used = if d.total == 0 { 0.0 } else { 1.0 - d.free.to_f32() / d.total.to_f32() }
     let note = if d.total == 0 { "" } else { a.f("{} free of {}", [size_text(d.free), size_text(d.total)]) }
-    HomeCard { kind: .Drive { used }, label: d.name.clone(), note, path: d.path.clone() }
+    HomeCard { kind: .Drive { used, icon: a.device_icon(d.path) }, label: d.name.clone(), note, path: d.path.clone() }
 }
 
 priv fn App.recent_cards(a: App) -> Vec<HomeCard> {
     let out: Vec<HomeCard> = []
     for q in a.recent {
         if out.len() == HOME_RECENT { break }
-        if is_home(q) || is_bin(q) { continue }
+        if is_special(q) { continue }
         out.push(HomeCard { kind: .Folder { glyph: .Folder, color: color_of(q) }, label: base_name(q), note: parent(q) ?? "", path: q.clone() })
     }
     out

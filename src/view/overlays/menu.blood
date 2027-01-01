@@ -77,7 +77,7 @@ priv fn menu_row(mut v: ui.View<Msg>, a: App, item: MenuItem, lit: bool) {
     let small = ui.Font.aligned(11.5, ui.FACE_REGULAR, .Right)
     let style = v.style(ui.Style { bg: .Some(if lit && on { rgb(c.picked) } else { ui.Color.clear() }), radius: 5.0, opacity: if on { 1.0 } else { 0.4 } })
     v.row("in", ui.Box { style, h: .Fill, align: .Center, gap: 9.0, pad: ui.Insets.xy(8.0, 0.0) }) { mut v =>
-        if act.glyph is .Some(g) { v.image("g", ui.Size { w: 16.0, h: 16.0 }, a.glyph(g)) } else if act.picture > 0 { v.image("g", ui.Size { w: 16.0, h: 16.0 }, a.shell.picture(act.picture)) } else { v.spacer("g", px(16.0), px(1.0)) }
+        if act.dot is .Some(t) { v.row("g", ui.Box { w: px(16.0), h: px(16.0), align: .Center, justify: .Center }) { mut v => tag_dot(mut v, t, 12.0) } } else if act.device is .Some(d) { v.image("g", ui.Size { w: 16.0, h: 16.0 }, a.device(d)) } else if act.glyph is .Some(g) { v.image("g", ui.Size { w: 16.0, h: 16.0 }, a.glyph(g)) } else if act.picture > 0 { v.image("g", ui.Size { w: 16.0, h: 16.0 }, a.shell.picture(act.picture)) } else { v.spacer("g", px(16.0), px(1.0)) }
         let end: f32 = if mark.is_some() || !act.pin.is_empty() { 16.0 } else if keys.is_empty() { 0.0 } else { v.measure_text(keys, small) + 4.0 }
         line(mut v, "n", act.label, MENU_W - 26.0 - 25.0 - (if end > 0.0 { end + 9.0 } else { 0.0 }), c.text, font)
         if mark is .Some(g) { v.image("m", ui.Size { w: 14.0, h: 14.0 }, a.glyph(g)) } else if end > 0.0 && act.pin.is_empty() { line(mut v, "k", keys, end, c.muted, small) }

@@ -11,6 +11,7 @@ pub shareable extern service Nat {
     fn list(path: [u8], mut err: u32) -> u64 = "vein_list"
     /// The same in steps, so that a drive that does not answer holds up nobody; see win/files/listing.c.
     fn list_begin(path: [u8]) -> u64 = "vein_list_begin"
+    fn list_these(paths: [u8]) -> u64 = "vein_list_these"
     fn list_wait(h: u64, ms: u32) -> u32 = "vein_list_wait"
     fn list_end(h: u64, mut err: u32) -> u64 = "vein_list_end"
     fn kind(path: [u8]) -> u32 = "vein_kind"
@@ -18,6 +19,10 @@ pub shareable extern service Nat {
     fn read_head(path: [u8], most: u32) -> u64 = "vein_read_head"
     fn places() -> u64 = "vein_places"
     fn drives() -> u64 = "vein_drives"
+    /// Folders of other computers as drives; see win/network/connect.c.
+    fn net_kinds() -> u32 = "vein_net_kinds"
+    fn net_connect(kind: u32, request: [u8]) -> u64 = "vein_net_connect"
+    fn net_disconnect(path: [u8]) -> u32 = "vein_net_disconnect"
     fn progress_reset() = "vein_progress_reset"
     fn progress_done() -> u64 = "vein_progress_done"
     fn cancel() = "vein_cancel"
@@ -47,6 +52,8 @@ pub shareable extern service Nat {
     fn bin_erase(paths: [u8]) -> u64 = "vein_bin_erase"
     fn bin_empty() -> u32 = "vein_bin_empty"
     fn open(path: [u8], verb: u32) -> u32 = "vein_open"
+    /// The picture of a file, or of its type unless `own`; see win/desktop/file_icon.c. 0 when it has none.
+    fn file_icon(path: [u8], px: u32, own: u32) -> u64 = "vein_file_icon"
     fn terminal(dir: [u8]) -> u32 = "vein_terminal"
     fn explorer(path: [u8]) -> u32 = "vein_explorer"
     fn new_file(path: [u8]) -> u32 = "vein_new_file"
@@ -63,6 +70,8 @@ pub shareable extern service Nat {
     fn caption(light: u32, back: u32, text: u32, see: u32) = "vein_caption"
     /// The height of the bar that is also the title bar, and the parts of it that take clicks.
     fn title_bar(height: u32, controls: [i32]) = "vein_title_bar"
+    /// The monitor the window is on, in pixels: its width, and its height 32 bits up. 0 when not known.
+    fn monitor() -> u64 = "vein_monitor"
     fn opacity(percent: u32) = "vein_opacity"
     fn accent() -> u32 = "vein_accent"
     fn drag_out(paths: [u8]) -> u32 = "vein_drag_out"
@@ -102,7 +111,7 @@ pub shareable extern service Nat {
 /// The id of the hotkey event `vein_wake` posts, in step with `WAKE_ID` in the C file.
 pub const WAKE_HOTKEY: u32 = 77
 
-/// The bit of `Nat.watch_take` for a drive that was slow and has answered.
+/// The bit of `Nat.watch_take` for a drive that came, went, or was slow and has answered.
 pub const WATCH_DRIVES: u32 = 8
 
 /// The bit for the entries of the menu of Windows.

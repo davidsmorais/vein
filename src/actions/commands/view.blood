@@ -14,6 +14,7 @@ fn App.act_on_view(mut a: App, cmd: Cmd, mut c: ui.Cmds<Msg>) -> bool {
         .Refresh => {
             // Sizes that are known may be out of date.
             a.sizes.shown = ["", ""]
+            a.renew_icons()
             for q in 0..a.panes.len() { a.reload(q) }
             a.reqs.push(.Drives)
         }
@@ -49,7 +50,7 @@ fn App.act_on_view(mut a: App, cmd: Cmd, mut c: ui.Cmds<Msg>) -> bool {
             c.focus(focus_find())
         }
         .EditPath => {
-            a.typing = .Some(if is_home(a.tab(p).path) || is_bin(a.tab(p).path) { "" } else { a.tab(p).path.clone() })
+            a.typing = .Some(if is_special(a.tab(p).path) { "" } else { a.tab(p).path.clone() })
             c.focus(focus_path())
         }
         .Escape => a.escape(mut c)

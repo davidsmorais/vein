@@ -8,8 +8,7 @@ priv fn listing(mut v: ui.View<Msg>, a: App, p: u64) needs { std.sys.Clock } {
     let h = t.row_height()
     let cols = t.columns(r.w)
     let count = (t.shown.len() + cols - 1) / cols
-    let first = std.num.min((t.scroll / h).to_u64(), count)
-    let end = std.num.min(first + (r.h / h).to_u64() + 2, count)
+    let (first, end) = t.rows_on_show(r)
     let over = a.target.spot == Spot.Blank { pane: p }
     let style = v.style(ui.Style { bg: .Some(ui.Color.clear()), clip_children: true, border_w: if over { 2.0 } else { 0.0 }, border: .Some(rgb(c.accent)) })
     v.stack("list", ui.Box { style, h: px(r.h) }) { mut v =>

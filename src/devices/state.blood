@@ -1,0 +1,44 @@
+/// The drives by where they are, and the pictures the user chose for them.
+namespace vein
+
+/// The drives of one kind.
+pub fn App.drives_of(a: App, k: DriveKind) -> Vec<Place> { [d.clone() for d in a.drives if d.kind == k] }
+
+priv fn App.drive_at(a: App, path: str) -> Option<Place> {
+    for d in a.drives { if same_path(d.path, path) { return .Some(d.clone()) } }
+    .None
+}
+
+/// Whether `path` is a drive that VeinExplorer can take off this computer.
+pub fn App.can_disconnect(a: App, path: str) -> bool { if a.drive_at(path) is .Some(d) { d.connected } else { false } }
+
+/// Whether what is deleted at `path` can be brought back. Folders of other computers and most USB
+/// drives have no Recycle Bin.
+pub fn App.has_bin(a: App, path: str) -> bool {
+    if path.starts_with("\\\\") { return false }
+    for d in a.drives { if d.no_bin && is_within(path, d.path) { return false } }
+    true
+}
+
+pub fn App.is_drive(a: App, path: str) -> bool { a.drive_at(path).is_some() }
+
+/// The picture of a drive: the one chosen for it, or the one of its kind.
+pub fn App.device_icon(a: App, path: str) -> DeviceIcon {
+    for m in a.device_icons { if read_icon_mark(m) is .Some((icon, drive)) && same_path(drive, path) { return icon } }
+    if a.drive_at(path) is .Some(d) { d.kind.icon() } else { .Disk }
+}
+
+/// Remembers a picture for a drive, or goes back to the one of its kind.
+fn App.set_device_icon(mut a: App, path: str, icon: Option<DeviceIcon>) {
+    let others = [m.clone() for m in a.device_icons if !(read_icon_mark(m) is .Some((_, drive)) && same_path(drive, path))]
+    if icon is .Some(chosen) { others.push("${chosen.name()}|$path") }
+    a.device_icons = move others
+    a.dirty = true
+}
+
+/// A saved choice as its picture and its drive, or nothing if it makes no sense.
+priv fn read_icon_mark(mark: str) -> Option<(DeviceIcon, str)> {
+    let at = mark.find("|") catch { _ => return .None }
+    let .Some(icon) = device_icon_named(mark[0..at]) else { return .None }
+    .Some((icon, mark[at + 1..mark.len()].clone()))
+}

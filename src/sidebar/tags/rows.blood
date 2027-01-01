@@ -1,0 +1,10 @@
+/// The colours in use, each leading to everything that has it.
+namespace vein
+
+priv fn tag_rows(a: App, mut s: SideRows) {
+    if a.tags.by_path.is_empty() || !s.head(a, .Tags) { return }
+    for i in 0..TAG_COLORS {
+        let t = tag_at(i)
+        if !a.tagged(t).is_empty() { s.add(SideRow { kind: .Tag { color: t }, label: a.t(t.name()), path: t.place() }) }
+    }
+}
