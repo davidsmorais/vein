@@ -12,6 +12,24 @@ pub struct Release {
 pub fn releases() -> Vec<Release> {
     [
         Release {
+            version: "0.5.0-alpha.3"
+            date: "2026-12-31"
+            added: [
+                "VeinExplorer on macOS, with the colours, icons and menus of the Mac."
+                "Installers for Windows, macOS and Linux that also add the vein command."
+                "Settings in twelve pages, with a box that finds a setting and a button to put a page back."
+                "Mix any colour with red, green and blue, and keep your favourites."
+                "Network connections are remembered, and can keep their passwords in the safe store of the system."
+                "Copies can be checked against the original, and jobs on the same drive take turns."
+            ]
+            changed: [
+                "A hidden sidebar can come out when the pointer rests at the edge."
+            ]
+            fixed: [
+                "The space bar opens the preview of the selected file again."
+            ]
+        }
+        Release {
             version: "0.5.0-alpha.2"
             date: "2026-12-31"
             added: [

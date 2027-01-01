@@ -7,9 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0-alpha.3] - 2026-12-31
+
 ### Added
 
-- VeinExplorer runs on macOS 14 and newer, built from the source: tabs, two panes, previews, the Trash with undo, drag and drop, shared folders (SMB) and the keys of Finder. SSH and FTP drives and the Trash as a folder are not there yet.
+- Installers. On Windows, a setup program that needs no administrator, adds the `vein` command to the PATH and can be uninstalled. On macOS, a package that does the same. On Linux, an `install.sh` inside the download, so that nothing has to be built.
+- VeinExplorer runs on macOS 14 and newer, on Apple silicon: tabs, two panes, previews, the Trash with undo, drag and drop, shared folders (SMB), WebDAV, FTP to read, and the keys of Finder. SSH drives and the Trash as a folder are not there yet.
 - On macOS, a System theme with the colours, accent and icons of the Mac, light or dark, and menus at the top of the screen for every command.
 - The network window has a tab for each kind of drive, remembers the connections you made and can keep their passwords in the safe store of the system.
 - Settings have twelve pages, a box that finds a setting, marks for what you changed and a button that puts a page back as it was.
@@ -25,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Jobs on the same drive wait for each other, and jobs on different drives run at once.
 - VeinExplorer builds with Blood 0.0.30.
+
+### Fixed
+
+- The space bar opens the preview of the selected file again.
 
 ## [0.5.0-alpha.2] - 2026-12-31
 
@@ -157,7 +164,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Drag files to and from other programs.
 - Ready-made `VeinExplorer.exe` download, with its SHA-256 checksum.
 
-[Unreleased]: https://github.com/davidsmorais/vein/compare/v0.5.0-alpha.1...HEAD
+[Unreleased]: https://github.com/davidsmorais/vein/compare/v0.5.0-alpha.3...HEAD
+[0.5.0-alpha.3]: https://github.com/davidsmorais/vein/compare/v0.5.0-alpha.2...v0.5.0-alpha.3
+[0.5.0-alpha.2]: https://github.com/davidsmorais/vein/compare/v0.5.0-alpha.1...v0.5.0-alpha.2
 [0.5.0-alpha.1]: https://github.com/davidsmorais/vein/compare/0.4.1...v0.5.0-alpha.1
 [0.4.1]: https://github.com/davidsmorais/vein/compare/0.4.0...0.4.1
 [0.4.0]: https://github.com/davidsmorais/vein/compare/0.3.0...0.4.0
