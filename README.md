@@ -85,7 +85,11 @@ Blood's Linux UI renderer needs it in a system include path — wgpu-native
 v29, which the script downloads and installs into `/usr/local` with sudo
 (an AUR `wgpu-native` in `/usr` works just as well). Runtime helpers are
 the usual Omarchy ones: `wl-clipboard`, `zenity`, `xdg-utils`
-(`--install-deps` installs them with pacman).
+(`--install-deps` installs them with pacman). It draws with
+Vulkan, so the graphics card needs its Vulkan driver; without one,
+`vulkan-swrast` draws with the processor.
+
+![Omavein on CachyOS with Plasma](docs/linux.png)
 
 Settings and the session live in `~/.config/omavein/session.json`
 (`$XDG_CONFIG_HOME/vein` if set). Deleting sends files to the freedesktop
@@ -302,7 +306,7 @@ The button and the switches change the registry for your user only (`HKCU\Softwa
 - Tabs, bookmarks and settings come back next time
 - With several windows open, the tabs of the first one are the ones that come back
 
-Deleting uses the Recycle Bin. Where there is none, as on network drives, it asks before deleting for good. Ctrl+Z brings back what you deleted on Windows and macOS, and Ctrl+Y does it again.
+Deleting uses the Recycle Bin. Where there is none, as on network drives, it asks before deleting for good. Ctrl+Z brings back what you deleted, and Ctrl+Y does it again.
 
 ## ⌨️ Keys
 

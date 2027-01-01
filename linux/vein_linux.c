@@ -270,7 +270,8 @@ static char *uri_encode_path(const char *p) {
     char *out = (char *)b->data; free(b);
     return out;
 }
-static uint32_t trash_one(const char *path) {
+// `kept`, if asked for, gets where the file lies now; free it.
+static uint32_t trash_one(const char *path, char **kept) {
     char *abs = NULL;
     if (path[0] == '/') abs = strdup(path);
     else {
@@ -313,7 +314,44 @@ static uint32_t trash_one(const char *path) {
         if (f) { fprintf(f, "[Trash Info]\nPath=%s\nDeletionDate=%s\n", enc, when); fclose(f); }
         free(enc);
     }
+    if (kept && !err) { *kept = dest; dest = NULL; }
     free(files); free(info); free(dest); free(infodest); free(abs);
+    return err;
+}
+
+// Returns, for each path of a NUL separated list that went, where it was and where it lies now.
+// The rest is still there for `vein_delete`.
+uint64_t vein_bin_put(const uint8_t *list, size_t n) {
+    Blob *out = blob_new();
+    for (size_t i = 0; out && i < n;) {
+        size_t len = strnlen((const char *)list + i, n - i);
+        char *path = dup_range(list + i, len), *kept = NULL;
+        if (path && trash_one(path, &kept) == 0) { blob_puts(out, path); blob_puts(out, kept); }
+        free(path); free(kept);
+        i += len + 1;
+    }
+    return (uint64_t)(uintptr_t)out;
+}
+
+// Forgets where a file in the Trash came from, once it isn't there any more.
+static void drop_trash_info(const char *kept) {
+    const char *name = strrchr(kept, '/');
+    char file[NAME_MAX + 40];
+    snprintf(file, sizeof file, "%s.trashinfo", name ? name + 1 : kept);
+    char *info = trash_dir("info"), *path = info ? join2(info, file) : NULL;
+    if (path) unlink(path);
+    free(info); free(path);
+}
+
+uint32_t vein_move(const uint8_t *from, size_t fn, const uint8_t *to, size_t tn); // posix/file_ops.c
+
+// Puts `kept`, a path from `vein_bin_put`, at `to`, which must not exist.
+uint32_t vein_bin_restore(const uint8_t *kept, size_t kn, const uint8_t *to, size_t tn) {
+    char *from = dup_range(kept, kn), *dest = dup_range(to, tn);
+    uint32_t err = from && dest ? vein_move(kept, kn, to, tn) : ENOMEM;
+    if (err == EXDEV) { err = copy_tree(from, dest); if (!err) err = remove_tree(from); }
+    if (!err) drop_trash_info(from);
+    free(from); free(dest);
     return err;
 }
 
@@ -325,7 +363,7 @@ uint32_t vein_delete(const uint8_t *list, size_t n, uint32_t permanent) {
         char *p = dup_range(list + i, len);
         uint32_t err;
         if (!p) return ENOMEM;
-        err = permanent ? remove_tree(p) : trash_one(p);
+        err = permanent ? remove_tree(p) : trash_one(p, NULL);
         free(p);
         if (err) return err;
         i += len + 1;
@@ -889,9 +927,7 @@ uint64_t vein_index_find(uint64_t h, const uint8_t *needle, size_t n, uint32_t h
 uint32_t vein_size_turn(void) { return 0; }
 void vein_size_stop(void) {}
 uint64_t vein_folder_size(const uint8_t *path, size_t n, uint32_t turn) { (void)path; (void)n; (void)turn; return UINT64_MAX; }
-uint64_t vein_bin_put(const uint8_t *list, size_t n) { (void)list; (void)n; return 0; }
 uint64_t vein_bin_list(void) { return 0; }
-uint32_t vein_bin_restore(const uint8_t *kept, size_t kn, const uint8_t *to, size_t tn) { (void)kept; (void)kn; (void)to; (void)tn; return ENOTSUP; }
 uint64_t vein_bin_erase(const uint8_t *list, size_t n) { (void)list; (void)n; return 0; }
 uint32_t vein_bin_empty(void) { return ENOTSUP; }
 void vein_shell_ask(const uint8_t *list, size_t n, uint32_t how) { (void)list; (void)n; (void)how; }
