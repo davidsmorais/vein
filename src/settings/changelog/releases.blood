@@ -27,6 +27,7 @@ pub fn releases() -> Vec<Release> {
             ]
             fixed: [
                 "The space bar opens the preview of the selected file again."
+                "Copying or moving thousands of files at once no longer freezes the window."
             ]
         }
         Release {

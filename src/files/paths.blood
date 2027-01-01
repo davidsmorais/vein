@@ -110,6 +110,32 @@ pub fn crumbs(p: str) -> Vec<(str, str)> {
 /// Case matters on Linux and not on Windows.
 pub fn same_path(a: str, b: str) -> bool { if is_drive_path(a) { std.text.eq_fold(a, b) } else { a == b } }
 
+/// The same for every way of writing one path, to look it up among many.
+pub fn path_key(p: str) -> str {
+    // The top of a compressed folder is the file itself.
+    let plain = if archive_split(p) is .Some((file, inner)) && inner.is_empty() { file } else { p.clone() }
+    if is_drive_path(plain) { std.text.lower(plain) } else { plain }
+}
+
+/// Whether any of `paths` is one of `dirs` or sits somewhere below one. Quick with many of both.
+pub fn any_within(paths: [str], dirs: [str]) -> bool {
+    let known: Set<str> = Set.new()
+    for d in dirs { let _ = known.insert(path_key(d)) }
+    let walked = ""
+    for p in paths {
+        if known.contains(path_key(p)) { return true }
+        let holder = parent(p) ?? ""
+        let up = holder.clone()
+        // Files of one folder come together, and the way up from it was walked for the first.
+        while !up.is_empty() && up != walked {
+            if known.contains(path_key(up)) { return true }
+            up = parent(up) ?? ""
+        }
+        walked = move holder
+    }
+    false
+}
+
 /// Whether `p` is `dir` or sits somewhere below it.
 pub fn is_within(p: str, dir: str) -> bool {
     if same_path(p, dir) { return true }

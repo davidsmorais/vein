@@ -42,10 +42,7 @@ fn Job.key(j: Job) -> str { std.text.join(j.paths(), "\n") }
 /// Undoing goes over what other jobs did, and emptying the bin over what they put there.
 priv fn Job.is_alone(j: Job) -> bool { j is .Undo { .. } | .Redo { .. } || (j is .Purge { paths } && paths.is_empty()) }
 
-priv fn touch(a: [str], b: [str]) -> bool {
-    for p in a { for q in b { if is_within(p, q) || is_within(q, p) { return true } } }
-    false
-}
+priv fn touch(a: [str], b: [str]) -> bool { any_within(a, b) || any_within(b, a) }
 
 priv fn App.must_wait(a: App, j: QueuedJob, other: QueuedJob) -> bool {
     if j.job.is_alone() || other.job.is_alone() || touch(j.job.paths(), other.job.paths()) { return true }
@@ -57,7 +54,12 @@ priv fn App.must_wait(a: App, j: QueuedJob, other: QueuedJob) -> bool {
 /// The drives that `paths` are on, each once.
 priv fn App.drives_under(a: App, paths: [str]) -> Vec<str> {
     let out: Vec<str> = []
+    let asked = ""
     for p in paths {
+        // Files of one folder are on the same drive, and they come together.
+        let holder = parent(p) ?? ""
+        if !holder.is_empty() && holder == asked { continue }
+        asked = move holder
         let d = a.drive_around(p)
         if !out.contains(d) { out.push(d) }
     }

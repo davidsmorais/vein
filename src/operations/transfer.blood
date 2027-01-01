@@ -178,12 +178,23 @@ priv fn transfer(src: str, dest: str, moving: bool, clash: Clash, mut r: Report)
     }
 }
 
+/// From this many files on, reading the destination once is quicker than asking about each of them.
+const MANY_FILES: u64 = 200
+
 /// How many of `sources` would land on something that already exists in `dest`.
 pub fn clashes(sources: [str], dest: str) -> u64 needs { Nat } {
-    let n: u64 = 0
+    let landing: Vec<str> = []
     for s in sources {
         let dst = join(dest, base_name(s))
-        if !same_path(s, dst) && exists(dst) { n += 1 }
+        if !same_path(s, dst) { landing.push(move dst) }
     }
+    let n: u64 = 0
+    if landing.len() >= MANY_FILES && read_dir(dest) is .Ok(there) {
+        let taken: Set<str> = Set.new()
+        for e in there { let _ = taken.insert(path_key(e.path)) }
+        for dst in landing { if taken.contains(path_key(dst)) { n += 1 } }
+        return n
+    }
+    for dst in landing { if exists(dst) { n += 1 } }
     n
 }

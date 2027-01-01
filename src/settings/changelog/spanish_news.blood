@@ -11,6 +11,7 @@ pub fn spanish_news(text: str) -> Option<str> {
         "Copies can be checked against the original, and jobs on the same drive take turns." => "Las copias se pueden comparar con el original, y los trabajos en la misma unidad van por turnos."
         "A hidden sidebar can come out when the pointer rests at the edge." => "Una barra lateral oculta puede salir al dejar el puntero en el borde."
         "The space bar opens the preview of the selected file again." => "La barra espaciadora vuelve a abrir la vista previa del archivo seleccionado."
+        "Copying or moving thousands of files at once no longer freezes the window." => "Copiar o mover miles de archivos a la vez ya no congela la ventana."
         "Network drives: connect shared folders, SSH and FTP with the + beside Devices." => "Unidades de red: conecta carpetas compartidas, SSH y FTP con el + junto a Dispositivos."
         "Colour tags for files and folders, each colour with its own page in the sidebar." => "Etiquetas de colores para archivos y carpetas, cada color con su página en la barra lateral."
         "Drives split into internal, external and network, with icons to choose from." => "Unidades separadas en internas, externas y de red, con iconos a elegir."

@@ -50,18 +50,30 @@ pub fn read_end(asked: u64, dir: str) -> Result<Vec<Entry>, u32> needs { Nat } {
 }
 
 
+/// Total bytes of some files. They come from the listings of their folders, the same numbers the
+/// window shows, and each folder is read once however many of its files there are.
+priv fn measure_files(files: [str]) -> u64 needs { Nat } {
+    let wanted: Set<str> = Set.new()
+    let seen: Set<str> = Set.new()
+    let holders: Vec<str> = []
+    for f in files {
+        let .Some(dir) = parent(f) else { continue }
+        let _ = wanted.insert(path_key(f))
+        if seen.insert(path_key(dir)) { holders.push(move dir) }
+    }
+    let total: u64 = 0
+    for dir in holders {
+        if read_dir(dir) is .Ok(es) { for e in es { if wanted.contains(path_key(e.path)) { total += e.size } } }
+    }
+    total
+}
+
 /// Total bytes below `paths`, without following links.
 pub fn measure(paths: [str]) -> u64 needs { Nat } {
-    let total: u64 = 0
     let todo: Vec<str> = []
-    for p in paths {
-        if is_real_dir(p) { todo.push(p.clone()) } else if parent(p) is .Some(dir) {
-            // Sizes come from the parent listing, the same numbers the window shows.
-            if read_dir(dir) is .Ok(es) {
-                for e in es { if same_path(e.path, p) { total += e.size } }
-            }
-        }
-    }
+    let files: Vec<str> = []
+    for p in paths { if is_real_dir(p) { todo.push(p.clone()) } else { files.push(p.clone()) } }
+    let total = measure_files(files)
     while todo.try_pop() is .Some(dir) {
         if Nat.cancelled() != 0 { return total }
         if read_dir(dir) is .Ok(es) {

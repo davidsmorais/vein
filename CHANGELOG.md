@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The space bar opens the preview of the selected file again.
+- Copying, cutting, pasting and moving thousands of files picked one by one no longer freezes the window. With 20,000 files, Ctrl+C held it for 11 seconds and pasting for 4 more, and the job itself never seemed to start.
 
 ## [0.5.0-alpha.2] - 2026-12-31
 

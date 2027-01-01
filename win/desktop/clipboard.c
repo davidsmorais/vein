@@ -8,14 +8,50 @@
 #include <stdlib.h>
 #include <string.h>
 
+// The name Windows gives to a file. Files of one folder mostly come together, so the folder found for
+// the last one is kept: asking for 20,000 of them takes a fifth of the time.
+typedef struct { wchar_t *path; PIDLIST_ABSOLUTE id; IShellFolder *folder; } LastFolder;
+
+static void forget_folder(LastFolder *last) {
+    if (last->folder) IShellFolder_Release(last->folder);
+    ILFree(last->id);
+    free(last->path);
+    *last = (LastFolder){0};
+}
+
+static PIDLIST_ABSOLUTE id_of(LastFolder *last, wchar_t *path) {
+    wchar_t *name = wcsrchr(path, L'\\');
+    // A drive has no folder above it to ask.
+    if (!name || !name[1]) return ILCreateFromPathW(path);
+    *name++ = 0;
+    if (!last->path || wcscmp(last->path, path)) {
+        forget_folder(last);
+        last->path = _wcsdup(path);
+        // With its backslash, because C: alone is not the root of the drive.
+        name[-1] = L'\\';
+        wchar_t first = *name;
+        *name = 0;
+        last->id = ILCreateFromPathW(path);
+        *name = first;
+        if (last->id) SHBindToObject(NULL, last->id, NULL, &IID_IShellFolder, (void **)&last->folder);
+    }
+    name[-1] = L'\\';
+    PIDLIST_RELATIVE child = NULL;
+    if (!last->folder || FAILED(IShellFolder_ParseDisplayName(last->folder, NULL, NULL, name, NULL, &child, NULL))) return ILCreateFromPathW(path);
+    PIDLIST_ABSOLUTE id = ILCombine(last->id, child);
+    ILFree(child);
+    return id;
+}
+
 IDataObject *data_object(const uint8_t *list, size_t n) {
     size_t count = 0, cap = 16;
     PIDLIST_ABSOLUTE *ids = malloc(cap * sizeof *ids);
     IDataObject *out = NULL;
+    LastFolder last = {0};
     for (size_t i = 0; ids && i < n;) {
         size_t len = strnlen((const char *)list + i, n - i);
         wchar_t *w = widen(list + i, len);
-        PIDLIST_ABSOLUTE id = w ? ILCreateFromPathW(w) : NULL;
+        PIDLIST_ABSOLUTE id = w ? id_of(&last, w) : NULL;
         free(w);
         if (id) {
             if (count == cap) {
@@ -28,6 +64,7 @@ IDataObject *data_object(const uint8_t *list, size_t n) {
         }
         i += len + 1;
     }
+    forget_folder(&last);
     IShellItemArray *arr = NULL;
     if (count && SUCCEEDED(SHCreateShellItemArrayFromIDLists((UINT)count, (PCIDLIST_ABSOLUTE_ARRAY)ids, &arr))) {
         IShellItemArray_BindToHandler(arr, NULL, &BHID_DataObject, &IID_IDataObject, (void **)&out);
@@ -40,25 +77,78 @@ IDataObject *data_object(const uint8_t *list, size_t n) {
 
 static CLIPFORMAT drop_effect_format(void) { return (CLIPFORMAT)RegisterClipboardFormatW(CFSTR_PREFERREDDROPEFFECT); }
 
-uint32_t vein_clip_set(const uint8_t *list, size_t n, uint32_t cut) {
-    IDataObject *d = data_object(list, n);
-    if (!d) return 1;
-    HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE, sizeof(DWORD));
-    if (g) {
-        DWORD *p = GlobalLock(g);
-        *p = cut ? DROPEFFECT_MOVE : (DROPEFFECT_COPY | DROPEFFECT_LINK);
-        GlobalUnlock(g);
-        FORMATETC f = {drop_effect_format(), NULL, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
-        STGMEDIUM m = {.tymed = TYMED_HGLOBAL, .hGlobal = g};
-        if (FAILED(IDataObject_SetData(d, &f, &m, TRUE))) GlobalFree(g);
+// The list of files as every program takes it: a header and then the paths, with an empty one to end.
+static HGLOBAL drop_files(const uint8_t *list, size_t n) {
+    int chars = MultiByteToWideChar(CP_UTF8, 0, (const char *)list, (int)n, NULL, 0);
+    if (chars <= 0) return NULL;
+    // Zeroed, which ends the last path and the list.
+    HGLOBAL memory = GlobalAlloc(GHND, sizeof(DROPFILES) + ((size_t)chars + 2) * sizeof(wchar_t));
+    DROPFILES *drop = memory ? GlobalLock(memory) : NULL;
+    if (!drop) return NULL;
+    drop->pFiles = sizeof *drop;
+    drop->fWide = TRUE;
+    MultiByteToWideChar(CP_UTF8, 0, (const char *)list, (int)n, (wchar_t *)(drop + 1), chars);
+    GlobalUnlock(memory);
+    return memory;
+}
+
+static HGLOBAL drop_effect(DWORD effect) {
+    HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, sizeof effect);
+    DWORD *p = memory ? GlobalLock(memory) : NULL;
+    if (!p) return NULL;
+    *p = effect;
+    GlobalUnlock(memory);
+    return memory;
+}
+
+// Another program may be reading the clipboard at this moment, so it is asked for a few times.
+static bool open_clipboard(void) {
+    enum { TRIES = 10, PAUSE_MS = 10 };
+    for (int i = 0; i < TRIES; i++) {
+        if (OpenClipboard(g_hwnd)) return true;
+        Sleep(PAUSE_MS);
     }
-    HRESULT hr = OleSetClipboard(d);
-    if (SUCCEEDED(hr)) hr = OleFlushClipboard();
-    IDataObject_Release(d);
-    return SUCCEEDED(hr) ? 0 : 1;
+    return false;
+}
+
+// The clipboard owns what it takes. What it refuses is still ours to free.
+static bool hand_over(UINT format, HGLOBAL memory) {
+    if (memory && SetClipboardData(format, memory)) return true;
+    if (memory) GlobalFree(memory);
+    return false;
+}
+
+// Only the list of files and whether they move. The data object of Windows would also make every
+// other format at once, which holds the window for 11 seconds with 20,000 files.
+uint32_t vein_clip_set(const uint8_t *list, size_t n, uint32_t cut) {
+    if (!open_clipboard()) return 1;
+    EmptyClipboard();
+    bool set = hand_over(CF_HDROP, drop_files(list, n));
+    if (set) hand_over((UINT)drop_effect_format(), drop_effect(cut ? DROPEFFECT_MOVE : DROPEFFECT_COPY | DROPEFFECT_LINK));
+    CloseClipboard();
+    return set ? 0 : 1;
+}
+
+// DragQueryFile walks the list from its start for every file, which takes 4 seconds with 20,000 of
+// them, so the usual kind of list is read here in one go.
+static bool put_wide_list(Blob *b, HANDLE handle) {
+    const DROPFILES *drop = GlobalLock(handle);
+    if (!drop) return false;
+    bool wide = drop->fWide;
+    const wchar_t *path = (const wchar_t *)((const uint8_t *)drop + drop->pFiles);
+    const wchar_t *end = (const wchar_t *)((const uint8_t *)drop + GlobalSize(handle));
+    while (wide && path < end && *path) {
+        size_t len = wcsnlen(path, (size_t)(end - path));
+        if (path + len == end) break; // cut short: no end for this one
+        blob_put_wide(b, path);
+        path += len + 1;
+    }
+    GlobalUnlock(handle);
+    return wide;
 }
 
 void put_hdrop(Blob *b, HANDLE handle) {
+    if (put_wide_list(b, handle)) return;
     HDROP drop = handle;
     UINT count = DragQueryFileW(drop, 0xFFFFFFFF, NULL, 0);
     for (UINT i = 0; i < count; i++) {
