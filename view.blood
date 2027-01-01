@@ -719,7 +719,10 @@ priv fn settings_tab(mut v: ui.View<Msg>, a: App, i: u64) {
 priv fn appearance_settings(mut v: ui.View<Msg>, a: App) {
     let c = a.palette()
     setting(mut v, c, "language", if a.russian { "Язык" } else { "Language" }) { mut v =>
-        push_button(mut v, c, "toggle", if a.russian { "English" } else { "Русский" }, false, .Do(.Language))
+        push_button(mut v, c, "en", "English", !a.russian, .Do(.Language { russian: false }))
+        v.describe_radio(!a.russian)
+        push_button(mut v, c, "ru", "Русский", a.russian, .Do(.Language { russian: true }))
+        v.describe_radio(a.russian)
     }
     setting(mut v, c, "theme", localized(a.russian, "Theme")) { mut v =>
         for i in 0..themes() {
@@ -857,7 +860,7 @@ priv fn settings(mut v: ui.View<Msg>, a: App) {
         for i in 0..SETTINGS_TABS { settings_tab(mut v, a, i) }
     }
     v.spacer("s0", px(1.0), px(4.0))
-    v.col("page", ui.Box { h: px(PAGE_H), gap: 6.0 }) { mut v =>
+    v.col("page", ui.Box { h: if a.settings_tab == .Appearance { .Hug } else { px(PAGE_H) }, gap: 6.0 }) { mut v =>
         match a.settings_tab {
             .Appearance => appearance_settings(mut v, a)
             .Background => background_settings(mut v, a)

@@ -113,7 +113,7 @@ pub enum Cmd {
     CheckUpdate
     InstallUpdate
     RestartUpdate
-    Language
+    Language { russian: bool }
     AutoUpdate
     /// From what's new to the whole list.
     ShowChangelog

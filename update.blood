@@ -663,8 +663,8 @@ pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Na
         .RestartUpdate => if a.jobs > 0 { a.say(localized(a.russian, "Wait for the files to finish first"), true, mut c) } else if Nat.update_restart() != 0 {
             a.say(if a.russian { "Не удалось выполнить перезапуск. Обновление вступит в силу при следующем запуске." } else { "Couldn't restart. The update is used the next time you open VeinExplorer." }, true, mut c)
         }
-        .Language => {
-            a.russian = !a.russian
+        .Language { russian } => {
+            a.russian = russian
             a.dirty = true
         }
         .AutoUpdate => {
