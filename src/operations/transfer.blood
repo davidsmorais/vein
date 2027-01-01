@@ -85,7 +85,10 @@ priv fn transfer_all(sources: [str], dest: str, moving: bool, clash: Clash, mut 
 priv fn place(src: str, dst: str, moving: bool, mut r: Report) -> bool needs { Nat } {
     if !moving { return copy_tree(src, dst, mut r) }
     let code = Nat.move_path(src, dst)
-    if code == 0 { return true }
+    if code == 0 {
+        Nat.progress_moved(dst)
+        return true
+    }
     if code != ERR_NOT_SAME_DEVICE {
         r.fail_with(src, code)
         return false

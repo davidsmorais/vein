@@ -45,6 +45,15 @@ static void add_halves(uint64_t halves) {
 static void add_copied(uint64_t bytes, bool checked) { add_halves(checked ? bytes : 2 * bytes); }
 void add_checked(uint64_t bytes) { add_halves(bytes); }
 
+// Nothing was copied, so there is nothing to check either: the file counts whole. A folder counts nothing.
+void vein_progress_moved(const uint8_t *path, size_t n) {
+    wchar_t *w = widen_path(path, n);
+    WIN32_FILE_ATTRIBUTE_DATA d;
+    if (w && GetFileAttributesExW(w, GetFileExInfoStandard, &d) && !(d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+        add_copied((uint64_t)d.nFileSizeHigh << 32 | d.nFileSizeLow, false);
+    free(w);
+}
+
 typedef struct CopyWatch { uint64_t seen; bool checked; } CopyWatch;
 
 static DWORD CALLBACK on_progress(LARGE_INTEGER total, LARGE_INTEGER moved, LARGE_INTEGER ss, LARGE_INTEGER sm,

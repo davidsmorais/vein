@@ -112,6 +112,14 @@ static void add_halves(uint64_t halves) {
 void add_done(uint64_t bytes) { add_halves(work_rule(RULE_VERIFY) ? bytes : 2 * bytes); }
 void add_checked(uint64_t bytes) { add_halves(bytes); }
 
+// Nothing was copied, so there is nothing to check either: the file counts whole. A folder counts nothing.
+void vein_progress_moved(const uint8_t *path, size_t n) {
+    char *p = dup_range(path, n);
+    struct stat st;
+    if (p && lstat(p, &st) == 0 && !S_ISDIR(st.st_mode)) add_halves(2 * (uint64_t)st.st_size);
+    free(p);
+}
+
 // The working directory as a blob (path plus its NUL), empty on failure.
 uint64_t vein_cwd(void) {
     char buf[PATH_MAX];

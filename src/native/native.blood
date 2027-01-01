@@ -30,6 +30,8 @@ pub shareable extern service Nat {
     fn net_forget(kind: u32, request: [u8]) = "vein_net_forget"
     fn progress_reset() = "vein_progress_reset"
     fn progress_done() -> u64 = "vein_progress_done"
+    /// Counts a file that only changed place, so that the bar advances like with a copy.
+    fn progress_moved(path: [u8]) = "vein_progress_moved"
     fn cancel() = "vein_cancel"
     fn cancelled() -> u32 = "vein_cancelled"
     fn copy_file(from: [u8], to: [u8]) -> u32 = "vein_copy_file"
