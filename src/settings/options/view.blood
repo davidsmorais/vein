@@ -118,6 +118,7 @@ priv fn Setting.is_wide(s: Setting) -> bool { s is .AccentColor | .GroundColor |
 priv fn own_control(mut v: ui.View<Msg>, a: App, s: Setting) {
     match s {
         .DefaultManager => manager_button(mut v, a)
+        .ImportSystem => push_button(mut v, a, "import", "Import...", false, .Import(.Open))
         _ => appearance_control(mut v, a, s)
     }
 }

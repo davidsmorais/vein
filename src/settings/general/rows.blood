@@ -2,8 +2,12 @@
 namespace vein
 
 priv fn general_groups() -> Vec<SettingGroup> {
-    [SettingGroup { rows: [
+    let rows: Vec<SettingRow> = [
         SettingRow { id: .Language, label: "Language", glyph: .Globe }
         SettingRow { id: .RestoreTabs, label: "Open the tabs of the last session", note: "Off: the program starts with a new tab.", glyph: .Clock }
-    ] }]
+    ]
+    if CAN_IMPORT { rows.push(SettingRow { id: .ImportSystem, label: if std.os.macos() { "Import from Finder" } else { "Import from Windows Explorer" }, note: import_note(), glyph: .Download }) }
+    [SettingGroup { rows: move rows }]
 }
+
+priv fn import_note() -> str { if std.os.macos() { "Bring the sidebar folders, the color tags and the settings." } else { "Bring the pinned folders and the settings." } }

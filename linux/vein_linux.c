@@ -605,6 +605,7 @@ uint64_t vein_clip_image(void) { return 0; }
 uint64_t vein_snip(void) { return 0; }
 uint64_t vein_fetch(const uint8_t *url, size_t n) { (void)url; (void)n; return 0; }
 uint32_t vein_default_state(void) { return 0; }
+uint64_t vein_system_setup(void) { return 0; }
 uint32_t vein_default_set(uint32_t which, uint32_t on) { (void)which; (void)on; return NOT_SUPPORTED; }
 void vein_default_refresh(void) {}
 void vein_default_leave(void) {}

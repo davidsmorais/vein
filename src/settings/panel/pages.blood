@@ -52,6 +52,12 @@ pub fn SettingsTab.groups(t: SettingsTab) -> Vec<SettingGroup> {
     }
 }
 
+/// The name of a setting in the panel.
+pub fn Setting.label(s: Setting) -> str {
+    for i in 0..SETTINGS_TABS { for r in settings_tab_at(i).rows() { if r.id == s { return r.label.clone() } } }
+    ""
+}
+
 pub fn SettingsTab.rows(t: SettingsTab) -> Vec<SettingRow> {
     let out: Vec<SettingRow> = []
     for g in t.groups() { for r in g.rows { out.push(r.clone()) } }

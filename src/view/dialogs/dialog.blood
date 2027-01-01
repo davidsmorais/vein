@@ -50,6 +50,7 @@ priv fn dialog(mut v: ui.View<Msg>, a: App) {
                     dialog_buttons(mut v, a, [main_button("Extract", .ExtractGo), cancel_button("Cancel")])
                 }
                 .Connect(form) => connect_dialog(mut v, a, form)
+                .Import(form) => import_dialog(mut v, a, form)
                 .Settings => settings(mut v, a)
                 .WhatsNew => whats_new(mut v, a)
                 .Nothing => {}

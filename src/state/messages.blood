@@ -53,6 +53,8 @@ pub enum Msg {
     ExtractGo
     /// An event in the dialog for network drives.
     Network(NetMsg)
+    /// An event in the window that brings the settings of the system.
+    Import(ImportMsg)
     Answer { clash: Clash }
     Paint { theme: Theme }
     Tint { part: Part, color: Option<Accent> }

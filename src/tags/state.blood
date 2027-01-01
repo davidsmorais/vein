@@ -62,6 +62,16 @@ fn App.toggle_tag(mut a: App, paths: [str], t: TagColor) {
 
 fn App.clear_tags(mut a: App, paths: [str]) { a.retag([m.clone() for m in a.tags.marks if !(read_mark(m) is .Some((_, path)) && has_path(paths, path))]) }
 
+/// The saved entries that are correct and are not in the tags now.
+fn App.new_marks(a: App, marks: [str]) -> Vec<str> { [m.clone() for m in marks if read_mark(m) is .Some((t, path)) && (a.tag_bits(path) & t.bit()) == 0] }
+
+/// Adds saved entries to the tags.
+fn App.add_marks(mut a: App, marks: [str]) {
+    let all = a.tags.marks.clone()
+    for m in a.new_marks(marks) { all.push(m.clone()) }
+    a.retag(move all)
+}
+
 /// Removes a color from everything that has it.
 fn App.forget_tag(mut a: App, t: TagColor) { a.retag([m.clone() for m in a.tags.marks if !(read_mark(m) is .Some((color, _)) && color == t)]) }
 

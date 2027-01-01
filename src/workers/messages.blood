@@ -30,6 +30,8 @@ pub enum Req {
     Icons { wanted: Vec<IconAsk> }
     Run(Job)
     Drives
+    /// What the user set up in the file explorer of the system.
+    ReadSystem
     /// The kinds of network drive that operate on this computer.
     NetKinds
     Connect(NetAsk)
@@ -87,6 +89,7 @@ pub enum Note {
     BackdropGone { path: str }
     Shrunk { path: str, image: Pixels }
     Drives { drives: Vec<Place>, places: Vec<Place> }
+    SystemRead { setup: SystemSetup }
     /// The same as in `App.net_kinds` and `App.free_letters`.
     NetKinds { bits: u32, letters: Vec<str> }
     ConnectedBySystem { path: str }

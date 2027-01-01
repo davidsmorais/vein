@@ -50,6 +50,8 @@ pub struct App {
     pub panes: Vec<Pane> = []
     pub focus: u64 = 0
     pub places: Vec<Place> = []
+    /// This is the first start. The program offers the settings of the system one time.
+    pub welcome: bool = false
     pub drives: Vec<Place> = []
     /// The pictures that the user chose for drives, in their saved form: `Cloud|Z:\`.
     pub device_icons: Vec<str> = []

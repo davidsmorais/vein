@@ -1,0 +1,101 @@
+/// The window that brings the folders, the tags and the settings of the system: its state and its events.
+namespace vein
+
+pub struct ImportForm {
+    /// The window opened on the first start, and not from the settings.
+    pub welcome: bool = false
+    /// The data that is new to this program. It is empty until the worker reads it.
+    pub found: Option<SystemSetup> = .None
+    pub folders: bool = true
+    pub tags: bool = true
+    pub options: bool = true
+}
+
+@derive(Copy, Eq)
+pub enum ImportPart { Folders, Tags, Options }
+
+@derive(Copy)
+pub enum ImportMsg {
+    Open
+    Toggle { part: ImportPart }
+    Go
+}
+
+fn App.on_import(mut a: App, m: ImportMsg, mut c: ui.Cmds<Msg>) needs { Nat } {
+    match m {
+        .Open => {
+            a.ask = .Import(ImportForm {})
+            a.reqs.push(.ReadSystem)
+        }
+        .Toggle { part } => a.toggle_import(part)
+        .Go => a.import_chosen(mut c)
+    }
+}
+
+priv fn App.toggle_import(mut a: App, part: ImportPart) {
+    if a.ask is .Import(f) {
+        let form = f.clone()
+        match part {
+            .Folders => form.folders = !form.folders
+            .Tags => form.tags = !form.tags
+            .Options => form.options = !form.options
+        }
+        a.ask = .Import(move form)
+    }
+}
+
+/// The worker read the data of the system. On the first start, the window opens only if there is something to bring.
+fn App.system_read(mut a: App, setup: SystemSetup) {
+    let found = a.new_in(setup)
+    if a.ask is .Import(f) {
+        let form = f.clone()
+        form.found = .Some(move found)
+        a.ask = .Import(move form)
+    } else if a.ask is .Nothing && a.welcome && !found.is_empty() {
+        a.ask = .Import(ImportForm { welcome: true, found: .Some(move found) })
+    }
+    a.welcome = false
+}
+
+/// The part of `setup` that this program does not have.
+priv fn App.new_in(a: App, setup: SystemSetup) -> SystemSetup {
+    let folders: Vec<str> = []
+    for f in setup.folders { if !a.is_pinned(f) && !a.is_place(f) && !has_path(folders, f) { folders.push(f.clone()) } }
+    SystemSetup {
+        folders: move folders
+        marks: a.new_marks(setup.marks)
+        colorless: setup.colorless
+        options: [o.clone() for o in setup.options if a.current_option(o.key) is .Some(now) && now != o.value]
+    }
+}
+
+/// The value that an option of the system has here, or nothing if this program does not know the option.
+priv fn App.current_option(a: App, key: str) -> Option<str> {
+    if key == VIEW_OPTION { return .Some(a.tab(a.focus).view.name()) }
+    if imported_setting(key) is .Some(s) { .Some(a.option(s)) } else { .None }
+}
+
+pub fn SystemSetup.is_empty(s: SystemSetup) -> bool { s.folders.is_empty() && s.marks.is_empty() && s.options.is_empty() }
+
+/// Adds the parts that the user chose. It removes nothing that this program already has.
+priv fn App.import_chosen(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
+    let form = if a.ask is .Import(f) { f.clone() } else { return }
+    let .Some(found) = form.found else { return }
+    a.ask = .Nothing
+    if form.folders { for f in found.folders { a.toggle_pin(f) } }
+    if form.tags { a.add_marks(found.marks) }
+    if form.options { for o in found.options { a.import_option(o, mut c) } }
+    a.fix_scroll()
+    a.say("The import is complete.", false, mut c)
+}
+
+priv fn App.import_option(mut a: App, o: SavedOption, mut c: ui.Cmds<Msg>) needs { Nat } {
+    if o.key == VIEW_OPTION { a.use_view(view_named(o.value, false)) }
+    if imported_setting(o.key) is .Some(s) { a.set_option(s, o.value, mut c) }
+}
+
+/// Shows all the open tabs with this view. A new tab gets the view of the tab that it opens from.
+priv fn App.use_view(mut a: App, view: ViewKind) {
+    for p in 0..a.panes.len() { for i in 0..a.panes[p].tabs.len() { a.panes[p].tabs[i].view = view } }
+    a.dirty = true
+}

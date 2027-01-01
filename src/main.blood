@@ -13,6 +13,7 @@ priv fn start(move pick: Option<Pick>) -> App needs { Nat, std.sys.Env, std.sys.
     let picking = pick.is_some()
     let a = App { second: picking || Nat.running() == 1, pick: move pick, defaults: Nat.default_state() }
     let saved = load_session()
+    let first_run = saved.is_none()
     // On the first run, no version is new to the user.
     let updated = if saved is .Some(s) { s.seen_version != VERSION } else { false }
     restore(mut a, saved ?? first_session())
@@ -21,6 +22,10 @@ priv fn start(move pick: Option<Pick>) -> App needs { Nat, std.sys.Env, std.sys.
     a.seen_version = VERSION.clone()
     if a.second { return a }
     if updated { a.ask = .WhatsNew }
+    if first_run && CAN_IMPORT {
+        a.welcome = true
+        a.reqs.push(.ReadSystem)
+    }
     if a.auto_update {
         a.update = .Checking
         a.reqs.push(.Check)

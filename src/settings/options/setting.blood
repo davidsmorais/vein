@@ -6,6 +6,7 @@ namespace vein
 pub enum Setting {
     Language
     RestoreTabs
+    ImportSystem
     AutoUpdate
     Theme
     AccentColor
@@ -82,6 +83,8 @@ pub fn Setting.saved_as(s: Setting) -> (str, str) {
     match s {
         .Language => ("language", "")
         .RestoreTabs => ("restore-tabs", ON)
+        // This is an action and has no value. It is here because its row is the same as the other rows.
+        .ImportSystem => ("import-system", OFF)
         .AutoUpdate => ("auto-update", ON)
         .Theme => ("theme", theme_named("").name())
         .AccentColor => ("accent", usual_accent().name())
@@ -135,7 +138,7 @@ pub fn Setting.saved_as(s: Setting) -> (str, str) {
 pub fn Setting.control(s: Setting) -> Control {
     match s {
         .Language => .Choice(language_choices())
-        .Theme | .AccentColor | .GroundColor | .IconColor | .FileIcons | .PinMark | .WindowOpacity | .GroundOpacity | .DefaultManager => .Own
+        .Theme | .AccentColor | .GroundColor | .IconColor | .FileIcons | .PinMark | .WindowOpacity | .GroundOpacity | .DefaultManager | .ImportSystem => .Own
         .SidePeek => .Choice([(OFF, "Off"), ("250", "Immediately"), ("700", "After a short time")])
         .DragRule => .Choice([(DRAG_BY_DRIVE, "Same drive: move. Other drive: copy"), (DRAG_MOVES, "Always move"), (DRAG_COPIES, "Always copy")])
         .PreviewProgram => .Text(preview_hint())

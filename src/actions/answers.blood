@@ -81,6 +81,7 @@ pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Nat } {
             // It was not possible to follow the folder from the start before the drives and places arrived.
             if first { a.follow_folder() }
         }
+        .SystemRead { setup } => a.system_read(setup)
         .NetKinds { bits, letters } => a.net_kinds_known(bits, letters, mut c)
         .ConnectedBySystem { path } => a.system_connected(path, mut c)
         .Connected { ask, answer } => a.connect_answered(move ask, move answer, mut c)

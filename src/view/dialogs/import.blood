@@ -1,0 +1,63 @@
+/// The window that offers the folders, the tags and the settings of the file explorer of the system.
+namespace vein
+
+const IMPORT_W: f32 = 486.0
+
+/// The details of a part start below the words of its checkbox.
+const IMPORT_INDENT: f32 = CHECK_SIDE + 9.0
+
+priv fn import_dialog(mut v: ui.View<Msg>, a: App, f: ImportForm) {
+    let c = a.palette()
+    let title = ink(mut v, c.text, face(17.0, true))
+    let text = ink(mut v, c.muted, face(13.5, false))
+    let system = a.t(system_explorer())
+    v.text("t", if f.welcome { a.f("Welcome to {}", [app_name()]) } else { a.f("Import from {}", [system.clone()]) }, title)
+    let .Some(found) = f.found else {
+        v.text("b", a.f("The program reads the data from {}.", [system.clone()]), text)
+        dialog_buttons(mut v, a, [cancel_button("Cancel")])
+        return
+    }
+    if found.is_empty() {
+        v.text("b", a.f("There is nothing new to bring from {}.", [system.clone()]), text)
+        colorless_note(mut v, a, found)
+        dialog_buttons(mut v, a, [main_button("OK", .Do(.Escape))])
+        return
+    }
+    v.text("b", a.f("You can bring these items from {}. The program only reads them. It does not change the system.", [system]), text)
+    import_parts(mut v, a, f, found)
+    if f.welcome { v.text("later", a.t("You can also do this later in Settings > General."), text) }
+    dialog_buttons(mut v, a, [main_button("Import", .Import(.Go)), cancel_button(if f.welcome { "Not now" } else { "Cancel" })])
+}
+
+priv fn import_parts(mut v: ui.View<Msg>, a: App, f: ImportForm, found: SystemSetup) {
+    if !found.folders.is_empty() {
+        check_box(mut v, a, "folders", a.f("Folders for Favorites: {}", ["${found.folders.len()}"]), f.folders, .Import(.Toggle { part: .Folders }))
+        import_detail(mut v, a, "fd", std.text.join([base_name(q) for q in found.folders], ", "))
+    }
+    if !found.marks.is_empty() {
+        check_box(mut v, a, "tags", a.f("Color tags: {}", ["${found.marks.len()}"]), f.tags, .Import(.Toggle { part: .Tags }))
+        import_detail(mut v, a, "td", a.t("The files do not change."))
+    }
+    colorless_note(mut v, a, found)
+    if !found.options.is_empty() {
+        check_box(mut v, a, "options", a.f("Settings: {}", ["${found.options.len()}"]), f.options, .Import(.Toggle { part: .Options }))
+        for o in found.options { import_detail(mut v, a, o.key, a.option_words(o)) }
+    }
+}
+
+priv fn import_detail(mut v: ui.View<Msg>, a: App, key: str, text: str) {
+    v.row("row-$key", ui.Box { pad: ui.Insets { left: IMPORT_INDENT } }) { mut v => line(mut v, key, text, IMPORT_W - IMPORT_INDENT, a.palette().muted, face(12.5, false)) }
+}
+
+priv fn colorless_note(mut v: ui.View<Msg>, a: App, found: SystemSetup) {
+    if found.colorless == 0 { return }
+    let note = ink(mut v, a.palette().muted, face(12.5, false))
+    v.text("colorless", a.f("Files with tags that have no color: {}. The program cannot bring these tags.", ["${found.colorless}"]), note)
+}
+
+/// The name of a setting and the value that it gets, such as `Show hidden files: On`.
+priv fn App.option_words(a: App, o: SavedOption) -> str {
+    let name = if imported_setting(o.key) is .Some(s) { s.label() } else { "View" }
+    let value = if o.value == ON { "On" } else if o.value == OFF { "Off" } else { o.value.clone() }
+    "${a.t(name)}: ${a.t(value)}"
+}

@@ -17,4 +17,6 @@ pub enum Ask {
     Extract { archive: str, members: Vec<str>, field: ui.TextField }
     /// A folder of a different computer.
     Connect(ConnectForm)
+    /// What to bring from the file explorer of the system.
+    Import(ImportForm)
 }

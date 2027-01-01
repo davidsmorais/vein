@@ -299,6 +299,21 @@ Press Ctrl+, to open the settings. Each page shows a mark adjacent to the settin
 
 To change the language of the window, go to **Settings > General** and select it in **Language**. The writing rules of ASD-STE100 (Simplified Technical English) are the guide for the English texts. Equivalent rules for technical Spanish and technical Russian are the guide for the other texts. [Areat33](https://github.com/Areat33) wrote the first Russian translation. The texts do not have a certification.
 
+### 📥 Import from the system
+
+On Windows and macOS, VeinExplorer can bring your configuration from Windows Explorer or Finder. The first start shows a window that offers this. To do it later, click **Import...** in **Settings > General**.
+
+| System | Folders for the bookmarks | Color tags | Settings |
+|---|---|---|---|
+| Windows | The pinned folders of Quick access | Windows has no color tags | Hidden files, recent folders on Home, the question before a move to the Recycle Bin, and the current folder in the tree |
+| macOS | The folders in the sidebar of Finder | The seven colors of Finder | Hidden files, the warning before an extension changes, and the view |
+
+- The window shows only the items that VeinExplorer does not have. You select the parts to bring.
+- VeinExplorer only reads the system. It changes nothing in Windows, in macOS or in your files.
+- The import adds folders and tags, and removes none. The selected settings replace the settings of VeinExplorer.
+- VeinExplorer cannot bring a Finder tag that has no color. The window shows the number of these files.
+- The import makes a copy. If you change a tag in Finder later, do the import again.
+
 ### ⬆️ Updates
 
 When VeinExplorer starts, it finds the newest [release](https://github.com/davidsmorais/vein/releases).
@@ -407,6 +422,7 @@ Deleted files go to the Recycle Bin. If a drive has no Recycle Bin, such as a ne
 | `src/devices/` | The types of drive, their icons and their menu |
 | `src/network/` | The form that connects a network drive, its addresses and its errors |
 | `src/tags/` | Color tags: their state, menu and symbols |
+| `src/system_import/` | The import from Windows Explorer and Finder |
 | `src/home/` | The Home page |
 | `src/inspector/` | The details panel |
 | `src/settings/` | The settings panel, with a folder for each page |
@@ -417,14 +433,14 @@ Deleted files go to the Recycle Bin. If a drive has no Recycle Bin, such as a ne
 | `win/files/` | Lists, drives, copy, deletion and the Recycle Bin |
 | `win/desktop/` | Title bar, window size and position, clipboard, drag and drop, jump list and other programs |
 | `win/network/` | The connection of network drives and the password dialog |
-| `win/setup/` | The default file explorer and the updates |
+| `win/setup/` | The default file explorer, the updates and the configuration of Windows Explorer |
 | `posix/` | The code that Linux and macOS share |
 | `linux/` | The code for Linux only |
 | `mac/core/` | The code that the macOS files share, and the functions that are not available on macOS |
 | `mac/files/` | Drives, folder changes, copy, folder sizes and the Trash |
 | `mac/desktop/` | Title bar, menus, colors, clipboard, drag and drop, icons and other programs |
 | `mac/network/` | The connection of shared folders |
-| `mac/setup/` | Updates |
+| `mac/setup/` | Updates and the configuration of Finder |
 | `src/app/`, `src/main.blood` | The start, the main loop and the end of the program |
 | `win/dialog/` | The code of the small window, and the DLL that other programs load for the Open and Save dialogs |
 | `packaging/` | The files for the installers and packages of each system |

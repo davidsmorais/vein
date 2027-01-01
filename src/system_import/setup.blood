@@ -1,0 +1,48 @@
+/// What the user set up in the file explorer of the system, as the native side reads it.
+namespace vein
+
+pub struct SystemSetup {
+    /// The pinned folders of File Explorer, or the sidebar folders of Finder.
+    pub folders: Vec<str> = []
+    /// The color tags of the files, in the saved form of `Tags.marks`.
+    pub marks: Vec<str> = []
+    /// The number of files whose tags have no color. VeinExplorer has no tag for them.
+    pub colorless: u64 = 0
+    pub options: Vec<SavedOption> = []
+}
+
+/// This system has a file explorer that VeinExplorer can read.
+pub const CAN_IMPORT: bool = !std.os.linux()
+
+/// The name of the view of Finder, which is not one of our settings. See `App.use_view`.
+pub const VIEW_OPTION: str = "view"
+
+/// Reads the pairs from `vein_system_setup`: a kind and its value. Later versions can add kinds.
+pub fn read_setup(raw: [u8]) -> SystemSetup {
+    let parts = unpack_paths(raw, 0)
+    let out = SystemSetup {}
+    for i in 0..parts.len() / 2 {
+        let value = parts[i * 2 + 1].clone()
+        match parts[i * 2] {
+            "folder" => out.folders.push(move value)
+            "tag" => out.marks.push(move value)
+            "colorless" => out.colorless += 1
+            "option" => if read_option(value) is .Some(o) { out.options.push(move o) }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// An option as `key=value`.
+priv fn read_option(text: str) -> Option<SavedOption> {
+    let .Some(at) = (try text.find("=")).ok() else { return .None }
+    .Some(SavedOption { key: text[0..at].clone(), value: text[at + 1..text.len()].clone() })
+}
+
+/// Our setting for an option of the system.
+pub fn imported_setting(key: str) -> Option<Setting> {
+    let known: [Setting; 5] = [.HiddenFiles, .AskBin, .FollowFolder, .HomeRecent, .WarnExtension]
+    for s in known { if s.saved_as().0 == key { return .Some(s) } }
+    .None
+}

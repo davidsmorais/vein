@@ -1,4 +1,4 @@
-/// Small Windows tasks that can be slow: to ask for the drives, and to open files.
+/// Small tasks of the system that can be slow: to ask for the drives, to read its settings, and to open files.
 namespace vein
 
 /// `lang` is the language for the names of drives that have no label.
@@ -6,6 +6,7 @@ pub fn errand_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>, la
     while (try inbox.recv()).ok() is .Some(req) {
         match req {
             .Drives => tell(out, .Drives { drives: read_drives(lang_at(lang.load(.Acquire))), places: read_places() })
+            .ReadSystem => tell(out, .SystemRead { setup: read_setup(take_blob(Nat.system_setup())) })
             .Open { path } => {
                 let error = Nat.open(path, 0)
                 if error != 0 { tell(out, .Unopened { path: path.clone(), error }) }

@@ -93,7 +93,7 @@ priv fn post(mut a: App, l: Lanes) needs { Nat } {
             .Look { .. } | .Fetch { .. } | .Shot { .. } | .Pick { .. } | .Backdrop { .. } | .Shrink { .. } | .Jump { .. } => l.look.send(r.clone())
             .Inspect { .. } => l.inspect.send(r.clone())
             .Run(_) => l.jobs.send(r.clone())
-            .Drives | .Open { .. } | .Launch { .. } | .Message { .. } => l.errands.send(r.clone())
+            .Drives | .ReadSystem | .Open { .. } | .Launch { .. } | .Message { .. } => l.errands.send(r.clone())
             .Sizes { .. } => l.sizes.send(r.clone())
             .Icons { .. } => l.icons.send(r.clone())
             .NetKinds | .Connect(_) | .ConnectBySystem | .ForgetPassword(_) | .Disconnect { .. } => l.network.send(r.clone())

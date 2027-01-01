@@ -7,6 +7,10 @@ The version numbers obey [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- VeinExplorer can bring your configuration from Windows Explorer or Finder. The first start offers this, and **Settings > General** has a button for it. On Windows, it brings the pinned folders and the settings. On macOS, it also brings the color tags. It does not change the system.
+
 ## [0.5.0-alpha.4] - 2027-01-01
 
 ### Added

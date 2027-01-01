@@ -121,6 +121,7 @@ priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
             c.focus(focus_area())
         }
         .Network(m) => a.on_network(move m, mut c)
+        .Import(m) => a.on_import(m, mut c)
         .Paint { theme } => {
             a.theme = theme
             a.dirty = true
