@@ -1,4 +1,4 @@
-// Text, blobs, waking the window and the progress of copies.
+// Text, blobs, the wake of the window and the progress of copies.
 #include "posix.h"
 #include <errno.h>
 #include <limits.h>
@@ -11,16 +11,16 @@
 #include <time.h>
 #include <unistd.h>
 
-// Provided by Blood's `ui` package, linked into the same program.
+// The `ui` package of Blood supplies this function, linked into the same program.
 extern uint64_t blood_ui_post_event(uint64_t host, uint64_t kind, uint64_t mods, int64_t a, int64_t b);
 
 #define EV_HOTKEY 11u
-#define WAKE_ID 77 // in step with native.blood
+#define WAKE_ID 77 // must agree with native.blood
 #define WAKE_EVERY_MS 80u
 
 static uint64_t g_host;
 static atomic_int g_wake_pending;
-// `g_done` counts in halves of a byte: with checking on, a byte is half done once it is copied.
+// `g_done` counts in halves of a byte. When verification is on, a byte is half done after the copy.
 static atomic_uint_fast64_t g_done, g_last_wake;
 static atomic_uint g_rules;
 static atomic_int g_cancel;
@@ -78,7 +78,7 @@ uint64_t now_ms(void) {
     return (uint64_t)ts.tv_sec * 1000 + (uint64_t)ts.tv_nsec / 1000000;
 }
 
-// src/native/errors.blood goes by the numbers of Linux. Only these differ from one system to the other.
+// src/native/errors.blood uses the numbers of Linux. Only these numbers are different between the two systems.
 uint32_t error_code(int error) {
     switch (error) {
         case EAGAIN: return 11;
@@ -112,7 +112,7 @@ static void add_halves(uint64_t halves) {
 void add_done(uint64_t bytes) { add_halves(work_rule(RULE_VERIFY) ? bytes : 2 * bytes); }
 void add_checked(uint64_t bytes) { add_halves(bytes); }
 
-// Nothing was copied, so there is nothing to check either: the file counts whole. A folder counts nothing.
+// The system copied no bytes, so there is nothing to verify. The file counts as complete. A folder counts as zero.
 void vein_progress_moved(const uint8_t *path, size_t n) {
     char *p = dup_range(path, n);
     struct stat st;
@@ -120,7 +120,7 @@ void vein_progress_moved(const uint8_t *path, size_t n) {
     free(p);
 }
 
-// The working directory as a blob (path plus its NUL), empty on failure.
+// The working directory as a blob (path plus its NUL). The blob is empty on failure.
 uint64_t vein_cwd(void) {
     char buf[PATH_MAX];
     Blob *b = blob_new();

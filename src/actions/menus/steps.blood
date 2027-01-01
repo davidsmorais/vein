@@ -1,22 +1,22 @@
-/// The menus behind the arrows of the path box: the folders beside the next step.
+/// The menus of the arrows of the path box. They show the folders next to the next step.
 namespace vein
 
-/// More than anyone looks through in a menu; the folder itself shows them all.
+/// A user does not read more folders than this in a menu. The folder itself shows all of them.
 const STEPS_MAX: u64 = 300
 
-/// The tallest such menu; the rest is reached with the wheel or the arrow keys.
+/// The maximum height of such a menu. The wheel or the arrow keys show the other entries.
 const STEPS_H: f32 = 440.0
 
 const STEPS_TOP: f32 = BAR_H - 8.0
 
-/// Opens the menu with the folders in `path`, at `x` below the bar. The Home page has the drives.
+/// Opens the menu with the folders in `path`, at `x` below the bar. For the Home page, it shows the drives.
 fn App.open_steps(mut a: App, path: str, x: f32) {
     a.look.state = .Off
     a.menu = .Some(Menu { cards: [a.steps_card(path, x)], lists: path.clone() })
     if !is_home(path) { a.peek(path) }
 }
 
-/// Fills the menu in once the folders of `path` are known.
+/// Fills the menu when the folders of `path` are known.
 fn App.steps_known(mut a: App, path: str) {
     let .Some(m) = a.menu else { return }
     if m.lists != path { return }
@@ -24,7 +24,7 @@ fn App.steps_known(mut a: App, path: str) {
     a.menuing() { mut m => m.cards = [fresh.clone()] }
 }
 
-/// The card, always below the bar and scrolled to the ticked entry.
+/// The card, which is always below the bar. It scrolls to the entry with the check mark.
 priv fn App.steps_card(a: App, path: str, x: f32) -> Card {
     let k = a.card(a.step_items(path), x, STEPS_TOP)
     k.y = STEPS_TOP
@@ -38,12 +38,12 @@ priv fn App.step_items(a: App, path: str) -> Vec<MenuItem> {
     let folders = a.subfolders(path)
     if folders.is_empty() {
         let waiting = if a.peeks.get_view_str(path) is .Some(k) { k.waiting } else { true }
-        return [.Do(Act { label: a.t(if waiting { "Loading..." } else { "No folders here" }), deed: .Go(path.clone()), on: false })]
+        return [.Do(Act { label: a.t(if waiting { "Please wait..." } else { "There are no folders here" }), deed: .Go(path.clone()), on: false })]
     }
     [a.step_entry(folders[i].name, folders[i].path) for i in 0..std.num.min(folders.len(), STEPS_MAX)]
 }
 
-/// An entry that opens a folder. The one on the way to the folder on show is ticked.
+/// An entry that opens a folder. The folder that is in the path of the current folder has a check mark.
 priv fn App.step_entry(a: App, name: str, path: str) -> MenuItem {
     .Do(Act { label: name.clone(), deed: .Go(path.clone()), glyph: .Some(.Folder), ticked: is_within(a.tab(a.focus).path, path) })
 }

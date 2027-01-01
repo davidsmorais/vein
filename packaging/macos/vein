@@ -1,12 +1,12 @@
 #!/bin/sh
-# The `vein` command on a Mac: opens folders in VeinExplorer and gives the terminal back.
+# The `vein` command on a Mac. It opens folders in VeinExplorer and does not block the terminal.
 app=$(cd "$(dirname "$0")/../../.." && pwd)
 
 case "${1:-}" in
   -*) exec "$app/Contents/MacOS/VeinExplorer" "$@" ;;
 esac
 
-# The program starts in another folder, so it needs whole paths.
+# The program starts in a different folder, so it must have full paths.
 for folder in "$@"; do
   shift
   if [ -d "$folder" ]; then folder=$(cd "$folder" && pwd); fi
@@ -16,5 +16,5 @@ for folder in "$@"; do
   esac
 done
 
-# A new start each time: it gives the folders to the window that is already open, if there is one.
+# Start a new process each time. If a window is already open, the new process gives the folders to it.
 exec open -n -a "$app" --args "$@"

@@ -4,7 +4,7 @@ namespace vein
 priv fn general_groups() -> Vec<SettingGroup> {
     [SettingGroup { rows: [
         SettingRow { id: .Language, label: "Language", glyph: .Globe }
-        SettingRow { id: .RestoreTabs, label: "Continue where I left off", note: "Open the tabs of the last time. Off: start with a new tab.", glyph: .Clock }
+        SettingRow { id: .RestoreTabs, label: "Open the tabs of the last session", note: "Off: the program starts with a new tab.", glyph: .Clock }
     ] }]
 }
 

@@ -1,4 +1,4 @@
-// Reading folders, and what is at a path.
+// Reads folders, and the data of the item at a path.
 #include "posix.h"
 #include <dirent.h>
 #include <errno.h>
@@ -8,7 +8,7 @@
 
 #ifdef __APPLE__
 #define MODIFIED(st) ((st).st_mtimespec)
-// A program of macOS is a folder that people know as one file: it opens, and is not looked into.
+// A program of macOS is a folder that users know as one file. It opens as a program, not as a folder.
 static bool is_program(const char *name) {
     size_t n = strlen(name);
     return n > 4 && !strcasecmp(name + n - 4, ".app");
@@ -18,7 +18,7 @@ static bool is_program(const char *name) {
 static bool is_program(const char *name) { (void)name; return false; }
 #endif
 
-// One record: u8 flags (1 dir, 2 hidden, 4 link), u64 size, i64 unix ns, u32 name length, name. Nothing for a file that is gone.
+// One record: u8 flags (1 dir, 2 hidden, 4 link), u64 size, i64 unix ns, u32 name length, name. There is no record for a file that does not exist.
 static void put_record(Blob *b, const char *full, const char *name) {
     struct stat own, led;
     if (lstat(full, &own) != 0) return;
@@ -53,7 +53,7 @@ uint64_t vein_list(const uint8_t *path, size_t n, uint32_t *err) {
     return (uint64_t)(uintptr_t)b;
 }
 
-// Reading a folder in steps. Here it is all done in the first one.
+// Reads a folder in steps. On these systems, the first step does all the work.
 typedef struct Listing { uint64_t blob; uint32_t err; } Listing;
 
 uint64_t vein_list_begin(const uint8_t *path, size_t n) {
@@ -61,7 +61,7 @@ uint64_t vein_list_begin(const uint8_t *path, size_t n) {
     if (l) l->blob = vein_list(path, n, &l->err);
     return (uint64_t)(uintptr_t)l;
 }
-// The records of files named by their whole paths, without those that are gone.
+// The records of files identified by their full paths. Files that do not exist have no record.
 uint64_t vein_list_these(const uint8_t *list, size_t n) {
     Listing *l = calloc(1, sizeof *l);
     Blob *b = blob_new();

@@ -2,7 +2,7 @@
 pkgname=vein-bin
 pkgver=0.3.0
 pkgrel=1
-pkgdesc="Omavein — a blood-themed file explorer for Omarchy (binary release)"
+pkgdesc="Omavein is a file explorer with a blood theme for Omarchy (binary release)"
 arch=('x86_64')
 url="https://github.com/davidsmorais/vein"
 license=('unknown')

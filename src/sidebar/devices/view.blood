@@ -1,4 +1,4 @@
-/// Drawing drives and the folders below them.
+/// To draw drives and the folders below them.
 namespace vein
 
 priv fn drive_row(mut v: ui.View<Msg>, a: App, r: SideRow, ix: u64, used: f32, open: bool) {

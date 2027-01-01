@@ -1,33 +1,33 @@
-// What the files that connect network drives share.
+// The declarations that the files for network drives share.
 #pragma once
 #include "../core/vein_win.h"
 
 #define NET_TEXT 2048
 
-// In step with `NetKind` in src/network/address.blood.
+// Must be the same as `NetKind` in src/network/address.blood.
 enum { NET_SHARE, NET_SSH, NET_DAV, NET_FTP };
 
-// Beside the bits of the kinds: this computer can keep passwords.
+// An added bit, next to the bits of the types: this computer can keep passwords.
 #define NET_KEEPS_PASSWORDS 256u
 
 typedef struct NetAsk {
     int kind;
-    unsigned port; // 0 for the usual one
+    unsigned port; // 0 for the default port
     wchar_t host[256], user[128], path[1024];
-    wchar_t trusted[NET_TEXT];          // the fingerprints the user has agreed to
-    wchar_t letter;                     // the drive to use, or 0 for a shared folder without one
-    wchar_t password[512];              // as typed, or the one of the key file; empty for the one Windows keeps
+    wchar_t trusted[NET_TEXT];          // the fingerprints that the user agreed to
+    wchar_t letter;                     // the drive to use, or 0 for a shared folder without a drive
+    wchar_t password[512];              // the typed password, or that of the key file. Empty to use the one that Windows keeps
     wchar_t key_file[MAX_PATH];
     bool remember;
 } NetAsk;
 
-// In step with `net_connect` in src/workers/network_lane.blood.
+// Must be the same as `net_connect` in src/workers/network_lane.blood.
 enum { NET_READY, NET_STOPPED, NET_STRANGER, NET_REFUSED };
 
 typedef struct NetAnswer {
     uint32_t outcome;
-    uint32_t code;          // why Windows refused, or 0
-    wchar_t text[NET_TEXT]; // the drive, the fingerprints of a stranger, or what went wrong
+    uint32_t code;          // the reason why Windows refused, or 0
+    wchar_t text[NET_TEXT]; // the drive, the fingerprints of an unknown server, or the error text
 } NetAnswer;
 
 // connect.c

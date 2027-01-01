@@ -16,25 +16,25 @@ pub fn SettingsTab.name(t: SettingsTab) -> str {
         .General => "General"
         .Appearance => "Appearance"
         .Background => "Background"
-        .Browsing => "Browsing"
+        .Browsing => "Folder view"
         .Tabs => "Tabs and windows"
         .Sidebar => "Sidebar and Home"
         .Operations => "File operations"
         .Search => "Search"
-        .Menus => "Context menu"
+        .Menus => "Right-click menu"
         .Shortcuts => "Keyboard shortcuts"
         .Integration => "Integration"
         .About => "About and updates"
     }
 }
 
-/// Settings that belong together, below a name of their own. The first group of a page may have none.
+/// Settings that belong together, below a group name. The first group of a page can have no name.
 pub struct SettingGroup {
     pub title: str = ""
     pub rows: Vec<SettingRow>
 }
 
-/// What a page offers on this system.
+/// The settings that a page offers on this system.
 pub fn SettingsTab.groups(t: SettingsTab) -> Vec<SettingGroup> {
     match t {
         .General => general_groups()
@@ -47,7 +47,7 @@ pub fn SettingsTab.groups(t: SettingsTab) -> Vec<SettingGroup> {
         .Menus => menu_groups()
         .Integration => integration_groups()
         .About => about_groups()
-        // These two are drawn by themselves.
+        // These two pages draw their own contents.
         .Background | .Shortcuts => []
     }
 }

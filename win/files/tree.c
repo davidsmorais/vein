@@ -1,5 +1,5 @@
-// Walking folders on several threads at once. Folders and batches of files are items on one stack;
-// a folder is left when the last thing below it is done.
+// Walks folders on several threads at the same time. Folders and batches of files are items on one
+// stack. The walk leaves a folder when the last item below it is done.
 #include "tree.h"
 #include <winioctl.h>
 #include <stdlib.h>
@@ -71,7 +71,7 @@ static void finish(Tree *t) {
     if (last) WakeAllConditionVariable(&t->more);
 }
 
-// One thing below `d` is done. The last one leaves the folder, and then its parent, and so on.
+// One item below `d` is done. After the last item, the walk leaves the folder, then its parent, and so on.
 static void settle(Tree *t, TreeDir *d) {
     while (d && InterlockedDecrement(&d->pending) == 0) {
         if (t->job->leave && !stopped(t)) {
@@ -144,12 +144,12 @@ static void read_folder(Tree *t, TreeDir *d) {
     TreeItem *batch = NULL;
     do {
         if (fd.cFileName[0] == L'.' && (!fd.cFileName[1] || (fd.cFileName[1] == L'.' && !fd.cFileName[2]))) continue;
-        // A link is a file here, so nothing outside the tree is ever walked into.
+        // A link is a file here, so the walk never goes out of the tree.
         bool walk = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && !(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT);
         if (!walk) add_file(t, d, &batch, &fd);
         else {
             TreeItem *item = dir_item(d, d->src, d->dst, fd.cFileName);
-            // The folder counts for the one above it until it has been left.
+            // The folder counts as an item of its parent until the walk leaves it.
             if (item) {
                 InterlockedIncrement(&d->pending);
                 push(t, item);
@@ -203,7 +203,7 @@ void tree_walk(Tree *t, const wchar_t *src, const wchar_t *dst, unsigned threads
     for (unsigned i = 0; i < n; i++) CloseHandle(all[i]);
 }
 
-// A disk with moving parts gets slower with every extra thread; a solid state one gets faster.
+// A hard disk becomes slower with each added thread. A solid state drive becomes faster.
 unsigned tree_threads(const wchar_t *path) {
     if (drive_is_remote(path)) return 4;
     if (!wcsncmp(path, L"\\\\?\\", 4)) path += 4;
@@ -226,7 +226,7 @@ static uint32_t add_size(Tree *t, TreeDir *d, const wchar_t *name, uint64_t size
     return 0;
 }
 
-// Total bytes of the files below `path`, or of the file itself. Links count for nothing.
+// The total bytes of the files below `path`, or of the file itself. Links count as zero.
 uint64_t tree_size(const wchar_t *path, volatile LONG *stop) {
     WIN32_FILE_ATTRIBUTE_DATA a;
     if (!GetFileAttributesExW(path, GetFileExInfoStandard, &a)) return 0;

@@ -1,4 +1,4 @@
-// Shared folders of other computers, which Windows connects by itself and asks a password for.
+// Shared folders of other computers. Windows itself connects them and asks for their password.
 #include "network.h"
 #include <winnetwk.h>
 #include <winsvc.h>
@@ -8,7 +8,7 @@
 #define CLOSE_TRIES 5
 #define CLOSE_STEP_MS 200
 
-// Whether the service behind shared folders is running.
+// True if the Windows service for shared folders operates.
 bool shares_here(void) {
     SC_HANDLE manager = OpenSCManagerW(NULL, NULL, SC_MANAGER_CONNECT);
     SC_HANDLE service = manager ? OpenServiceW(manager, L"LanmanWorkstation", SERVICE_QUERY_STATUS) : NULL;
@@ -24,10 +24,10 @@ void share_connect(const NetAsk *ask, NetAnswer *answer) {
     swprintf(remote, 1300, L"\\\\%ls\\%ls", ask->host, ask->path);
     for (wchar_t *p = remote; *p; p++) if (*p == L'/') *p = L'\\';
     NETRESOURCEW share = {.dwType = RESOURCETYPE_DISK, .lpLocalName = ask->letter ? local : NULL, .lpRemoteName = remote};
-    // Windows asks for what is missing, and is left out of it once a password was typed: the
-    // dialog says itself that it was wrong.
+    // Windows asks the user for missing data. After the user types a password, the code does
+    // not let Windows ask, because our dialog itself tells that the password was wrong.
     DWORD flags = ask->password[0] ? 0 : CONNECT_INTERACTIVE;
-    // It also brings the drive back at the next sign-in, as it does for those it connects itself.
+    // Windows also connects the drive again at the next sign-in, as it does for the drives that it connects itself.
     if (ask->letter) flags |= CONNECT_UPDATE_PROFILE;
     DWORD err = WNetAddConnection3W(g_hwnd, &share, ask->password[0] ? ask->password : NULL, ask->user[0] ? ask->user : NULL, flags);
     if (err == ERROR_CANCELLED) { answer->outcome = NET_STOPPED; return; }
@@ -36,7 +36,7 @@ void share_connect(const NetAsk *ask, NetAnswer *answer) {
     if (ask->letter) swprintf(answer->text, NET_TEXT, L"%ls\\", local); else wcscpy_s(answer->text, NET_TEXT, remote);
 }
 
-// The dialog Windows has for connecting a shared folder. Answers the root of the new drive, or nothing.
+// The Windows dialog to connect a shared folder. Returns the root of the new drive, or an empty blob.
 uint64_t vein_net_dialog(void) {
     NETRESOURCEW share = {.dwType = RESOURCETYPE_DISK};
     CONNECTDLGSTRUCTW how = {.cbStructure = sizeof how, .hwndOwner = g_hwnd, .lpConnRes = &share, .dwFlags = CONNDLG_PERSIST};
@@ -76,18 +76,18 @@ void share_list(Blob *b) {
     free(found);
 }
 
-// `name` is a drive like `Z:`, or the address of a folder that has none.
+// `name` is a drive such as `Z:`, or the address of a folder without a drive.
 uint32_t share_end(const wchar_t *name) {
     wchar_t local[1300];
     wcsncpy_s(local, 1300, name, _TRUNCATE);
     DWORD err = ERROR_OPEN_FILES;
-    // The folders this window was showing take a moment to close.
+    // The folders that this window showed take a moment to close.
     for (int i = 0; i < CLOSE_TRIES && (err == ERROR_OPEN_FILES || err == ERROR_DEVICE_IN_USE); i++) {
         if (i) Sleep(CLOSE_STEP_MS);
         err = WNetCancelConnection2W(local, CONNECT_UPDATE_PROFILE, FALSE);
     }
     if (err == ERROR_OPEN_FILES || err == ERROR_DEVICE_IN_USE) {
-        // Another program is in there, so Windows asks whether to go on all the same.
+        // Another program uses the drive, so Windows asks the user if it must continue.
         DISCDLGSTRUCTW question = {.cbStructure = sizeof question, .hwndOwner = g_hwnd, .lpLocalName = local, .dwFlags = DISC_UPDATE_PROFILE};
         err = WNetDisconnectDialog1W(&question);
         if (err == (DWORD)-1) err = ERROR_CANCELLED;

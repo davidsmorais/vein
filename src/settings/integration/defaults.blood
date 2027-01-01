@@ -1,9 +1,10 @@
-/// Becoming the default file manager, and handing that back.
+/// To become the default file manager, and to give that function back to Windows.
 namespace vein
 
-/// Makes VeinExplorer the default file manager in one go, or hands everything back: folders, Win+E,
-/// Open and Save dialogs when this build carries them, and `vein` on the user's PATH so that
-/// `vein .` opens the folder the terminal is in. The switches below stay for picking one part.
+/// Makes VeinExplorer the default file manager in one step, or gives everything back to Windows. This
+/// includes folders, Win+E, and the Open and Save dialogs if this build contains them. It also puts
+/// `vein` on the PATH of the user, so that `vein .` opens the folder of the terminal. The switches
+/// below stay, to choose only one part.
 fn App.make_default_manager(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
     let on = (a.defaults & DEFAULT_FOLDERS) == 0
     let flag: u32 = if on { 1 } else { 0 }
@@ -11,7 +12,7 @@ fn App.make_default_manager(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
     if (a.defaults & DEFAULT_BUILT_IN) != 0 { parts.push(DEFAULT_DIALOGS) }
     let err: u32 = 0
     for which in parts {
-        // Taking over stops at the first problem; handing back gives back all it can.
+        // To become the default stops at the first problem. To give back continues, and gives back all that it can.
         if on && err != 0 { break }
         let e = Nat.default_set(which, flag)
         if err == 0 { err = e }
@@ -22,26 +23,26 @@ fn App.make_default_manager(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
     }
     a.defaults = Nat.default_state()
     if err != 0 { a.default_failed(err, mut c) }
-    else if on { a.say("VeinExplorer is now your default file manager. Open a new terminal to use `vein .` there.", false, mut c) }
+    else if on { a.say("VeinExplorer is now your default file manager. To use `vein .`, open a new terminal.", false, mut c) }
     else { a.say("Windows Explorer is the default file manager again.", false, mut c) }
 }
 
-/// Flips one of the `DEFAULT_` switches.
+/// Changes one of the `DEFAULT_` switches to its opposite value.
 fn App.make_default(mut a: App, which: u32, mut c: ui.Cmds<Msg>) needs { Nat } {
     let err = Nat.default_set(which, if (a.defaults & which) == 0 { 1 } else { 0 })
     a.defaults = Nat.default_state()
     if err != 0 { a.default_failed(err, mut c) }
 }
 
-/// Puts `vein` in the terminals of the user, or takes it out.
+/// Adds `vein` to the terminals of the user, or removes it.
 fn App.make_command(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
     let on = (a.defaults & DEFAULT_CLI) == 0
     let err = Nat.cli_set(if on { 1 } else { 0 })
     a.defaults = Nat.default_state()
-    if err != 0 { a.default_failed(err, mut c) } else if on { a.say("Open a new terminal to use `vein .` there.", false, mut c) }
+    if err != 0 { a.default_failed(err, mut c) } else if on { a.say("To use `vein .`, open a new terminal.", false, mut c) }
 }
 
 priv fn App.default_failed(mut a: App, err: u32, mut c: ui.Cmds<Msg>) {
-    let why = if err == ERR_NOT_SUPPORTED { a.t("This build has no file dialog in it. Build it with tools/build.ps1.") } else { a.f("Couldn't change the default: {}", [a.error(err)]) }
+    let why = if err == ERR_NOT_SUPPORTED { a.t("This build does not contain the file dialogs. Build the program with tools/build.ps1.") } else { a.f("Cannot change the default program: {}", [a.error(err)]) }
     a.say(why, true, mut c)
 }

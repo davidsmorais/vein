@@ -1,9 +1,9 @@
-// How much a folder holds. The walk runs on a thread of its own, so that a drive that stops
-// answering can be left behind.
+// The size of the contents of a folder. The walk has its own thread, so that the code can stop
+// its wait for a drive that does not answer.
 #include "tree.h"
 #include <stdlib.h>
 
-// What `vein_folder_size` answers instead of a size, in step with src/workers/size_lane.blood.
+// The values that `vein_folder_size` returns when it has no size. They must be the same as in src/workers/size_lane.blood.
 #define SIZE_UNKNOWN UINT64_MAX
 #define SIZE_STOPPED (UINT64_MAX - 1)
 
@@ -13,7 +13,7 @@ typedef struct {
     wchar_t *path;
     HANDLE done;
     volatile LONG stop;
-    volatile LONG holders; // the walk and the one waiting for it
+    volatile LONG holders; // the walk and the caller that waits for it
     uint64_t bytes;
 } Sizing;
 
@@ -29,7 +29,7 @@ static void let_go(Sizing *s) {
 static DWORD WINAPI measure(void *arg) {
     Sizing *s = arg;
     DWORD attrs = GetFileAttributesW(s->path);
-    // Links and online folders hold nothing of their own here.
+    // Links and online folders count as empty here.
     bool own = attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_REPARSE_POINT);
     s->bytes = own ? tree_size(s->path, &s->stop) : SIZE_UNKNOWN;
     SetEvent(s->done);
@@ -37,13 +37,13 @@ static DWORD WINAPI measure(void *arg) {
     return 0;
 }
 
-// The turn to hand to `vein_folder_size`. Ask for it before looking at what there is to do.
+// The turn to give to `vein_folder_size`. Get it before you look for work to do.
 uint32_t vein_size_turn(void) { return (uint32_t)InterlockedCompareExchange(&turn, 0, 0); }
 
-// Ends the size being worked out, and any other of this turn.
+// Stops the current size calculation, and all others of this turn.
 void vein_size_stop(void) { InterlockedIncrement(&turn); }
 
-// Bytes in the files below `path`. Folders on the network are left alone: walking them is slow for everyone.
+// The number of bytes in the files below `path`. Does not walk network folders, because that is slow for all users.
 uint64_t vein_folder_size(const uint8_t *path, size_t n, uint32_t mine) {
     Sizing *s = calloc(1, sizeof *s);
     if (!s) return SIZE_UNKNOWN;

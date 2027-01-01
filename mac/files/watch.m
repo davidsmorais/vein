@@ -1,4 +1,4 @@
-// Telling the window when a folder on show changes, or a drive comes or goes.
+// Tells the window when a folder that it shows changes, or when a drive connects or disconnects.
 #import "../core/vein_mac.h"
 #include <CoreServices/CoreServices.h>
 #include <limits.h>
@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define SETTLE_SECONDS 0.15 // lets a burst settle into one refresh
+#define SETTLE_SECONDS 0.15 // groups many events into one refresh
 
 typedef struct Watch { FSEventStreamRef stream; char folder[PATH_MAX]; } Watch;
 
@@ -21,7 +21,7 @@ static void hit(uint32_t bits) {
 }
 uint32_t vein_watch_take(void) { return atomic_exchange(&g_hits, 0); }
 
-// macOS tells of everything below a folder. Only what lies right in it is on show.
+// macOS reports all changes below a folder. The window shows only the items directly in it.
 static bool is_on_show(const char *folder, const char *path) {
     size_t n = strlen(folder);
     if (strncmp(path, folder, n)) return false;
@@ -39,7 +39,7 @@ static void on_events(ConstFSEventStreamRef stream, void *slot, size_t count, vo
         if ((flags[k] & lost) || is_on_show(g_watches[i].folder, ((char **)paths)[k])) { hit(1u << i); return; }
 }
 
-// Runs on the queue of the events, so none is being told meanwhile.
+// Runs on the queue of the events, so no event arrives at the same time.
 static void unwatch(Watch *w) {
     if (!w->stream) return;
     FSEventStreamStop(w->stream);
@@ -51,7 +51,7 @@ static void unwatch(Watch *w) {
 static void watch_folder(uint32_t slot, NSString *path) {
     Watch *w = &g_watches[slot];
     unwatch(w);
-    // Events come with the real path, without links.
+    // The events contain the real path, without links.
     if (!path.length || !realpath(path.fileSystemRepresentation, w->folder)) return;
     FSEventStreamContext ctx = {.info = (void *)(uintptr_t)slot};
     w->stream = FSEventStreamCreate(NULL, on_events, &ctx, (__bridge CFArrayRef)@[@(w->folder)], kFSEventStreamEventIdSinceNow, SETTLE_SECONDS,

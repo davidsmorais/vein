@@ -2,11 +2,11 @@
 # Package a built `omavein` binary as an AppImage.
 #
 # Usage: tools/build-appimage.sh [path-to-omavein] [output.AppImage]
-# The binary must be built to find libwgpu_native.so next to it
-# (rpath $ORIGIN/../lib — see .github/workflows/arch.yml and install.sh).
-# Only libwgpu_native is bundled; the rest (wayland, xcb, xkbcommon,
-# harfbuzz, freetype, fontconfig, dbus) are expected from the host,
-# which an Omarchy/Arch system provides.
+# Build the binary so that it finds libwgpu_native.so near it
+# (rpath $ORIGIN/../lib, see .github/workflows/arch.yml and install.sh).
+# The AppImage contains only libwgpu_native. The other libraries (wayland, xcb, xkbcommon,
+# harfbuzz, freetype, fontconfig, dbus) must be on the host.
+# An Omarchy/Arch system has them.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -18,8 +18,8 @@ WGPU_LIB="${WGPU_LIB:-}"
 for cand in /usr/local/lib/libwgpu_native.so "$HOME/.local/wgpu-native/lib/libwgpu_native.so"; do
   if [ -z "$WGPU_LIB" ] && [ -f "$cand" ]; then WGPU_LIB="$cand"; fi
 done
-[ -n "$WGPU_LIB" ] && [ -f "$WGPU_LIB" ] || { echo "error: libwgpu_native.so not found (set WGPU_LIB)" >&2; exit 1; }
-[ -x "$BIN" ] || { echo "error: binary not found or not executable: $BIN" >&2; exit 1; }
+[ -n "$WGPU_LIB" ] && [ -f "$WGPU_LIB" ] || { echo "error: cannot find libwgpu_native.so. Set WGPU_LIB" >&2; exit 1; }
+[ -x "$BIN" ] || { echo "error: cannot find the program, or it is not executable: $BIN" >&2; exit 1; }
 
 WORK="$(mktemp -d)"
 APPDIR="$WORK/Omavein.AppDir"
@@ -44,7 +44,7 @@ chmod +x "$APPDIR/AppRun" "$APPDIR/usr/bin/omavein"
 mkdir -p build
 TOOL="build/appimagetool-$ARCH.AppImage"
 if [ ! -x "$TOOL" ]; then
-  echo "Downloading appimagetool..."
+  echo "Download of appimagetool in progress..."
   curl -fsSL -o "$TOOL" "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$ARCH.AppImage"
   chmod +x "$TOOL"
 fi

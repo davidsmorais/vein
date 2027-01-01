@@ -1,11 +1,11 @@
 /// The small pictures that other programs give their entries.
 namespace vein
 
-/// The brightest that a picture drawn in black may get.
+/// The maximum brightness of a pixel in a picture that is drawn in black.
 const INK: u8 = 90
 
-/// A picture drawn only in black, as many are, takes the colour of the text, so that it also shows on a
-/// dark menu. Others are left as they are.
+/// If a picture is only black, as many are, it gets the color of the text, so that it also shows on a dark
+/// menu. Other pictures do not change.
 pub fn readable(p: Pixels, text: u32) -> Vec<u8> {
     let out = p.rgba.clone()
     let n = out.len() / 4

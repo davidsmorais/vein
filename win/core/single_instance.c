@@ -10,9 +10,9 @@
 
 #define INBOX_CLASS L"VeinExplorerInbox"
 #define INBOX_MAGIC 0x5645494Eu
-#define OPEN_MARK L"VeinExplorerOpen" // packaging/windows/setup.iss waits for it to be gone
+#define OPEN_MARK L"VeinExplorerOpen" // packaging/windows/setup.iss waits until it does not exist
 
-// Paths other launches handed over, NUL separated. Only touched on the window's thread.
+// The paths that other launches sent, with a NUL between them. Only the thread of the window uses them.
 static Blob g_inbox;
 static HWND g_inbox_hwnd;
 
@@ -34,12 +34,12 @@ static HWND inbox_find(void) { return FindWindowExW(HWND_MESSAGE, NULL, INBOX_CL
 
 uint32_t vein_running(void) { return inbox_find() != NULL; }
 
-// Gives a folder to the window that is already open. Returns 0 when there is none to take it.
+// Sends a folder to the window that is already open. Returns 0 if there is no window to receive it.
 uint32_t vein_hand_over(const uint8_t *path, size_t n) {
     HWND to = inbox_find();
     wchar_t *w = to ? widen(path, n) : NULL;
     if (!w) return 0;
-    // Relative paths only mean something in this process.
+    // Relative paths are correct only in this process.
     DWORD cap = GetFullPathNameW(w, 0, NULL, NULL);
     wchar_t *full = cap ? calloc(cap, sizeof(wchar_t)) : NULL;
     DWORD_PTR took = 0;
@@ -64,10 +64,10 @@ uint64_t vein_inbox_take(void) {
     return (uint64_t)(uintptr_t)b;
 }
 
-// Called once the main window is there: a window made earlier would fix the scaling mode before the
-// toolkit sets it.
+// Call this after the main window exists. An earlier window sets the scaling mode before the
+// toolkit can set it.
 void inbox_start(void) {
-    CreateMutexW(NULL, FALSE, OPEN_MARK); // every window has its own, and it goes with the program
+    CreateMutexW(NULL, FALSE, OPEN_MARK); // each window has its own, and Windows removes it when the program ends
     if (inbox_find()) return;
     WNDCLASSW wc = {.lpfnWndProc = inbox_proc, .hInstance = GetModuleHandleW(NULL), .lpszClassName = INBOX_CLASS};
     RegisterClassW(&wc);

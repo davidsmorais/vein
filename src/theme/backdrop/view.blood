@@ -1,10 +1,10 @@
-/// Drawing the picture behind the lists.
+/// Draws the picture behind the lists.
 namespace vein
 
-/// The list's own background, or nothing where a picture shows through.
+/// The background of the list, or nothing where a picture is visible through it.
 priv fn paper(a: App) -> ui.Color { if a.backdrop.on || a.bg_opacity < 100 { ui.Color.clear() } else { rgb(a.palette().bg) } }
 
-/// The picture behind the lists: the drop in the middle, or a chosen image filling the space.
+/// The picture behind the lists: the drop in the middle, or a selected image that fills the space.
 priv fn backdrop(mut v: ui.View<Msg>, a: App) {
     if !a.backdrop.on || a.backdrop.image.is_none() { return }
     let c = a.palette()

@@ -1,4 +1,4 @@
-/// Drawing a colour in the sidebar.
+/// To draw a color in the sidebar.
 namespace vein
 
 priv fn tag_row(mut v: ui.View<Msg>, a: App, r: SideRow, ix: u64, color: TagColor) {

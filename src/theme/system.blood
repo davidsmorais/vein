@@ -1,27 +1,28 @@
-/// The theme that looks as the programs of macOS do, with the colours the system gives them.
+/// The theme that looks the same as the programs of macOS, with the colors that the system gives.
 namespace vein
 
-/// How much of a chosen background colour goes into the greys of the system.
+/// The share of a selected background color in the grays of the system.
 const GROUND_SHARE: u32 = 12
 
-/// How much of the text colour sets the sidebar and the bars apart.
+/// The share of the text color that makes the sidebar and the bars look different from the lists.
 const SIDE_SHARE: u32 = 5
 
-/// Whether the window follows the look of the system in more than its colours: quiet tiles, tabs and
-/// boxes, rows in two tones and a selection in the accent colour.
+/// True if the window uses the look of the system for more than its colors. That look has quiet tiles,
+/// tabs and
+/// boxes, rows in two tones, and a selection in the accent color.
 pub fn App.is_native(a: App) -> bool { a.theme is .System }
 
-/// The colours of the system now, in the order of mac/desktop/system_colors.m, or nothing where it has none.
+/// The current colors of the system, in the order of mac/desktop/system_colors.m, or nothing if the system has none.
 fn system_palette() -> Option<Palette> needs { Nat } {
     let c: [u32; 9] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
     if Nat.system_colors(mut c) == 0 { return .None }
     let plain = Theme.System.palette()
-    // In the dark look both are the same, and the sidebar has to stand apart from the lists.
+    // In the dark look the two colors are the same, but the sidebar must look different from the lists.
     let surface = if c[1] == c[0] { mix(c[1], c[3], SIDE_SHARE) } else { c[1] }
     .Some(Palette { bg: c[0], surface, raised: surface, line: c[2], text: c[3], muted: c[4], accent: plain.accent, accent_hover: plain.accent_hover, picked: c[5], edge: c[5], hover: c[6], drop: c[6], row: .Some(c[7]), stripe: .Some(c[8]) })
 }
 
-/// The colours of the system with the user's accent and background over them.
+/// The colors of the system, with the accent color and the background of the user on top of them.
 fn App.native_palette(a: App) -> Palette {
     let p = a.system_look ?? Theme.System.palette()
     let light = p.is_light()
@@ -41,21 +42,21 @@ fn App.native_palette(a: App) -> Palette {
     p
 }
 
-/// What a row of a list is drawn with.
+/// The colors of a row of a list.
 pub struct RowLook {
     pub back: ui.Color
     pub text: u32
     pub muted: u32
 }
 
-/// How a selected row looks. While the keyboard is somewhere else, macOS shows the selection in grey.
+/// The colors of a selected row. When the keyboard focus is in a different place, macOS shows the selection in gray.
 fn App.picked_look(a: App, active: bool) -> RowLook {
     let c = a.palette()
     if c.row is .Some(back) && active && a.focused { return RowLook { back: rgb(back), text: c.on_accent, muted: mix(back, c.on_accent, 80) } }
     RowLook { back: rgb(c.picked), text: c.text, muted: c.muted }
 }
 
-/// How any other row looks. Every second one is a little darker where the system does so.
+/// The colors of all other rows. Each second row is a little darker if the system does this.
 fn App.plain_look(a: App, ix: u64) -> RowLook {
     let c = a.palette()
     let back = if c.stripe is .Some(stripe) && ix % 2 == 1 { rgb(stripe) } else { ui.Color.clear() }

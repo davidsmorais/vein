@@ -1,4 +1,4 @@
-/// What the window asks of the workers (`Req`) and what they answer (`Note`).
+/// The requests of the window to the workers (`Req`) and the answers of the workers (`Note`).
 namespace vein
 
 pub struct Place {
@@ -6,61 +6,61 @@ pub struct Place {
     pub path: str
     pub total: u64 = 0
     pub free: u64 = 0
-    /// Only known for drives, as is the next one.
+    /// Only drives have this value and the next one.
     pub kind: DriveKind = .Internal
-    /// It can be taken off this computer again.
+    /// The user can disconnect this drive from the computer.
     pub connected: bool = false
-    /// What is deleted there is gone at once.
+    /// The drive has no Recycle Bin, thus a delete operation there is permanent.
     pub no_bin: bool = false
 }
 
 pub enum Req {
     List { pane: u64, tab: u64, seq: u64, path: str }
-    /// The same for files from different folders, which leaves out those that are gone.
+    /// The same for files from different folders. The answer does not include files that do not exist now.
     ListThese { pane: u64, tab: u64, seq: u64, paths: Vec<str> }
     Find { pane: u64, tab: u64, seq: u64, root: str, needle: str, hidden: bool }
     Look { path: str, px: u64 }
-    /// A look inside a file for the panel at the right.
+    /// The contents of a file for the details panel.
     Inspect { path: str, px: u64 }
-    /// A folder that is shown beside the one in a tab.
+    /// A folder that the window shows adjacent to the folder of a tab.
     Peek { path: str }
-    /// How much these folders hold: instead of what the pane asked before, or besides it.
+    /// The size of these folders. This request replaces the previous request of the pane, or adds to it.
     Sizes { pane: u64, paths: Vec<str>, anew: bool }
-    /// The icons of these files, as other programs give them.
+    /// The icons of these files, as other programs show them.
     Icons { wanted: Vec<IconAsk> }
     Run(Job)
     Drives
-    /// Which kinds of network drive work here.
+    /// The kinds of network drive that operate on this computer.
     NetKinds
     Connect(NetAsk)
-    /// The same with the dialog that Windows has for it.
+    /// The same, with the dialog that Windows has for it.
     ConnectBySystem
-    /// Takes the password of a server off this computer.
+    /// Removes the password of a server from this computer.
     ForgetPassword(NetAsk)
     Disconnect { path: str }
-    /// Opens a file with the program it belongs to.
+    /// Opens a file with its default program.
     Open { path: str }
     /// Starts a program with its arguments.
     Launch { command: Vec<str> }
-    /// Sends a line of text to a program that listens, or starts `command` when nobody does.
+    /// Sends a line of text to a program that listens, or starts `command` if no program listens.
     Message { pipe: str, text: str, command: Vec<str> }
-    /// Lets the user choose a background picture.
+    /// Lets the user select a background picture.
     Pick { words: Vec<str> }
     Backdrop { path: str }
     /// A small copy of a picture, cut to that size.
     Shrink { path: str, w: u64, h: u64 }
     /// Downloads a picture for the picker.
     Fetch { url: str }
-    /// Saves a picture of the screen, or the one on the clipboard, for the picker.
+    /// Saves a picture of the screen, or the picture on the clipboard, for the picker.
     Shot { snip: bool }
-    /// Rebuilds the menu behind the taskbar button.
+    /// Makes the menu of the taskbar button again.
     Jump { favourites: Vec<str>, recent: Vec<str>, words: Vec<str> }
     /// Asks GitHub for the newest version.
     Check
     Install { version: str }
 }
 
-/// A decoded, already scaled preview.
+/// A preview that is already decoded and scaled.
 pub struct Pixels {
     pub w: u64
     pub h: u64
@@ -74,36 +74,36 @@ pub enum Note {
     Sized { sizes: Vec<FolderSize> }
     Seen { path: str, full_w: u64, full_h: u64, image: Pixels }
     Unseen { path: str }
-    /// An icon that was asked for, or nothing if that kind of file has none.
+    /// A requested icon, or nothing if that kind of file has none.
     IconFound { key: str, image: Option<Pixels> }
     Inspected { path: str, found: Glimpse }
     Picked { path: str }
-    /// A picture for the picker, or why there is none. With `use_it` it is the final choice.
+    /// A picture for the picker, or the reason that there is none. With `use_it`, it is the final selection.
     Brought { path: str, error: str, use_it: bool }
-    /// The user took this folder off the taskbar menu.
+    /// The user removed this folder from the taskbar menu.
     Unlisted { path: str }
     Backdrop { path: str, image: Option<Pixels> }
-    /// The background picture is not there any more.
+    /// The background picture does not exist now.
     BackdropGone { path: str }
     Shrunk { path: str, image: Pixels }
     Drives { drives: Vec<Place>, places: Vec<Place> }
-    /// As in `App.net_kinds` and `App.free_letters`.
+    /// The same as in `App.net_kinds` and `App.free_letters`.
     NetKinds { bits: u32, letters: Vec<str> }
     ConnectedBySystem { path: str }
     Connected { ask: NetAsk, answer: NetAnswer }
     Disconnected { path: str, error: u32 }
-    /// A file that could not be opened.
+    /// A file that Vein cannot open.
     Unopened { path: str, error: u32 }
     Began { total: u64 }
     Finished(Report)
-    /// The newest version, or why it is not known.
+    /// The newest version, or the reason that Vein does not know it.
     Checked { latest: str, error: str }
     Installed { version: str, error: str }
 }
 
 pub const MAX_HITS: u64 = 5000
 
-/// Hands `n` to the window. A closed channel means the window is going away.
+/// Sends `n` to the window. If the channel is closed, the window closes.
 priv fn tell(out: std.sync.Channel<Note>, move n: Note) needs { Nat } {
     let _ = out.send(move n)
     Nat.wake()

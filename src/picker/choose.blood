@@ -1,14 +1,14 @@
-/// Choosing, typing and pasting in the picker.
+/// To choose, type and paste in the picker.
 namespace vein
 
-/// Shows the selection's names in the box, unless nothing about it changed.
+/// Shows the names of the selection in the box, unless the selection is the same as before.
 pub fn App.pick_sync(mut a: App) {
     let (seen, typed) = if a.pick is .Some(k) { (k.seen.clone(), k.typed) } else { return }
     let chosen = a.tab(a.focus).chosen()
     let key = std.text.join(chosen, "|")
     if key == seen { return }
     let names = names_text([base_name(q) for q in chosen])
-    // A Save dialog keeps its name while folders are looked through, and takes that of one file.
+    // A Save dialog keeps its name when the user goes through folders, and uses the name of one selected file.
     let file = chosen.len() == 1 && if a.tab(a.focus).index_of(chosen[0]) is .Some(ix) { !a.tab(a.focus).at(ix).is_dir() } else { false }
     a.picking() { mut k =>
         k.seen = key.clone()
@@ -17,7 +17,7 @@ pub fn App.pick_sync(mut a: App) {
             if !key.is_empty() { k.typed = false }
             return
         }
-        // Leaving a folder must not wipe out what someone typed.
+        // When the user goes out of a folder, the typed text must stay.
         if !key.is_empty() || !typed {
             k.field.set(names)
             k.typed = false
@@ -25,31 +25,31 @@ pub fn App.pick_sync(mut a: App) {
     }
 }
 
-/// Gives the name box the keyboard when the first folder has opened.
+/// Gives the keyboard to the name box when the first folder opens.
 pub fn App.pick_begin(mut a: App, mut c: ui.Cmds<Msg>) {
     let begun = if a.pick is .Some(k) { k.begun } else { true }
     if begun { return }
     a.picking() { mut k =>
         k.begun = true
-        // Typing replaces the name that was offered.
+        // The text that the user types replaces the offered name.
         k.field.select(0, k.field.value.len())
     }
     c.focus(focus_pick())
 }
 
-/// Puts text in the box as if it had been typed.
+/// Puts text in the box as if the user typed it.
 pub fn App.pick_type(mut a: App, text: str) { a.picking() { mut k =>
     k.field.set(text)
     k.typed = true
     k.busy = ""
 } }
 
-/// Pastes text into the box over its selection.
+/// Pastes text into the box in place of its selected text.
 fn App.pick_insert(mut a: App, text: str) { a.picking() { mut k =>
     let old = k.field.value.clone()
     let from = std.num.min(std.num.min(k.field.selection.anchor, k.field.selection.caret), old.len())
     let to = std.num.min(std.num.max(k.field.selection.anchor, k.field.selection.caret), old.len())
-    // Names filled in from the selection are not worth keeping.
+    // Names that came from the selection are not necessary, thus the pasted text replaces them.
     let whole = !k.typed
     k.field.set(if whole { text.clone() } else { "${old[0..from]}$text${old[to..old.len()]}" })
     let end = if whole { text.len() } else { from + text.len() }
@@ -57,7 +57,7 @@ fn App.pick_insert(mut a: App, text: str) { a.picking() { mut k =>
     k.typed = true
 } }
 
-/// Saves under what is in the box, or walks into the folder that was selected after it was typed.
+/// Saves with the name in the box, or opens the folder that the user selected after the user typed.
 fn App.pick_save(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
     let (typed, text, offered) = if a.pick is .Some(k) { (k.typed, k.field.value.trim().clone(), k.offered.clone()) } else { return }
     let chosen = a.tab(a.focus).chosen()
@@ -71,7 +71,7 @@ fn App.pick_save(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
     }
     let paths = named_paths(text, a.tab(a.focus).path)
     if paths.len() != 1 || is_link(text) {
-        a.say("Type one file name", true, mut c)
+        a.say("Type only one file name", true, mut c)
         return
     }
     if (Nat.kind(paths[0]) & 2) != 0 {
@@ -86,21 +86,21 @@ fn App.pick_save(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
         return
     }
     if (Nat.kind(dir) & 2) == 0 {
-        a.say(a.f("Can't find the folder {}", [dir]), true, mut c)
+        a.say(a.f("Cannot find the folder {}", [dir]), true, mut c)
         return
     }
     let whole = if a.pick is .Some(k) { join(dir, k.full_name(name)) } else { "" }
     a.pick_save_to(whole, mut c)
 }
 
-/// Ends a Save dialog with `path`, asking first when that would write over something.
+/// Ends a Save dialog with `path`. Asks first if this would replace a file.
 pub fn App.pick_save_to(mut a: App, path: str, mut c: ui.Cmds<Msg>) needs { Nat } {
     let careful = if a.pick is .Some(k) { k.careful } else { false }
     let kind = Nat.kind(path)
     if (kind & 2) != 0 { a.say(a.f("{} is a folder", [base_name(path)]), true, mut c) } else if kind != 0 && careful { a.ask = .Over { path: path.clone() } } else { a.pick_end(PICK_DONE, [path.clone()]) }
 }
 
-/// Takes the choice: what is in the box if someone typed there, else the selection.
+/// Accepts the choice: the text in the box if the user typed there, or else the selection.
 pub fn App.pick_accept(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
     let (folders, many, typed, text, busy) = if a.pick is .Some(k) { (k.folders, k.many, k.typed, k.field.value.clone(), !k.busy.is_empty()) } else { return }
     if busy { return }
@@ -113,36 +113,36 @@ pub fn App.pick_accept(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
     if typed && !text.trim().is_empty() {
         if is_link(text) {
             if folders {
-                a.say("A link can't stand in for a folder", true, mut c)
+                a.say("You cannot use a link as a folder", true, mut c)
                 return
             }
             let url = text.trim().clone()
-            a.picking() { mut k => k.busy = "Downloading the picture..." }
+            a.picking() { mut k => k.busy = "Download of the picture in progress..." }
             a.reqs.push(.Fetch { url: move url })
             return
         }
         paths = named_paths(text, here)
     } else { paths = a.tab(a.focus).chosen() }
     if paths.is_empty() {
-        // With nothing selected, choosing a folder means the one that is open.
+        // If nothing is selected, the choice in a folder dialog is the open folder.
         if folders { a.pick_end(PICK_DONE, [here.clone()]) }
         return
     }
     if paths.len() > 1 && !many {
-        a.say(if folders { "Choose just one folder" } else { "Choose just one file" }, true, mut c)
+        a.say(if folders { "Select only one folder" } else { "Select only one file" }, true, mut c)
         return
     }
     let dirs: u64 = 0
     for q in paths {
         let kind = Nat.kind(q)
         if kind == 0 {
-            a.say(a.f("Can't find {}", [base_name(q)]), true, mut c)
+            a.say(a.f("Cannot find {}", [base_name(q)]), true, mut c)
             return
         }
         if (kind & 2) != 0 { dirs += 1 }
     }
     if folders {
-        if dirs == paths.len() { a.pick_end(PICK_DONE, paths) } else { a.say("Choose a folder, not a file", true, mut c) }
+        if dirs == paths.len() { a.pick_end(PICK_DONE, paths) } else { a.say("Select a folder, not a file", true, mut c) }
         return
     }
     if dirs == 0 {
@@ -153,12 +153,12 @@ pub fn App.pick_accept(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
             k.typed = false
         }
         a.go(a.focus, paths[0])
-    } else { a.say("Choose files only, without folders", true, mut c) }
+    } else { a.say("Select only files, not folders", true, mut c) }
 }
 
-/// Files, a picture or text from the clipboard, whichever it holds.
+/// Files, a picture or text from the clipboard, whichever it contains.
 fn App.pick_paste(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
-    // Only a dialog that opens files has a use for a picture.
+    // Only a dialog that opens files can use a picture.
     let folders = if a.pick is .Some(k) { k.folders || k.save } else { false }
     let files = Nat.clip_get()
     if files != 0 {
@@ -176,19 +176,19 @@ fn App.pick_paste(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
         // Only the first line can be a path or a link.
         a.pick_insert(text.lines()[0].trim())
         c.focus(focus_pick())
-    } else { a.say("There is nothing on the clipboard to use here", false, mut c) }
+    } else { a.say("The clipboard does not contain a file or a picture", false, mut c) }
 }
 
-/// Asks for a picture of the screen, or the one on the clipboard.
+/// Asks for a picture of the screen, or for the picture on the clipboard.
 fn App.bring(mut a: App, snip: bool) {
     let idle = if a.pick is .Some(k) { k.busy.is_empty() } else { false }
     if !idle { return }
     a.look.state = .Off
-    a.picking() { mut k => k.busy = if snip { "Taking a screenshot..." } else { "Saving the picture..." } }
+    a.picking() { mut k => k.busy = if snip { "Screenshot in progress..." } else { "The picture is not saved. Please wait..." } }
     a.reqs.push(.Shot { snip })
 }
 
-/// A picture arrived from a link, the clipboard or the screen, or `error` says why not.
+/// A picture arrived from a link, the clipboard or the screen, or `error` tells why it did not.
 pub fn App.brought(mut a: App, path: str, error: str, use_it: bool, mut c: ui.Cmds<Msg>) {
     a.picking() { mut k => k.busy = "" }
     if !error.is_empty() {
@@ -200,7 +200,7 @@ pub fn App.brought(mut a: App, path: str, error: str, use_it: bool, mut c: ui.Cm
         a.pick_end(PICK_DONE, [path.clone()])
         return
     }
-    // Shown first, so there is a chance to look at it.
+    // The pane shows the picture first, so that the user can look at it.
     if parent(path) is .Some(dir) {
         a.go(a.focus, dir)
         a.panes[a.focus].tabs[a.panes[a.focus].active].expect = [path.clone()]
@@ -209,7 +209,7 @@ pub fn App.brought(mut a: App, path: str, error: str, use_it: bool, mut c: ui.Cm
     c.focus(focus_pick())
 }
 
-/// Commands that mean something else in a picker. Answers whether this was one.
+/// Does the commands that have a different function in a picker. Returns true if `cmd` was one of them.
 pub fn App.pick_act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) -> bool needs { Nat } {
     match cmd {
         .Open => {
@@ -222,7 +222,7 @@ pub fn App.pick_act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) -> bo
         .PickWindows => a.pick_end(PICK_WINDOWS, [])
         .PickFilters => a.show_filters()
         .PickFilter { ix } => a.set_filter(ix)
-        // A picker is one pane, and its look is set in the main window.
+        // A picker has one pane, and the user sets its look in the main window.
         .Dual | .OtherPane | .Settings => {}
         _ => return false
     }

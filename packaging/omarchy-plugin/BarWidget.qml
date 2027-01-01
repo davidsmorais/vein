@@ -4,10 +4,11 @@ import Quickshell
 import qs.Commons
 import qs.Ui
 
-// Omavein bar widget + places popup, in the first-party pattern: a Panel
-// base (open/close lifecycle + IPC) whose button toggles a PopupCard
-// anchored to the bar. Each place launches the omavein binary; because the
-// binary hands folders to its running window, picks just add tabs there.
+// The Omavein bar widget and its popup of places, in the first-party pattern.
+// It is a Panel base (open/close lifecycle and IPC) with a button that shows or
+// hides a PopupCard attached to the bar. Each place starts the omavein binary.
+// Because the binary sends folders to its open window, each selection only adds a tab
+// there.
 Panel {
     id: root
     moduleName: "io.github.davidsmorais.omavein"
@@ -16,7 +17,7 @@ Panel {
     readonly property string home: Quickshell.env("HOME") || ""
     readonly property color foreground: bar ? bar.foreground : Color.foreground
 
-    // XDG user folders, falling back to the usual names under $HOME.
+    // The XDG user folders. If they are not set, the usual names below $HOME.
     function xdgDir(envName, fallback) {
         var v = Quickshell.env(envName);
         if (v) return v;
@@ -48,7 +49,7 @@ Panel {
         bar: root.bar
         text: "🩸"
         horizontalMargin: 8.5
-        tooltipText: "Omavein — file explorer"
+        tooltipText: "Omavein: file explorer"
 
         onPressed: function(code) {
             if (code === Qt.LeftButton)

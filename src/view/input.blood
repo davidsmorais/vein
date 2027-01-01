@@ -1,4 +1,4 @@
-/// Turning what the pointer and the keyboard do into messages.
+/// Changes the actions of the pointer and the keyboard into messages.
 namespace vein
 
 priv fn react(a: App, move e: ui.InputEvent) -> ui.Reply<Msg> {
@@ -14,16 +14,16 @@ priv fn react(a: App, move e: ui.InputEvent) -> ui.Reply<Msg> {
             }
             .Send(.Down { x, y, press, clicks, ctrl, shift })
         }
-        // Most moves change nothing, and a message means a redraw.
+        // Most moves change nothing, and each message makes the window draw again.
         .Move => if a.drag is .Idle && a.spot_at(x, y) == a.hover && a.at_side_edge(x, y) == a.side_near { .Pass } else { .Send(.Move { x, y, ctrl, shift }) }
-        // While files are dropped, macOS copies with Option and moves with Command.
+        // When the user drops files, macOS copies with Option and moves with Command.
         .Up { .. } => if std.os.macos() { .Send(.Up { x, y, ctrl: e.mods.opt, shift: e.mods.cmd || shift }) } else { .Send(.Up { x, y, ctrl, shift }) }
         .Cancel => .Send(.DragOff)
         .Leave => .Send(.Leave)
         // A touchpad already moves smoothly.
         .Wheel { dy, precise, .. } => if y <= BAR_H { .Pass } else if precise { .Send(.Wheel { x, y, dy }) } else { .Send(.Notch { x, y, dy }) }
         .Text { text } => .Send(.Text { text: text.clone(), ns: e.time_ns })
-        // The space bar is a key and not a text, unless an input method wrote it.
+        // The space bar is a key and not a text, but it is a text if an input method wrote it.
         .Key { key: .Space, .. } if !ctrl && !shift => .Send(.Text { text: " ", ns: e.time_ns })
         _ => .Pass
     }
@@ -31,7 +31,7 @@ priv fn react(a: App, move e: ui.InputEvent) -> ui.Reply<Msg> {
 
 priv fn keys(mut v: ui.View<Msg>, a: App) {
     v.key(.Hotkey { id: WAKE_HOTKEY }, ui.Mods {}, .Wake)
-    // An open menu or question owns the keyboard.
+    // An open menu or question gets all keys.
     if a.menu.is_some() || !(a.ask is .Nothing) { return }
     let none = ui.Mods {}
     let ctrl = ui.Mods { cmd: true }
@@ -45,7 +45,7 @@ priv fn keys(mut v: ui.View<Msg>, a: App) {
     let chords: [(u32, Cmd); 6] = [('f', .FindEverywhere), ('z', .Redo), ('n', .NewFolder), ('c', .CopyPath), ('b', .Sidebar), ('t', .Terminal)]
     for (ch, cmd) in chords { v.key(.Char { ch }, both, .Do(cmd)) }
     for i in 0..VIEWS { v.key(.Char { ch: '1' + i.to_u32() }, ctrl, .Do(.View { view: view_at(i) })) }
-    // This one is Ctrl on a Mac too.
+    // This key is also Ctrl on a Mac.
     v.key(.Tab, ui.Mods { cmd: !std.os.macos(), ctrl: std.os.macos() }, .Do(.NextTab))
     v.key(.Tab, ui.Mods { cmd: !std.os.macos(), ctrl: std.os.macos(), shift: true }, .Do(.PrevTab))
     v.key(.Delete, shift, .Do(.Erase))
@@ -65,7 +65,7 @@ priv fn keys(mut v: ui.View<Msg>, a: App) {
     if std.os.macos() { mac_bindings(mut v) }
 }
 
-/// The keys that people who use a Mac expect, in step with `mac_keys`.
+/// The keys that Mac users expect. They must agree with `mac_keys`.
 priv fn mac_bindings(mut v: ui.View<Msg>) {
     let cmd = ui.Mods { cmd: true }
     v.key(.Up, cmd, .Do(.Up))

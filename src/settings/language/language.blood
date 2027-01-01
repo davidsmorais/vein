@@ -1,4 +1,4 @@
-/// The language of the window. The code speaks English, and `App.t` turns its texts into the language chosen in Settings.
+/// The language of the window. The code is in English, and `App.t` translates its texts to the language that the user chose in Settings.
 namespace vein
 
 @derive(Copy, Eq)
@@ -10,7 +10,7 @@ pub fn lang_at(i: u64) -> Lang { if i == 1 { .Spanish } else { .English } }
 
 pub fn Lang.index(l: Lang) -> u64 { if l is .Spanish { 1 } else { 0 } }
 
-/// Every language is listed under its own name, so it can be found from any other.
+/// The list shows each language with its own name, so that a user of any other language can find it.
 pub fn Lang.name(l: Lang) -> str {
     match l {
         .English => "English"
@@ -18,7 +18,7 @@ pub fn Lang.name(l: Lang) -> str {
     }
 }
 
-/// The language a session was saved with. Unknown names mean English.
+/// The language in a saved session. An unknown name means English.
 pub fn lang_named(name: str) -> Lang { if name == Lang.Spanish.name() { .Spanish } else { .English } }
 
 /// `text` in language `l`. A text without a translation stays in English.
@@ -29,7 +29,7 @@ pub fn say_in(l: Lang, text: str) -> str {
     }
 }
 
-/// A sentence with gaps: each `{}` of the translated `text` takes the next of `parts`.
+/// A sentence with gaps. Each `{}` of the translated `text` gets the next of `parts`.
 pub fn fill_in(l: Lang, text: str, parts: [str]) -> str {
     let pieces = say_in(l, text).split("{}")
     let out = ""
@@ -51,11 +51,11 @@ pub fn App.f(a: App, text: str, parts: [str]) -> str { fill_in(a.lang, text, par
 
 pub fn App.count(a: App, n: u64, one: str, many: str) -> str { count_in(a.lang, n, one, many) }
 
-/// The keys of a command, named as on a keyboard in that language.
+/// The keys of a command, with their names on a keyboard of that language.
 pub fn App.keys(a: App, c: Cmd) -> str {
     if std.os.macos() { return mac_keys_text(c) }
     std.text.join([a.t(k) for k in c.keys().split("+")], "+")
 }
 
-/// `3 items`, the count most texts need.
+/// `3 items`, the count that most texts use.
 pub fn App.items(a: App, n: u64) -> str { a.count(n, "item", "items") }

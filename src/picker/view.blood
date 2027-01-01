@@ -1,7 +1,7 @@
-/// The strip under the lists of a picker.
+/// The strip below the lists of a picker.
 namespace vein
 
-/// The name box and the buttons under the lists of a picker.
+/// The name box and the buttons below the lists of a picker.
 priv fn pick_bar(mut v: ui.View<Msg>, a: App) {
     let .Some(k) = a.pick else { return }
     let c = a.palette()

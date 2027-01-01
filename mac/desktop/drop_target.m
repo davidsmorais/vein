@@ -1,8 +1,8 @@
-// Files dragged in from other programs.
+// Files that the user drags in from other programs.
 #import "../core/vein_mac.h"
 #import <objc/runtime.h>
 
-// In step with `App.dropped` in src/actions/inbox.blood.
+// Must agree with `App.dropped` in src/actions/inbox.blood.
 enum { NOTHING_NEW, HOVERING, LEFT, DROPPED };
 enum { LET_VEIN_CHOOSE, COPY, MOVE };
 
@@ -15,7 +15,7 @@ static NSArray<NSURL *> *files_of(id<NSDraggingInfo> drag) {
     return [drag.draggingPasteboard readObjectsForClasses:@[NSURL.class] options:@{NSPasteboardURLReadingFileURLsOnlyKey: @YES}];
 }
 
-// Option copies and Command moves, as everywhere in macOS.
+// Option copies and Command moves, as in all of macOS.
 static int32_t wanted_effect(void) {
     NSEventModifierFlags held = NSEvent.modifierFlags;
     return held & NSEventModifierFlagOption ? COPY : held & NSEventModifierFlagCommand ? MOVE : LET_VEIN_CHOOSE;
@@ -27,7 +27,7 @@ static void drop_at(NSView *view, id<NSDraggingInfo> drag, int32_t phase) {
     vein_wake();
 }
 
-// What the pointer shows. Vein itself copies or moves the files once they are dropped.
+// The effect that the pointer shows. Vein itself copies or moves the files after the user drops them.
 static NSDragOperation shown_effect(id<NSDraggingInfo> drag) {
     if (!g_allowed) return NSDragOperationNone;
     NSDragOperation can = drag.draggingSourceOperationMask;
@@ -69,7 +69,7 @@ uint64_t vein_drop_take(void) {
 }
 void vein_drop_allow(uint32_t ok) { g_allowed = ok; }
 
-// The view belongs to Blood and knows nothing of drops, so it is taught here.
+// The view belongs to Blood and cannot receive drops, so this code adds the methods to it.
 void drop_target_start(void) {
     NSView *view = main_view();
     if (!view) return;

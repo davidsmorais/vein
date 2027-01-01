@@ -1,4 +1,4 @@
-/// What the menu of each place offers.
+/// The entries that the menu of each place offers.
 namespace vein
 
 priv fn menu_for(a: App, spot: Spot) -> (Vec<MenuItem>, str) {
@@ -37,7 +37,7 @@ priv fn side_menu(a: App, path: str) -> Vec<MenuItem> {
         a.entry("Open in Terminal", .Terminal)
         a.entry("Open in ${system_explorer()}", .Explorer)
         .Line
-        if a.is_pinned(path) { a.entry("Unpin from Favourites", .Unpin) } else { a.entry("Pin to Favourites", .Pin) }
+        if a.is_pinned(path) { a.entry("Unpin from Favorites", .Unpin) } else { a.entry("Pin to Favorites", .Pin) }
         a.entry("Copy as path", .CopyPath)
     ]
     if a.is_on(.MenuTags) { items.push(a.tag_menu([path.clone()])) }
@@ -47,7 +47,7 @@ priv fn side_menu(a: App, path: str) -> Vec<MenuItem> {
     items
 }
 
-/// Something on the shelf.
+/// An item on the shelf.
 priv fn kept_menu(a: App) -> Vec<MenuItem> {
     [
         a.entry("Copy the shelf here", .ShelfCopy)
@@ -58,7 +58,7 @@ priv fn kept_menu(a: App) -> Vec<MenuItem> {
     ]
 }
 
-/// The Recycle Bin: something in it, or all of it.
+/// The Recycle Bin: an item in it, or all of it.
 priv fn bin_menu(a: App, picked: bool) -> Vec<MenuItem> {
     if picked {
         return [
@@ -80,7 +80,7 @@ priv fn bin_menu(a: App, picked: bool) -> Vec<MenuItem> {
     ]
 }
 
-/// Something inside a compressed folder.
+/// An item in a compressed folder.
 priv fn member_menu(a: App, e: Entry) -> Vec<MenuItem> {
     let items: Vec<MenuItem> = []
     if e.is_dir() { items.push(a.entry("Open", .Open)) }
@@ -106,7 +106,7 @@ priv fn archive_menu(a: App) -> Vec<MenuItem> {
     ]
 }
 
-/// Files and folders on disk.
+/// Files and folders on a drive.
 priv fn file_menu(a: App, t: Tab, e: Entry) -> Vec<MenuItem> {
     let one = t.picked.len() == 1
     let items = open_entries(a, e, one)
@@ -122,13 +122,13 @@ priv fn file_menu(a: App, t: Tab, e: Entry) -> Vec<MenuItem> {
     items.push(a.entry("Delete", .Trash))
     items.push(a.entry("Delete permanently", .Erase))
     items.push(.Line)
-    if e.is_dir() { items.push(a.entry("Pin to Favourites", .Pin)) }
+    if e.is_dir() { items.push(a.entry("Pin to Favorites", .Pin)) }
     items.push(a.entry_if(one, "Show in ${system_explorer()}", .Explorer))
     items.push(a.entry_if(one, "Properties", .Props))
     items
 }
 
-/// The ways to open `e`, or to unpack it.
+/// The ways to open `e`, or to extract it.
 priv fn open_entries(a: App, e: Entry, one: bool) -> Vec<MenuItem> {
     let items: Vec<MenuItem> = [a.entry("Open", .Open)]
     if e.is_dir() {
@@ -157,7 +157,7 @@ priv fn folder_menu(a: App, t: Tab) -> Vec<MenuItem> {
         .Line
         a.entry("Open in Terminal", .Terminal)
         a.entry("Open in ${system_explorer()}", .Explorer)
-        a.entry("Copy folder path", .CopyHere)
+        a.entry("Copy the folder path", .CopyHere)
         a.entry_if(!a.is_pinned(t.path), "Pin this folder", .Pin)
         a.entry("Properties", .Props)
     ]

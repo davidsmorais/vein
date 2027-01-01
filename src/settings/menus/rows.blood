@@ -1,4 +1,4 @@
-/// Settings, Context menu: what the menu of files and folders offers.
+/// Settings, Context menu: the contents of the menu of files and folders.
 namespace vein
 
 priv fn menu_groups() -> Vec<SettingGroup> {

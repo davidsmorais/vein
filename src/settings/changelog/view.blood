@@ -1,7 +1,7 @@
-/// What changed in each version, and the window a new version opens with.
+/// The changes in each version, and the window that a new version shows first.
 namespace vein
 
-/// What changed in one version, kind by kind.
+/// The changes in one version, kind by kind.
 priv fn release_notes(mut v: ui.View<Msg>, a: App, key: str, r: Release) {
     let c = a.palette()
     let head = ink(mut v, c.text, face(14.0, true))
@@ -21,15 +21,15 @@ priv fn note_list(mut v: ui.View<Msg>, a: App, key: str, name: str, items: Vec<s
     for i in 0..items.len() { v.text_box("$key$i", "•  ${a.t(items[i])}", px(CARD_TEXT_W - 16.0), .Hug, body) }
 }
 
-/// The news of this version, shown the first time it runs.
+/// The news of this version, which the window shows the first time that the version starts.
 priv fn whats_new(mut v: ui.View<Msg>, a: App) {
     let c = a.palette()
     let title = ink(mut v, c.text, face(17.0, true))
-    v.text("t", a.f("What's new in {}", [app_name()]), title)
+    v.text("t", a.f("New in {}", [app_name()]), title)
     v.spacer("s0", px(1.0), px(4.0))
     v.scroll("new", ui.Box { w: px(CARD_TEXT_W), h: px(a.page_h()) }) { mut v =>
         let all = releases()
         release_notes(mut v, a, "r", all[0])
     }
-    dialog_buttons(mut v, a, [main_button("Got it", .Do(.Escape)), DialogButton { key: "all", label: "All changes", msg: .Do(.ShowChangelog) }])
+    dialog_buttons(mut v, a, [main_button("OK", .Do(.Escape)), DialogButton { key: "all", label: "All changes", msg: .Do(.ShowChangelog) }])
 }

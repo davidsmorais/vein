@@ -1,10 +1,10 @@
-// The Recycle Bin: listing it, putting things back, and filling it in one step.
+// The Recycle Bin: lists it, restores its items, and fills it in one step.
 //
-// Every drive keeps deleted things in `$Recycle.Bin\<user>`: `$Rxxxxxx.ext` is the thing itself and
-// `$Ixxxxxx.ext` says where it came from, how big it was and when it went. On local drives a folder
-// can therefore be recycled with one rename, whatever its size. Everything unusual is left to
-// `vein_delete`, which asks Windows: network drives, folders of the system, files kept in the
-// cloud, bins that are full or switched off, and whatever fails.
+// Each drive keeps deleted items in `$Recycle.Bin\<user>`. `$Rxxxxxx.ext` is the item itself.
+// `$Ixxxxxx.ext` tells where the item came from, its size and when the user deleted it. Thus, on local
+// drives, one rename can recycle a folder of any size. `vein_delete`, which asks Windows, does all the
+// unusual cases: network drives, system folders, files in the cloud, bins that are full or set to off,
+// and all items that fail here.
 #include "tree.h"
 #include <bcrypt.h>
 #include <sddl.h>
@@ -19,14 +19,14 @@ void erase_tree(const wchar_t *path, Blob *failures); // erase.c
 
 #pragma pack(push, 1)
 typedef struct BinInfo {
-    int64_t version; // 2 since Windows 10
+    int64_t version; // 2 from Windows 10
     int64_t size;
     FILETIME when;
     uint32_t chars; // of the path that follows, with its NUL
 } BinInfo;
 #pragma pack(pop)
 
-// `X:\$Recycle.Bin\S-1-5-...`, if this user already has one there.
+// `X:\$Recycle.Bin\S-1-5-...`, if this user already has a bin there.
 static bool bin_of(wchar_t drive, wchar_t out[MAX_PATH]) {
     static wchar_t sid[128];
     if (!sid[0]) {
@@ -47,14 +47,14 @@ static bool bin_of(wchar_t drive, wchar_t out[MAX_PATH]) {
     return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
 }
 
-// Reads a `$I` file. The caller frees `*from`.
+// Reads a `$I` file. The caller must free `*from`.
 static bool read_info(const wchar_t *path, BinInfo *info, wchar_t **from) {
     HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
     if (h == INVALID_HANDLE_VALUE) return false;
     DWORD got = 0;
     memset(info, 0, sizeof *info);
     *from = NULL;
-    // Version 1 has no length: the path is always 260 characters.
+    // Version 1 has no length, because the path always has 260 characters.
     DWORD head = offsetof(BinInfo, chars);
     bool ok = ReadFile(h, info, head, &got, NULL) && got == head && (info->version == 1 || info->version == 2);
     if (ok && info->version == 1) info->chars = MAX_PATH;
@@ -71,8 +71,8 @@ static bool drive_is_fixed(wchar_t drive) {
     return GetDriveTypeW(root) == DRIVE_FIXED;
 }
 
-// Records: u8 is folder, u64 size, u64 unix ns when it was deleted, path NUL (where it lies now),
-// path NUL (where it was).
+// Records: u8 is folder, u64 size, u64 unix ns of the deletion, path NUL (the current location),
+// path NUL (the original location).
 uint64_t vein_bin_list(void) {
     Blob *b = blob_new();
     DWORD mask = GetLogicalDrives();
@@ -108,7 +108,7 @@ uint64_t vein_bin_list(void) {
     return (uint64_t)(uintptr_t)b;
 }
 
-// The note that goes with a `$R` path, changed in place.
+// Changes a `$R` path, in the same buffer, into the path of its note.
 static wchar_t *note_of(wchar_t *kept) {
     wchar_t *name = wcsrchr(kept, L'\\');
     if (!name || name[1] != L'$' || name[2] != L'R') return NULL;
@@ -133,7 +133,7 @@ uint32_t vein_bin_restore(const uint8_t *kept, size_t kn, const uint8_t *to, siz
     return err;
 }
 
-// Deletes things in the bin for good, with their notes.
+// Permanently deletes items in the bin, with their notes.
 uint64_t vein_bin_erase(const uint8_t *list, size_t n) {
     Blob *out = blob_new();
     for (size_t i = 0; out && i < n;) {
@@ -156,7 +156,7 @@ static bool policy_says(HKEY root, const wchar_t *key, const wchar_t *value) {
     return RegGetValueW(root, key, value, RRF_RT_REG_DWORD, NULL, &on, &size) == ERROR_SUCCESS && on;
 }
 
-// How much the user lets the bin of a drive hold, in bytes; 0 when it keeps nothing.
+// The maximum size that the user set for the bin of a drive, in bytes. 0 when the bin keeps no items.
 static uint64_t bin_room(wchar_t drive) {
     static const wchar_t policies[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer";
     if (policy_says(HKEY_CURRENT_USER, policies, L"NoRecycleFiles") || policy_says(HKEY_LOCAL_MACHINE, policies, L"NoRecycleFiles")) return 0;
@@ -168,7 +168,7 @@ static uint64_t bin_room(wchar_t drive) {
     swprintf(key, 200, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\BitBucket\\Volume\\%ls", open);
     if (policy_says(HKEY_CURRENT_USER, key, L"NukeOnDelete")) return 0;
     DWORD mb = 0, size = sizeof mb;
-    // Windows writes the limit down the first time it uses the bin. Without one, let it do so.
+    // Windows writes the limit when it uses the bin for the first time. Without a limit, let Windows recycle the item.
     if (RegGetValueW(HKEY_CURRENT_USER, key, L"MaxCapacity", RRF_RT_REG_DWORD, NULL, &mb, &size) != ERROR_SUCCESS) return 0;
     return (uint64_t)mb * 1024 * 1024;
 }
@@ -179,7 +179,7 @@ static uint64_t bin_used(wchar_t drive) {
     return SUCCEEDED(SHQueryRecycleBinW(root, &q)) ? (uint64_t)q.i64Size : UINT64_MAX / 2;
 }
 
-// Folders that Windows warns about, or that programs expect to find.
+// Folders that have a Windows warning, or that programs expect to find.
 static bool is_special(const wchar_t *path) {
     static const KNOWNFOLDERID *const ids[] = {&FOLDERID_Profile, &FOLDERID_Desktop, &FOLDERID_Documents, &FOLDERID_Downloads, &FOLDERID_Pictures,
         &FOLDERID_Music, &FOLDERID_Videos, &FOLDERID_LocalAppData, &FOLDERID_RoamingAppData, &FOLDERID_Windows, &FOLDERID_ProgramFiles, &FOLDERID_ProgramFilesX86, &FOLDERID_ProgramData};
@@ -206,7 +206,7 @@ static bool write_note(const wchar_t *path, const wchar_t *from, uint64_t size) 
     return ok;
 }
 
-// Two free names in the bin that go together.
+// Two free names in the bin that make a pair.
 static bool pair_names(const wchar_t *bin, const wchar_t *ext, wchar_t **kept, wchar_t **note) {
     static const wchar_t letters[] = L"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     uint8_t dice[6];
@@ -220,7 +220,7 @@ static bool pair_names(const wchar_t *bin, const wchar_t *ext, wchar_t **kept, w
     return *kept && *note && GetFileAttributesW(*kept) == INVALID_FILE_ATTRIBUTES;
 }
 
-// Moves `path` into the bin at `bin`. Returns where it lies now, or NULL when Windows has to do it.
+// Moves `path` into the bin at `bin`. Returns its new location, or NULL when Windows must do it.
 static wchar_t *recycle(const wchar_t *path, const wchar_t *bin, uint64_t *room) {
     DWORD a = GetFileAttributesW(path);
     if (a == INVALID_FILE_ATTRIBUTES || (a & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_SYSTEM))) return NULL;
@@ -239,11 +239,12 @@ static wchar_t *recycle(const wchar_t *path, const wchar_t *bin, uint64_t *room)
     return kept;
 }
 
-// Recycles what it can from a NUL separated list. Returns, for each path that went, where it was
-// and where it lies now, each followed by a NUL. The rest is still there for `vein_delete`.
+// Recycles the items that it can from a list of paths with a NUL between them. For each recycled
+// path, returns the original location and the new location, with a NUL after each one. The other
+// items stay in their place for `vein_delete`.
 uint64_t vein_bin_put(const uint8_t *list, size_t n) {
     Blob *out = blob_new();
-    // Nothing done here leaves it all to Windows.
+    // An empty result leaves all the items to Windows.
     if (!work_rule(RULE_FAST_BIN)) return (uint64_t)(uintptr_t)out;
     wchar_t drive = 0, bin[MAX_PATH] = L"";
     uint64_t room = 0;
@@ -251,7 +252,7 @@ uint64_t vein_bin_put(const uint8_t *list, size_t n) {
         size_t len = strnlen((const char *)list + i, n - i);
         wchar_t *w = widen(list + i, len);
         i += len + 1;
-        // Past 248 characters Explorer could not show or restore it.
+        // Explorer cannot show or restore a path longer than 248 characters.
         bool plain = w && wcslen(w) < 248 && w[0] && w[1] == L':' && w[2] == L'\\' && !is_special(w);
         if (plain && towupper(w[0]) != drive) {
             drive = (wchar_t)towupper(w[0]);
@@ -271,6 +272,6 @@ uint64_t vein_bin_put(const uint8_t *list, size_t n) {
 
 uint32_t vein_bin_empty(void) {
     HRESULT hr = SHEmptyRecycleBinW(g_hwnd, NULL, SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND);
-    // An empty bin answers with an error of its own.
+    // For an empty bin, Windows returns a special error.
     return SUCCEEDED(hr) || hr == E_UNEXPECTED ? 0 : HRESULT_FACILITY(hr) == FACILITY_WIN32 ? blood_err((uint32_t)HRESULT_CODE(hr)) : (uint32_t)hr;
 }

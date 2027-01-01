@@ -1,5 +1,6 @@
-// What the Linux and macOS helpers share. Both answer the same `vein_*` functions as win/, with the
-// same records, so that src/native/native.blood serves every system.
+// The declarations that the Linux and macOS helpers share. The two systems have the same `vein_*`
+// functions as win/, with the
+// same records. Thus src/native/native.blood is applicable to every system.
 #pragma once
 #ifdef __linux__
 #define _GNU_SOURCE
@@ -12,22 +13,22 @@ typedef struct Blob { size_t len, cap; uint8_t *data; } Blob;
 
 // core.c
 bool blob_put(Blob *b, const void *src, size_t n);
-bool blob_puts(Blob *b, const char *s); // with its NUL
+bool blob_puts(Blob *b, const char *s); // includes its NUL
 Blob *blob_new(void);
 void blob_drop(Blob *b);
-char *dup_range(const uint8_t *s, size_t n); // a NUL terminated copy of a Blood [u8] argument
+char *dup_range(const uint8_t *s, size_t n); // a copy of a Blood [u8] argument with a NUL at its end
 const char *env_or(const char *name, const char *fallback);
 char *home_dir(void);
 char *join2(const char *dir, const char *name);
 bool path_exists(const char *path);
 uint64_t now_ms(void);
-uint32_t error_code(int error); // errno as `error_text` in src/native/errors.blood knows it
+uint32_t error_code(int error); // errno in the numbers that `error_text` in src/native/errors.blood knows
 void wake_start(uint64_t host); // 0 ends it
 void vein_wake(void);
 uint32_t vein_cancelled(void);
-void add_done(uint64_t bytes);    // progress of a copy, which wakes the window now and then
-void add_checked(uint64_t bytes); // the same for reading the copy back
-// How jobs are done, in step with native.blood. The other rules are for Windows.
+void add_done(uint64_t bytes);    // progress of a copy, which wakes the window at intervals
+void add_checked(uint64_t bytes); // the same for the verification of the copy
+// The rules for jobs. They must agree with native.blood. The other rules are for Windows.
 #define RULE_VERIFY 2u
 bool work_rule(uint32_t rule);
 
@@ -48,14 +49,14 @@ void inbox_stop(void);
 // update_check.c
 uint64_t update_reply(char kind, const char *text);
 
-// What is said of each drive, in step with `read_drives` in src/workers/errand_lane.blood.
+// The data about each drive. It must agree with `read_drives` in src/workers/errand_lane.blood.
 #define DRIVE_INTERNAL 0u
 #define DRIVE_EXTERNAL 1u
 #define DRIVE_NETWORK 2u
-#define DRIVE_CONNECTED 4u // a bit beside the kind: it can be taken off this computer
-#define DRIVE_NO_BIN 8u    // another: what is deleted there can't be brought back
+#define DRIVE_CONNECTED 4u // a bit next to the kind: the user can disconnect the drive from this computer
+#define DRIVE_NO_BIN 8u    // a different bit: the user cannot restore the files that are deleted there
 
-#define ERR_CANCELLED 1223u // these two as in src/native/errors.blood
+#define ERR_CANCELLED 1223u // these two have the same values as in src/native/errors.blood
 #define NOT_SUPPORTED 50u
 #define WATCH_SLOTS 3
-#define WATCH_DRIVES 8u // in step with native.blood
+#define WATCH_DRIVES 8u // must agree with native.blood

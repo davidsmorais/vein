@@ -1,9 +1,9 @@
-/// Draws the panel with the details of what is selected.
+/// Draws the panel with the details of the selection.
 namespace vein
 
 const INNER: f32 = INSPECTOR_W - 32.0
 
-/// The height the picture of a file may take.
+/// The maximum height of the picture of a file.
 const PICTURE_H: f32 = 200.0
 
 priv fn inspector(mut v: ui.View<Msg>, a: App) needs { std.sys.Clock } {
@@ -61,7 +61,7 @@ priv fn heading(mut v: ui.View<Msg>, a: App, text: str) {
     v.text_box("name", text, px(INNER), .Hug, style)
 }
 
-/// A label and what goes with it, which may take several lines.
+/// A label and its value, which can use more than one line.
 priv fn fact(mut v: ui.View<Msg>, a: App, label: str, text: str) {
     let c = a.palette()
     let style = ink(mut v, c.text, face(12.5, false))
@@ -71,7 +71,7 @@ priv fn fact(mut v: ui.View<Msg>, a: App, label: str, text: str) {
     }
 }
 
-/// The first lines of a text file, on a sheet that takes the rest of the panel.
+/// The first lines of a text file, on a sheet that uses the remaining height of the panel.
 priv fn page(mut v: ui.View<Msg>, a: App, text: str) {
     let c = a.palette()
     let sheet = v.style(ui.Style { bg: .Some(rgb(c.bg)), radius: 8.0, clip_children: true })

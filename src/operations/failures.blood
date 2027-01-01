@@ -1,8 +1,8 @@
-/// What went wrong while the C side worked on many files at once.
+/// The errors that occurred while the C side worked on many files at the same time.
 namespace vein
 
-/// Adds the problems in a blob to the report: each is a u32 code and a path that ends in a NUL.
-/// Answers whether there were none.
+/// Adds the errors in a blob to the report. Each error is a u32 code and a path that ends in a NUL.
+/// Returns true if there were no errors.
 fn Report.take_failures(mut r: Report, h: u64) -> bool needs { Nat } {
     let raw = take_blob(h)
     let at: u64 = 0

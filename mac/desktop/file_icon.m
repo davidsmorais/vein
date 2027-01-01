@@ -1,14 +1,14 @@
-// The icon macOS shows for a file: that of its type, or its own.
+// The icon that macOS shows for a file: the icon of its type, or its own icon.
 #import "../core/vein_mac.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #define RGBA 4
 
-// Whose icon is wanted, in step with `IconOf` in src/theme/programs/state.blood.
+// The item that the icon is for. It must agree with `IconOf` in src/theme/programs/state.blood.
 #define OF_ITSELF 1u
 #define OF_ANY_FOLDER 2u
 
-// Nothing for a type that no program has told macOS about.
+// No icon for a type that no program declared to macOS.
 static NSImage *icon_of(NSString *path, uint32_t of) {
     if (of == OF_ANY_FOLDER) return [NSWorkspace.sharedWorkspace iconForContentType:UTTypeFolder];
     if (of == OF_ITSELF && path_exists(path.fileSystemRepresentation)) return [NSWorkspace.sharedWorkspace iconForFile:path];
@@ -16,7 +16,7 @@ static NSImage *icon_of(NSString *path, uint32_t of) {
     return type && !type.isDynamic ? [NSWorkspace.sharedWorkspace iconForContentType:type] : nil;
 }
 
-// macOS draws with the colours already multiplied by their alpha. The window wants them plain.
+// macOS draws with colors that are already multiplied by their alpha. The window must have the initial colors.
 static void put_plain(Blob *b, const uint8_t *pixels, size_t count) {
     for (const uint8_t *p = pixels; p < pixels + count * RGBA; p += RGBA) {
         uint8_t a = p[3], out[RGBA] = {0, 0, 0, a};
@@ -25,7 +25,7 @@ static void put_plain(Blob *b, const uint8_t *pixels, size_t count) {
     }
 }
 
-// u32 side, and that many rows of RGBA pixels. 0 when there is none worth showing.
+// u32 side, then that number of rows of RGBA pixels. 0 when there is no useful icon.
 uint64_t vein_file_icon(const uint8_t *path, size_t n, uint32_t px, uint32_t of) {
     @autoreleasepool {
         NSImage *icon = icon_of(text_of(path, n), of);

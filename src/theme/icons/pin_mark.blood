@@ -1,4 +1,4 @@
-/// What marks a bookmarked folder: a drop of blood or a star.
+/// The mark of a bookmarked folder: a drop of blood or a star.
 namespace vein
 
 @derive(Copy, Eq)
@@ -8,12 +8,12 @@ pub const PIN_MARKS: u64 = 2
 
 pub fn pin_mark_at(i: u64) -> PinMark { if i == 1 { .Star } else { .Drop } }
 
-/// The name in the window, and the one saved.
+/// The name that the window shows, and the name that Vein saves.
 pub fn PinMark.name(m: PinMark) -> str { if m is .Star { "Star" } else { "Blood drop" } }
 
 pub fn pin_mark_named(name: str) -> PinMark { if name == PinMark.Star.name() { .Star } else { .Drop } }
 
-/// The mark, filled in for a folder that is bookmarked.
+/// The mark. It is filled for a bookmarked folder.
 pub fn App.pin_glyph(a: App, pinned: bool) -> Glyph {
     match a.pin_mark {
         .Drop => if pinned { .DropFull } else { .Drop }
@@ -21,5 +21,5 @@ pub fn App.pin_glyph(a: App, pinned: bool) -> Glyph {
     }
 }
 
-/// The symbol beside a command in a menu.
+/// The symbol adjacent to a command in a menu.
 fn App.cmd_glyph(a: App, c: Cmd) -> Option<Glyph> { if c is .Pin | .Bookmark { .Some(a.pin_glyph(false)) } else { c.glyph() } }

@@ -1,15 +1,15 @@
-/// What a file job is asked to do and what it reports back.
+/// The request of a file job, and its report.
 namespace vein
 
-/// What to do when the destination already has something with that name.
+/// The action when the destination already has an item with that name.
 @derive(Copy, Eq)
 pub enum Clash { KeepBoth, Replace, Skip }
 
-/// One reversible thing a job did.
+/// One step of a job that the user can undo.
 pub enum Step {
     Moved { from: str, to: str }
     Created(str)
-    /// In the Recycle Bin, where it now lies at `kept`.
+    /// In the Recycle Bin. Its path there is `kept`.
     Binned { from: str, kept: str }
 }
 
@@ -19,29 +19,29 @@ pub enum Job {
     Trash { paths: Vec<str> }
     Erase { paths: Vec<str> }
     Undo { label: str, steps: Vec<Step> }
-    /// Undoes an undo.
+    /// Does again a job that the user undid.
     Redo { label: str, steps: Vec<Step> }
-    /// Puts things from the Recycle Bin back where they were: each path in the bin and then its old one.
+    /// Moves items from the Recycle Bin to their initial locations. The list has each path in the bin and then its initial path.
     Restore { pairs: Vec<str> }
-    /// Deletes things in the bin for good; with no paths, everything in it.
+    /// Deletes items in the bin permanently. With no paths, it deletes all of them.
     Purge { paths: Vec<str> }
-    /// Unpacks an archive into a folder. Empty `members` unpacks all of it.
+    /// Extracts an archive into a folder. If `members` is empty, it extracts all of them.
     Extract { archive: str, members: Vec<str>, dest: str }
 }
 
-/// Whether a job was new work or went over an earlier one, which decides where its steps are kept.
+/// Tells if a job was new work, an undo or a redo. This sets where the program keeps its steps.
 @derive(Copy, Eq)
 pub enum Turn { Done, Undone, Redone }
 
 pub struct Report {
     /// Past tense, for the toast: `Copied 3 items`.
     pub summary: str = ""
-    /// What Ctrl+Z will offer to reverse: `copy of 3 items`.
+    /// The action that Ctrl+Z can undo: `copy of 3 items`.
     pub label: str = ""
     pub steps: Vec<Step> = []
     pub failures: Vec<str> = []
     pub cancelled: bool = false
-    /// Where the results landed, so the view can select them.
+    /// The paths of the results, so that the view can select them.
     pub landed: Vec<str> = []
     pub done: u64 = 0
     pub turn: Turn = .Done
@@ -63,7 +63,7 @@ priv fn stopped(mut r: Report) -> bool needs { Nat } {
     r.cancelled
 }
 
-/// `3 items`, as many as the job managed.
+/// `3 items`, the number of items that the job completed.
 priv fn Report.tally(r: Report) -> str { count_in(r.lang, r.done, "item", "items") }
 
 priv fn Report.sum_up(mut r: Report, summary: str, label: str) {
@@ -84,7 +84,7 @@ pub fn run_job(job: Job, lang: Lang = .English) -> Report needs { Nat, std.sys.P
         }
         .Trash { paths } => {
             delete_all(paths, false, mut r)
-            r.sum_up("Sent {} to the ${bin_name()}", "deletion of {}")
+            r.sum_up("Moved {} to the ${bin_name()}", "deletion of {}")
         }
         .Erase { paths } => {
             delete_all(paths, true, mut r)
@@ -99,18 +99,18 @@ pub fn run_job(job: Job, lang: Lang = .English) -> Report needs { Nat, std.sys.P
         .Undo { label, steps } => {
             go_back(steps, mut r)
             r.turn = .Undone
-            r.summary = fill_in(lang, "Undid {}", [label.clone()])
+            r.summary = fill_in(lang, "Undo completed: {}", [label.clone()])
             r.label = label.clone()
         }
         .Redo { label, steps } => {
             go_back(steps, mut r)
             r.turn = .Redone
-            r.summary = fill_in(lang, "Redid {}", [label.clone()])
+            r.summary = fill_in(lang, "Redo completed: {}", [label.clone()])
             r.label = label.clone()
         }
         .Restore { pairs } => {
             for i in 0..pairs.len() / 2 { unbin(pairs[2 * i], pairs[2 * i + 1], mut r) }
-            r.sum_up("Restored {}", "restoring {}")
+            r.sum_up("Restored {}", "restoration of {}")
         }
         .Purge { paths } => {
             purge(paths, mut r)
@@ -120,7 +120,7 @@ pub fn run_job(job: Job, lang: Lang = .English) -> Report needs { Nat, std.sys.P
     r
 }
 
-/// Reverses `steps`, the last one first. The report's own steps lead back again.
+/// Undoes `steps`, from the last one to the first one. The steps of the report do the opposite.
 priv fn go_back(steps: [Step], mut r: Report) needs { Nat } {
     let made: Vec<str> = []
     for i in 0..steps.len() {
@@ -138,7 +138,7 @@ priv fn move_back(from: str, to: str, mut r: Report) needs { Nat } {
         r.fail_with(from, ERR_EXISTS)
         return
     }
-    // A merged folder may have been removed once it was empty.
+    // The job possibly removed a merged folder when it became empty.
     if parent(from) is .Some(dir) { make_dirs(dir) }
     if place(to, from, true, mut r) {
         r.steps.push(.Moved { from: to.clone(), to: from.clone() })

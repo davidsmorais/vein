@@ -3,7 +3,7 @@
 @font-face { font-family: Kinky; src: url(fonts/OpenMonoKinky-Bold.woff2) format("woff2"); font-weight: 700; font-display: swap; }
 @font-face { font-family: Kinky; src: url(fonts/OpenMonoKinky-Italic.woff2) format("woff2"); font-style: italic; font-weight: 400; font-display: swap; }
 
-/* VeinExplorer's own palettes, from theme.blood. page.js swaps them. */
+/* The palettes of VeinExplorer, from theme.blood. page.js changes them. */
 :root {
   --bg: #140a0c; --surface: #1d0f12; --raised: #2a1418; --text: #f3e3e1; --muted: #a98a88;
   --accent: #d4213d; --hover: #ec3a55; --on: #ffffff; --link: #ff6b7e;
@@ -132,7 +132,7 @@ footer p a:hover { color: var(--link); }
   .install { padding-block: 96px; }
 }
 @media (max-width: 640px) {
-  /* A whole desktop window is unreadable this small, so show the part that matters. */
+  /* You cannot read a full desktop window at this size. Thus, show only the important part. */
   .shot img, .branch > img, .specimens img, .extra img { aspect-ratio: 1; object-fit: cover; object-position: 28% 0; }
   .extra figure:first-child img { object-position: 60% 50%; }
   .extra { grid-template-columns: minmax(0, 1fr); }

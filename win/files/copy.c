@@ -1,4 +1,4 @@
-// Copying, several files at a time. Nothing here ever writes over a file.
+// Copies several files at a time. No code here overwrites a file.
 #include "copy.h"
 #include "tree.h"
 #include <stdlib.h>
@@ -8,15 +8,15 @@
 #define LARGE (64ull * 1024 * 1024)
 #define LINKED_FOLDER 9002u // ERR_LINK in errors.blood
 
-// In halves of a byte: with checking on, a byte is half done once it is copied.
+// In halves of a byte. When verification is on, a byte is half done after the copy.
 static volatile LONG64 g_done;
 static volatile LONG g_rules = RULE_FAST_COPY | RULE_FAST_BIN;
 static volatile LONG g_cancel;
 static volatile LONG64 g_last_wake;
 
-// Two large files at once only take turns at the same disk, so each drive letter they land on has a
-// lock. The last one is for places without a letter.
-static SRWLOCK g_large[27]; // all zero is how they begin
+// Two large files at the same time only take turns on the same drive, so each destination drive letter
+// has a lock. The last lock is for places without a letter.
+static SRWLOCK g_large[27]; // zero is the initial state of a lock
 
 static SRWLOCK *large_lock(const wchar_t *path) {
     if (!wcsncmp(path, L"\\\\?\\", 4)) path += 4;
@@ -45,7 +45,7 @@ static void add_halves(uint64_t halves) {
 static void add_copied(uint64_t bytes, bool checked) { add_halves(checked ? bytes : 2 * bytes); }
 void add_checked(uint64_t bytes) { add_halves(bytes); }
 
-// Nothing was copied, so there is nothing to check either: the file counts whole. A folder counts nothing.
+// No data was copied, so no verification is necessary, and the full file counts as done. A folder does not count.
 void vein_progress_moved(const uint8_t *path, size_t n) {
     wchar_t *w = widen_path(path, n);
     WIN32_FILE_ATTRIBUTE_DATA d;
@@ -68,7 +68,7 @@ static DWORD CALLBACK on_progress(LARGE_INTEGER total, LARGE_INTEGER moved, LARG
     return g_cancel ? PROGRESS_CANCEL : PROGRESS_CONTINUE;
 }
 
-// A cancelled or failed copy leaves no partial file behind.
+// A canceled or failed copy leaves no partial file.
 static uint32_t copy_bytes(const wchar_t *from, const wchar_t *to, uint64_t size, bool checked) {
     DWORD flags = COPY_FILE_FAIL_IF_EXISTS | COPY_FILE_COPY_SYMLINK;
     if (size <= SMALL) {
@@ -90,7 +90,7 @@ static uint32_t copy_one(const wchar_t *from, const wchar_t *to, uint64_t size) 
     return err;
 }
 
-// How many threads to copy with between two places.
+// The number of threads for a copy between two places.
 static unsigned copy_threads(const wchar_t *from, const wchar_t *to) {
     if (!work_rule(RULE_FAST_COPY)) return 1;
     unsigned a = tree_threads(from), b = tree_threads(to);
@@ -120,8 +120,9 @@ static uint32_t copy_into(Tree *t, TreeDir *d, const wchar_t *name, uint64_t siz
     return err;
 }
 
-// Copies a folder and all below it to `to`, which must not exist. Returns a blob with one record
-// for each problem: a u32 code and the path, NUL terminated. An empty blob means all is there.
+// Copies a folder and all its contents to `to`, which must not exist. Returns a blob with one
+// record for each problem: a u32 code and the path with a NUL at its end. An empty blob means that
+// the copy is complete.
 uint64_t vein_copy_tree(const uint8_t *from, size_t fn, const uint8_t *to, size_t tn) {
     wchar_t *f = widen_path(from, fn), *t = widen_path(to, tn);
     Blob *out = blob_new();
@@ -136,7 +137,7 @@ uint64_t vein_copy_tree(const uint8_t *from, size_t fn, const uint8_t *to, size_
     return (uint64_t)(uintptr_t)out;
 }
 
-// The files of one selection, which share no folder to walk.
+// The files of one selection, which have no common folder to walk.
 typedef struct Batch {
     wchar_t **from, **to;
     uint32_t *codes;
@@ -156,8 +157,8 @@ static DWORD WINAPI copy_batch(LPVOID arg) {
     return 0;
 }
 
-// Copies files in pairs, source and destination in turn, each followed by a NUL. Returns a blob
-// with a u32 code for each pair.
+// Copies files in pairs: a source and then its destination, with a NUL after each path. Returns a
+// blob with a u32 code for each pair.
 uint64_t vein_copy_files(const uint8_t *pairs, size_t n) {
     Batch b = {0};
     for (size_t i = 0; i < n; i++) if (!pairs[i]) b.count++;

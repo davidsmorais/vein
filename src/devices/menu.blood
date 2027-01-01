@@ -1,4 +1,4 @@
-/// What the menu of a drive has besides the entries of any folder.
+/// The entries that the menu of a drive has and the menu of a folder does not have.
 namespace vein
 
 fn App.drive_entries(a: App, path: str) -> Vec<MenuItem> {
@@ -8,7 +8,7 @@ fn App.drive_entries(a: App, path: str) -> Vec<MenuItem> {
     items
 }
 
-/// Every picture, with the one in use ticked.
+/// All pictures, with a check mark on the current one.
 priv fn App.device_icon_items(a: App, path: str) -> Vec<MenuItem> {
     let now = a.device_icon(path)
     [a.device_choice(device_icon_at(i), now) for i in 0..DEVICE_ICONS]
@@ -18,7 +18,7 @@ priv fn App.device_choice(a: App, icon: DeviceIcon, now: DeviceIcon) -> MenuItem
     .Do(Act { label: a.t(icon.name()), deed: .Do(.DeviceIcon { icon }), device: .Some(icon), ticked: icon == now })
 }
 
-/// Commands about a drive, whose menu is the only place they come from.
+/// Commands about a drive. Only the menu of the drive sends them.
 fn App.act_on_drive(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) -> bool {
     match cmd {
         .DeviceIcon { icon } => a.set_device_icon(about, .Some(icon))

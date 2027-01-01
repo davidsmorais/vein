@@ -1,4 +1,4 @@
-/// Commands about how things look: the view, the order, hidden files, the sidebar and the bar's menus.
+/// Commands for the appearance: the view, the order, hidden files, the sidebar and the menus of the bar.
 namespace vein
 
 fn App.act_on_view(mut a: App, cmd: Cmd, mut c: ui.Cmds<Msg>) -> bool {
@@ -12,7 +12,7 @@ fn App.act_on_view(mut a: App, cmd: Cmd, mut c: ui.Cmds<Msg>) -> bool {
             }
         }
         .Refresh => {
-            // Sizes that are known may be out of date.
+            // The known sizes can be out of date.
             a.sizes.shown = ["", ""]
             a.renew_icons()
             for q in 0..a.panes.len() { a.reload(q) }
@@ -83,7 +83,7 @@ pub fn App.sort_on(mut a: App, p: u64, sort: Sort) {
     a.dirty = true
 }
 
-/// Opens a menu under a button of the toolbar.
+/// Opens a menu below a button of the toolbar.
 priv fn App.drop_menu(mut a: App, key: str, move items: Vec<MenuItem>) {
     let bar = a.toolbar()
     for t in bar.tools { if t.key == key {

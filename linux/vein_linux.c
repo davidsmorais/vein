@@ -1,11 +1,15 @@
-// What VeinExplorer asks of Linux alone; posix/ holds what it shares with macOS. The records:
-// - places/drives:   NUL separated pairs (drives: u64 total, u64 free, u64 kind, path NUL, label NUL)
-// - clipboard blob:  u8 cut, then paths NUL separated (freedesktop text/uri-list via wl-copy)
-// - trash:           freedesktop Trash spec (~/.local/share/Trash) for non-permanent deletes
-// - watching:        inotify, one wd per slot
-// Drag and drop in/out of other programs and the Windows jump list have no equivalent here:
-// the Blood ui Linux host exposes no data-device/DnD, so those entry points are inert no-ops
-// (internal pane-to-pane drag, which is pure Blood, works as on Windows).
+// The functions that VeinExplorer uses only on Linux. The folder posix/ contains the code that Linux
+// shares with macOS. The records:
+// - places/drives:   pairs with a NUL between them (drives: u64 total, u64 free, u64 kind, path NUL,
+//   label NUL)
+// - clipboard blob:  u8 cut, then the paths with a NUL between them (freedesktop text/uri-list through
+//   wl-copy)
+// - trash:           the freedesktop Trash spec (~/.local/share/Trash) for deletes that are not
+//   permanent
+// - watches:         inotify, one wd for each slot
+// Drag and drop to and from other programs and the Windows jump list have no equivalent here.
+// The Linux host of Blood ui does not give a data-device/DnD, so those entry points do nothing.
+// The internal drag from pane to pane is pure Blood and operates as on Windows.
 #include "../posix/posix.h"
 #include <stdlib.h>
 #include <string.h>
@@ -52,7 +56,7 @@ uint64_t vein_places(void) {
     return (uint64_t)(uintptr_t)b;
 }
 
-// What is said of each drive, in step with `read_drives` in src/workers/errand_lane.blood.
+// The data about each drive. It must agree with `read_drives` in src/workers/errand_lane.blood.
 
 static bool is_network_system(const char *type) {
     static const char *const TYPES[] = {"nfs", "nfs4", "cifs", "smb3", "fuse.sshfs", "fuse.rclone", "fuse.curlftpfs", "davfs", "fuse.davfs2"};
@@ -60,8 +64,9 @@ static bool is_network_system(const char *type) {
     return false;
 }
 
-// Whether the disk with this device number is one that can be unplugged. A partition says so
-// through the disk it is on, which is the folder above it.
+// Tells if the user can disconnect the drive with this device number. For a partition, the
+// answer
+// is in the drive that contains it, which is the folder above the partition.
 static bool is_removable(dev_t dev) {
     static const char *const PLACES[] = {"removable", "../removable"};
     for (int i = 0; i < 2; i++) {
@@ -82,7 +87,7 @@ static uint64_t drive_kind(const char *path) {
     for (struct mntent *m; f && (m = getmntent(f));) if (!strcmp(m->mnt_dir, path) && is_network_system(m->mnt_type)) kind = DRIVE_NETWORK;
     if (f) endmntent(f);
     if (kind != DRIVE_INTERNAL) return kind;
-    // The desktop mounts what is plugged in below these two, whether the disk calls itself removable or not.
+    // The desktop mounts connected drives below these two folders, also when a drive does not identify itself as removable.
     if (!strncmp(path, "/run/media/", 11) || !strncmp(path, "/media/", 7)) return DRIVE_EXTERNAL;
     struct stat st;
     return stat(path, &st) == 0 && is_removable(st.st_dev) ? DRIVE_EXTERNAL : DRIVE_INTERNAL;
@@ -96,14 +101,14 @@ static void put_drive(Blob *b, uint64_t total, uint64_t freeb, uint64_t kind, co
     blob_puts(b, label);
 }
 
-// Where the desktop shows the servers it is connected to, one folder each.
+// The folder where the desktop shows the connected servers, with one folder for each server.
 static char *servers_dir(void) {
     char path[64];
     snprintf(path, sizeof path, "/run/user/%u/gvfs", (unsigned)getuid());
     return strdup(path);
 }
 
-// A folder there is called like `sftp:host=example.org,user=me`. Its host is what people know.
+// A folder there has a name such as `sftp:host=example.org,user=me`. The user knows the server by its host.
 static void put_servers(Blob *b) {
     char *dir = servers_dir();
     DIR *d = dir ? opendir(dir) : NULL;
@@ -121,7 +126,7 @@ static void put_servers(Blob *b) {
     free(dir);
 }
 
-// Records: u64 total, u64 free, u64 kind, path NUL, label NUL. Mount points, deduplicated, that statvfs accepts.
+// Records: u64 total, u64 free, u64 kind, path NUL, label NUL. The mount points that statvfs accepts, without duplicates.
 uint64_t vein_drives(void) {
     Blob *b = blob_new();
     if (!b) return 0;
@@ -202,11 +207,11 @@ static uint32_t copy_one(const char *from, const char *to) {
     if (!err && r < 0) err = (uint32_t)errno;
     close(in);
     if (close(out) != 0 && !err) err = (uint32_t)errno;
-    if (err) unlink(to); // never leave a partial file behind
+    if (err) unlink(to); // never leave a partial file
     return !err && work_rule(RULE_VERIFY) ? verify_copy(from, to) : err;
 }
 
-// Never overwrites. A cancelled copy leaves no partial file behind.
+// Never overwrites a file. A canceled copy does not leave a partial file.
 uint32_t vein_copy_file(const uint8_t *from, size_t fn, const uint8_t *to, size_t tn) {
     char *f = dup_range(from, fn), *t = dup_range(to, tn);
     uint32_t err = (f && t) ? copy_one(f, t) : ENOMEM;
@@ -214,7 +219,7 @@ uint32_t vein_copy_file(const uint8_t *from, size_t fn, const uint8_t *to, size_
     return err;
 }
 
-// rename(2), refusing to overwrite (rename(2) alone would). EXDEV stays EXDEV for the copy fallback.
+// rename(2) that refuses to overwrite, which rename(2) alone does not do. EXDEV stays EXDEV, so that the caller copies the file instead.
 
 static uint32_t copy_tree(const char *from, const char *to) {
     struct stat lst;
@@ -237,7 +242,7 @@ static uint32_t copy_tree(const char *from, const char *to) {
     return err;
 }
 
-// Freedesktop trash: move into $XDG_DATA_HOME/Trash with a .trashinfo sidecar.
+// The freedesktop Trash: moves the file into $XDG_DATA_HOME/Trash and adds a .trashinfo file.
 static char *trash_dir(const char *sub) {
     const char *xdg = getenv("XDG_DATA_HOME");
     char *base = NULL;
@@ -270,7 +275,7 @@ static char *uri_encode_path(const char *p) {
     char *out = (char *)b->data; free(b);
     return out;
 }
-// `kept`, if asked for, gets where the file lies now; free it.
+// If the caller gives `kept`, it gets the new path of the file. The caller must free it.
 static uint32_t trash_one(const char *path, char **kept) {
     char *abs = NULL;
     if (path[0] == '/') abs = strdup(path);
@@ -319,8 +324,9 @@ static uint32_t trash_one(const char *path, char **kept) {
     return err;
 }
 
-// Returns, for each path of a NUL separated list that went, where it was and where it lies now.
-// The rest is still there for `vein_delete`.
+// Moves a NUL separated list of paths to the Trash. For each path that moved, returns the old path
+// and the new path.
+// The other files are still in their folders for `vein_delete`.
 uint64_t vein_bin_put(const uint8_t *list, size_t n) {
     Blob *out = blob_new();
     for (size_t i = 0; out && i < n;) {
@@ -333,7 +339,7 @@ uint64_t vein_bin_put(const uint8_t *list, size_t n) {
     return (uint64_t)(uintptr_t)out;
 }
 
-// Forgets where a file in the Trash came from, once it isn't there any more.
+// Removes the record of the original path of a file when the file is no longer in the Trash.
 static void drop_trash_info(const char *kept) {
     const char *name = strrchr(kept, '/');
     char file[NAME_MAX + 40];
@@ -345,7 +351,7 @@ static void drop_trash_info(const char *kept) {
 
 uint32_t vein_move(const uint8_t *from, size_t fn, const uint8_t *to, size_t tn); // posix/file_ops.c
 
-// Puts `kept`, a path from `vein_bin_put`, at `to`, which must not exist.
+// Moves `kept`, a path from `vein_bin_put`, to `to`, which must not exist.
 uint32_t vein_bin_restore(const uint8_t *kept, size_t kn, const uint8_t *to, size_t tn) {
     char *from = dup_range(kept, kn), *dest = dup_range(to, tn);
     uint32_t err = from && dest ? vein_move(kept, kn, to, tn) : ENOMEM;
@@ -355,7 +361,7 @@ uint32_t vein_bin_restore(const uint8_t *kept, size_t kn, const uint8_t *to, siz
     return err;
 }
 
-// Deletes a NUL separated list. Non-permanent goes to the freedesktop Trash.
+// Deletes a NUL separated list. If the delete is not permanent, the files go to the freedesktop Trash.
 uint32_t vein_delete(const uint8_t *list, size_t n, uint32_t permanent) {
     for (size_t i = 0; i < n;) {
         size_t len = 0;
@@ -371,20 +377,20 @@ uint32_t vein_delete(const uint8_t *list, size_t n, uint32_t permanent) {
     return 0;
 }
 
-// Asks for one picture via zenity. Returns a blob with its path, or 0 when cancelled/unavailable.
+// Asks the user for one picture with zenity. Returns a blob with its path, or 0 when the user cancels or zenity is not available.
 uint64_t vein_pick_image(const uint8_t *words, size_t n) {
     (void)words; (void)n;
-    char *const argv[] = {"zenity", "--file-selection", "--title=Choose a background image",
+    char *const argv[] = {"zenity", "--file-selection", "--title=Select a background image",
                           "--file-filter=Images | *.png *.jpg *.jpeg *.gif *.webp *.bmp *.svg *.qoi *.ppm *.tga *.tif *.tiff", NULL};
     Blob *b = NULL;
     if (run_capture(argv, NULL, &b) != 0 || !b || !b->len) { blob_drop(b); return 0; }
-    blob_put(b, "", 1); // trailing NUL separator (zenity adds a newline we trim via Blood's tidy in use)
-    // strip the trailing newline zenity prints before the separator we just added
+    blob_put(b, "", 1); // NUL separator at the end (zenity adds a newline, and Blood's tidy trims it at use)
+    // remove the newline that zenity writes before the separator above
     if (b->len >= 2 && b->data[b->len - 2] == '\n') { memmove(b->data + b->len - 2, b->data + b->len - 1, 1); b->len--; }
     return (uint64_t)(uintptr_t)b;
 }
 
-// verb: 0 open (xdg-open), 1 open with (xdg-open), 2 properties (open the containing folder).
+// verb: 0 open (xdg-open), 1 open with (xdg-open), 2 properties (open the folder that contains the file).
 uint32_t vein_open(const uint8_t *path, size_t n, uint32_t verb) {
     char *p = dup_range(path, n);
     if (!p) return ENOMEM;
@@ -426,7 +432,7 @@ uint32_t vein_explorer(const uint8_t *path, size_t n) { return vein_open(path, n
 // ---------------------------------------------------------------- clipboard (text/uri-list)
 
 static char *uri_for(const char *path) {
-    // file:///abs/path with percent-encoding (per RFC 8089).
+    // file:///abs/path with percent-encoding (RFC 8089).
     char absbuf[PATH_MAX];
     const char *abs = path;
     char *joined = NULL;
@@ -481,11 +487,11 @@ uint32_t vein_clip_set(const uint8_t *list, size_t n, uint32_t cut) {
 
 static int hexv(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; }
 static char *uri_decode(const char *line) {
-    // file://host/path or file:///path -> /path ; percent-decode.
+    // Changes file://host/path or file:///path to /path and decodes the percent-encoding.
     const char *p = line;
     if (!strncmp(p, "file://", 7)) {
         p += 7;
-        if (p[0] != '/') { while (*p && *p != '/') p++; } // drop host
+        if (p[0] != '/') { while (*p && *p != '/') p++; } // remove the host
     } else return NULL;
     Blob *b = blob_new();
     for (; *p && *p != '\r' && *p != '\n'; p++) {
@@ -513,7 +519,7 @@ static void blob_add_paths(Blob *b, const char *text, bool skip_first_line) {
     }
 }
 
-// u8 cut, then the paths. 0 when the clipboard holds no files.
+// u8 cut, then the paths. 0 when the clipboard contains no files.
 uint64_t vein_clip_get(void) {
     Blob *out = NULL;
     int cut = 0;
@@ -574,18 +580,19 @@ void vein_drop_poll(int32_t *out, size_t n) { for (size_t i = 0; i < n && i < 4;
 uint64_t vein_drop_take(void) { return 0; }
 void vein_drop_allow(uint32_t ok) { (void)ok; }
 
-// The Windows jump list has no Linux equivalent; favourites/recent live in Bookmarks in the sidebar.
+// The Windows jump list has no Linux equivalent. Favorites and recent folders are in Bookmarks in the sidebar.
 uint64_t vein_jump(const uint8_t *favs, size_t fn, const uint8_t *recent, size_t rn, const uint8_t *words, size_t wn) { (void)words; (void)wn; (void)favs; (void)fn; (void)recent; (void)rn; return 0; }
 void vein_caption(uint32_t light, uint32_t back, uint32_t text, uint32_t see) { (void)light; (void)back; (void)text; (void)see; }
-uint64_t vein_monitor(void) { return 0; } // a Wayland window is not told where it is
+uint64_t vein_monitor(void) { return 0; } // Wayland does not tell a window its position
 void vein_opacity(uint32_t percent) { (void)percent; }
 void vein_title_bar(uint32_t height, const int32_t *controls, uint64_t n) { (void)height; (void)controls; (void)n; }
 uint32_t vein_accent(void) { return 0xd4213d; }
 uint32_t vein_system_colors(uint32_t *out, size_t n) { (void)out; (void)n; return 0; }
 void vein_menu_bar(const uint8_t *words, size_t n) { (void)words; (void)n; }
 
-// Standing in for the Open dialog and being the default for folders are done through the registry
-// on Windows. Here tools/install.sh sets the default, and there is no dialog to replace.
+// On Windows, the registry lets the program replace the Open dialog and become the default program
+// for folders.
+// Here tools/install.sh sets the default program, and there is no dialog to replace.
 uint64_t vein_pick_request(void) { return 0; }
 void vein_pick_place(uint64_t owner) { (void)owner; }
 void vein_pick_end(uint32_t code, const uint8_t *answer, size_t n) { (void)code; (void)answer; (void)n; }
@@ -602,7 +609,7 @@ void vein_default_leave(void) {}
 uint32_t vein_cli_set(uint32_t on) { (void)on; return NOT_SUPPORTED; }
 uint32_t vein_elsewhere(const uint8_t *place, size_t n) { (void)place; (void)n; return 0; }
 
-// ---------------------------------------------------------------- folder watching (inotify)
+// ---------------------------------------------------------------- folder watches (inotify)
 
 static int g_ino_fd = -1;
 static int g_watch_wd[WATCH_SLOTS] = {-1, -1, -1};
@@ -610,9 +617,9 @@ static char *g_watch_path[WATCH_SLOTS];
 static atomic_uint_least32_t g_watch_hits;
 static pthread_t g_watch_thread;
 
-#define SERVERS_EVERY_MS 2000u  // how often to look whether a server came or went
+#define SERVERS_EVERY_MS 2000u  // the time between two examinations of the connected servers
 
-// Something that changes when a server is connected or goes, which the list of mounts doesn't tell.
+// A value that changes when a server connects or disconnects. The list of mounts does not show this change.
 static int64_t servers_stamp(void) {
     char *dir = servers_dir();
     struct stat st;
@@ -621,7 +628,7 @@ static int64_t servers_stamp(void) {
     return stamp;
 }
 
-// Tells the window when a drive was mounted or taken off.
+// Tells the window when a drive is mounted or unmounted.
 static void watch_drives(int mounts) {
     static uint64_t looked;
     static int64_t stamp;
@@ -650,7 +657,7 @@ static void *watch_main(void *arg) {
         if (r <= 0 || !(pfd.revents & POLLIN)) continue;
         ssize_t n = read(g_ino_fd, buf, sizeof buf);
         if (n <= 0) continue;
-        uint64_t deadline = now_ms() + 150; // let a burst settle into one refresh
+        uint64_t deadline = now_ms() + 150; // wait for a group of events to end, then refresh one time
         for (;;) {
             for (ssize_t off = 0; off + (ssize_t)sizeof(struct inotify_event) <= n;) {
                 struct inotify_event *ev = (struct inotify_event *)(buf + off);
@@ -676,7 +683,7 @@ void vein_watch(uint32_t slot, const uint8_t *path, size_t n) {
     if (slot >= WATCH_SLOTS || g_ino_fd < 0) return;
     char *p = n ? dup_range(path, n) : strdup("");
     if (!p) return;
-    // The main loop re-asserts watches every frame; leave an unchanged one alone.
+    // The main loop sets the watches again in each frame. Do not touch a watch that did not change.
     if (g_watch_path[slot] && !strcmp(g_watch_path[slot], p)) { free(p); return; }
     if (g_watch_wd[slot] >= 0) { inotify_rm_watch(g_ino_fd, g_watch_wd[slot]); g_watch_wd[slot] = -1; }
     free(g_watch_path[slot]);
@@ -689,7 +696,7 @@ uint32_t vein_watch_take(void) { return atomic_exchange(&g_watch_hits, 0); }
 
 // ---------------------------------------------------------------- updates
 
-// The package manager owns the program here, so it is only ever checked for.
+// The package manager controls the program here, so the program only looks for a new version.
 uint32_t vein_update_can(void) { return 0; }
 uint64_t vein_update_install(const uint8_t *version, size_t n) { (void)version; (void)n; return update_reply('E', "Update Omavein with your package manager."); }
 uint32_t vein_update_restart(void) { return NOT_SUPPORTED; }
@@ -697,16 +704,16 @@ void vein_update_settle(void) {}
 
 // ---------------------------------------------------------------- folders of other computers
 
-// In step with `NetKind` in src/network/address.blood and `net_connect` in src/workers/network_lane.blood.
+// Must agree with `NetKind` in src/network/address.blood and `net_connect` in src/workers/network_lane.blood.
 enum { NET_SHARE, NET_SSH, NET_DAV, NET_FTP, NET_KINDS };
 enum { NET_READY, NET_STOPPED, NET_STRANGER, NET_REFUSED };
 
 static const char *const NET_SCHEMES[NET_KINDS] = {"smb", "sftp", "davs", "ftp"};
 
-// The program that talks to the servers of each kind.
+// The program that connects to the servers of each kind.
 static const char *const NET_HELPERS[NET_KINDS] = {"gvfsd-smb", "gvfsd-sftp", "gvfsd-dav", "gvfsd-ftp"};
 
-// Beside the bits of the kinds: this computer can keep passwords.
+// A bit next to the bits of the kinds: this computer can keep passwords.
 #define NET_KEEPS_PASSWORDS 256u
 
 static bool on_path(const char *program) {
@@ -721,7 +728,7 @@ static bool on_path(const char *program) {
     return found;
 }
 
-// One bit for each kind that the desktop has a helper for.
+// One bit for each kind that has a helper in the desktop.
 uint32_t vein_net_kinds(void) {
     static const char *const DIRS[] = {"/usr/lib/gvfs", "/usr/libexec", "/usr/libexec/gvfs"};
     uint32_t kinds = 0;
@@ -746,7 +753,7 @@ static uint64_t net_answer(uint32_t outcome, uint32_t code, const char *text) {
     return (uint64_t)(uintptr_t)b;
 }
 
-// Adds `text` the way addresses need it, where only plain letters, digits and slashes stay as they are.
+// Adds `text` in the form that addresses use. Only plain letters, digits, slashes and the marks - . _ ~ stay the same.
 static void add_escaped(Blob *b, const char *text) {
     for (const unsigned char *p = (const unsigned char *)text; *p; p++) {
         bool plain = (*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || strchr("-._~/", *p);
@@ -755,7 +762,7 @@ static void add_escaped(Blob *b, const char *text) {
     }
 }
 
-// `sftp://user@host:22/folder`, or NULL without memory.
+// `sftp://user@host:22/folder`, or NULL when there is no memory.
 static char *net_address(uint32_t kind, const char *host, const char *port, const char *user, const char *path) {
     Blob *b = blob_new();
     if (!b) return NULL;
@@ -775,8 +782,9 @@ static char *net_address(uint32_t kind, const char *host, const char *port, cons
     return out;
 }
 
-// Whether ssh knows the server. One it has never seen is trusted once with ssh itself, which shows
-// its key and writes it down.
+// Tells if ssh knows the server. The user must accept a new server one time with ssh itself, which
+// shows
+// the key of the server and records it.
 static bool host_known(const char *host, const char *port) {
     char name[300];
     snprintf(name, sizeof name, *port && strcmp(port, "22") ? "[%s]:%s" : "%s", host, port);
@@ -787,7 +795,7 @@ static bool host_known(const char *host, const char *port) {
     return known;
 }
 
-// The folder a connected server is shown as, or NULL.
+// The folder that shows a connected server, or NULL.
 static char *local_folder(const char *address) {
     char *const argv[] = {"gio", "info", "-a", "standard::name", (char *)address, NULL};
     Blob *out = NULL;
@@ -801,7 +809,7 @@ static char *local_folder(const char *address) {
     return found;
 }
 
-// The password the system keeps for an address, or NULL.
+// The password that the system keeps for an address, or NULL.
 static Blob *kept_password(const char *address) {
     char *const argv[] = {"secret-tool", "lookup", "service", "VeinExplorer", "address", (char *)address, NULL};
     Blob *found = NULL;
@@ -815,7 +823,7 @@ static void keep_password(const char *address, const char *password) {
     run_capture(argv, password, NULL);
 }
 
-// Mounts an address. Without a password the SSH agent signs in, or nobody in particular does.
+// Mounts an address. Without a password, the SSH agent signs in, or the connection is anonymous.
 static int mount_address(const char *address, const char *user, const char *password) {
     char *const named[] = {"gio", "mount", (char *)address, NULL};
     char *const nobody[] = {"gio", "mount", "-a", (char *)address, NULL};
@@ -830,10 +838,10 @@ static int mount_address(const char *address, const char *user, const char *pass
     return failed;
 }
 
-// What the window asks for, in step with `packed` in src/workers/network_lane.blood.
+// The data that the window sends. It must agree with `packed` in src/workers/network_lane.blood.
 enum { HOST, PORT, USER, PATH, TRUSTED, LETTER, PASSWORD, KEY_FILE, REMEMBER, FIELDS };
 
-// Points `field` at each of the texts in a copy of the request, which the caller wipes and frees.
+// Points `field` to each text in a copy of the request. The caller must clear and free the copy.
 static char *read_request(const uint8_t *request, size_t n, char *field[FIELDS]) {
     char *all = dup_range(request, n), *at = all;
     for (int i = 0; all && i < FIELDS; i++) { field[i] = at < all + n ? at : all + n; at += strlen(field[i]) + 1; }
@@ -845,7 +853,7 @@ static void drop_request(char *all, size_t n) {
     free(all);
 }
 
-// See vein_net_connect in win/network/connect.c for what it answers.
+// See vein_net_connect in win/network/connect.c for its answers.
 uint64_t vein_net_connect(uint32_t kind, const uint8_t *request, size_t n) {
     char *field[FIELDS], *all = kind < NET_KINDS ? read_request(request, n, field) : NULL;
     char *address = all ? net_address(kind, field[HOST], field[PORT], field[USER], field[PATH]) : NULL;
@@ -860,7 +868,7 @@ uint64_t vein_net_connect(uint32_t kind, const uint8_t *request, size_t n) {
         if (kept && kept->data) explicit_bzero(kept->data, kept->len);
         blob_drop(kept);
         char *folder = local_folder(address);
-        // Only a password that worked is worth keeping.
+        // Keep a password only if it was correct.
         if (folder && typed && *field[REMEMBER]) keep_password(address, field[PASSWORD]);
         answer = folder ? net_answer(NET_READY, 0, folder) : net_answer(NET_REFUSED, 0, failed ? "permission denied" : "not found");
         free(folder);
@@ -879,7 +887,7 @@ void vein_net_forget(uint32_t kind, const uint8_t *request, size_t n) {
     drop_request(all, n);
 }
 
-// Only Windows has drive letters and a dialog of its own for this.
+// Only Windows has drive letters and its own dialog for network drives.
 uint32_t vein_net_letters(void) { return 0; }
 uint64_t vein_net_dialog(void) { return 0; }
 
@@ -913,12 +921,12 @@ void vein_stop(void) {
 
 // ---------------------------------------------------------------- not here yet
 
-// Zero says there is no faster way than file by file, which the Blood side then takes.
+// Zero tells that there is no method faster than one file at a time. The Blood code then uses that method.
 uint64_t vein_copy_tree(const uint8_t *from, size_t fn, const uint8_t *to, size_t tn) { (void)from; (void)fn; (void)to; (void)tn; return 0; }
 uint64_t vein_copy_files(const uint8_t *pairs, size_t n) { (void)pairs; (void)n; return 0; }
 uint64_t vein_erase(const uint8_t *list, size_t n) { (void)list; (void)n; return 0; }
-// There is no index here: a search of everything walks from `/`.
 uint64_t vein_file_icon(const uint8_t *path, size_t n, uint32_t px, uint32_t own) { (void)path; (void)n; (void)px; (void)own; return 0; }
+// There is no index here. A search of the whole computer goes through all the folders from `/`.
 uint64_t vein_index_open(void) { return 0; }
 void vein_index_close(uint64_t h) { (void)h; }
 void vein_index_forget(void) {}

@@ -1,4 +1,4 @@
-/// Cut, copy and paste, of files and of paths.
+/// Cut, copy and paste, for files and for paths.
 namespace vein
 
 fn App.act_on_clipboard(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) -> bool needs { Nat } {
@@ -20,7 +20,7 @@ priv fn App.clip_files(mut a: App, cut: bool, mut c: ui.Cmds<Msg>) needs { Nat }
     let picked = a.subject()
     if picked.is_empty() { return }
     if Nat.clip_set(pack_paths(picked), if cut { 1 } else { 0 }) != 0 {
-        a.say(a.t("Couldn't reach the clipboard"), true, mut c)
+        a.say(a.t("Cannot use the clipboard"), true, mut c)
         return
     }
     a.say(a.f(if cut { "Cut {}" } else { "Copied {}" }, [a.items(picked.len())]), false, mut c)
@@ -37,7 +37,7 @@ priv fn App.paste(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
         return
     }
     for q in paths { if is_within(here, q) {
-        a.say(a.f("Can't put {} inside itself", [base_name(q)]), true, mut c)
+        a.say(a.f("You cannot put {} into the same folder", [base_name(q)]), true, mut c)
         return
     } }
     let moving = raw[0] != 0

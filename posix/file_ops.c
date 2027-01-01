@@ -1,4 +1,4 @@
-// Moving, creating, removing and looking into files.
+// Moves, creates, removes and examines files.
 #include "posix.h"
 #include <dirent.h>
 #include <errno.h>
@@ -10,19 +10,19 @@
 #include <unistd.h>
 
 #ifdef __APPLE__
-// Moves without ever landing on something else. Another case of the same name is no clash there.
+// Moves a file and never overwrites another item. On macOS, a change of only the case of the same name is not a conflict.
 static int rename_to_free_name(const char *from, const char *to) {
     struct stat a, b;
     bool same = !strcasecmp(from, to) && lstat(from, &a) == 0 && lstat(to, &b) == 0 && a.st_ino == b.st_ino && a.st_dev == b.st_dev;
     if (same) return rename(from, to);
     if (renamex_np(from, to, RENAME_EXCL) == 0) return 0;
     if (errno != ENOTSUP) return -1;
-    // Some network drives can't promise it, so look first.
+    // Some network drives cannot guarantee this, so look first.
     if (path_exists(to)) { errno = EEXIST; return -1; }
     return rename(from, to);
 }
 #else
-// Moves without landing on something else.
+// Moves a file and does not overwrite another item.
 static int rename_to_free_name(const char *from, const char *to) {
     struct stat st;
     if (lstat(to, &st) == 0) { errno = EEXIST; return -1; }
@@ -30,7 +30,7 @@ static int rename_to_free_name(const char *from, const char *to) {
 }
 #endif
 
-// EXDEV stays as it is: then the files are copied.
+// EXDEV does not change. The caller then copies the files.
 uint32_t vein_move(const uint8_t *from, size_t fn, const uint8_t *to, size_t tn) {
     char *f = dup_range(from, fn), *t = dup_range(to, tn);
     uint32_t err = (f && t) ? 0 : ENOMEM;

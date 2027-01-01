@@ -1,4 +1,4 @@
-/// The buttons of the toolbar and where they are. The bar, its tooltips and its menus all go by this table.
+/// The buttons of the toolbar and their positions. The bar, its tooltips and its menus all use this table.
 namespace vein
 
 pub struct Tool {
@@ -7,14 +7,14 @@ pub struct Tool {
     pub glyph: Glyph
     pub cmd: Cmd
     pub on: bool = true
-    /// Pressed in: what it switches is on.
+    /// The button looks pressed, because the option that it controls is on.
     pub lit: bool = false
     pub x: f32 = 0.0
 }
 
 pub struct Toolbar {
     pub tools: Vec<Tool>
-    /// How many of `tools` come before the path box.
+    /// The number of `tools` before the path box.
     pub left: u64
     pub path_x: f32
     pub path_w: f32
@@ -24,37 +24,37 @@ pub struct Toolbar {
 
 pub const BAR_PAD: f32 = 10.0
 
-/// The height of the path and search boxes, and of the buttons.
+/// The height of the path box, the search box and the buttons.
 pub const BAR_ITEM_H: f32 = 34.0
 
-/// Below these widths the buttons that menus also offer make room for the path, some before others.
+/// Below these widths, the bar hides buttons that the menus also have, to give the path more space. Some buttons go before others.
 const ROOMY: f32 = 1000.0
 const TIGHT: f32 = 780.0
 
-/// What the toolkit draws in the corner to minimize, maximize and close the window, and a strip
-/// before it that is always there to drag the window by.
+/// The space of the buttons that the toolkit draws in the corner to minimize, maximize and close
+/// the window. Before it there is a strip where the user can always drag the window.
 const CAPTION_W: f32 = 3.0 * 46.0
 const GRIP_W: f32 = 30.0
 
-/// macOS draws its three round buttons on the other side, in the middle of the bar's height.
+/// macOS draws its three round buttons on the other side, in the middle of the height of the bar.
 const LIGHTS_W: f32 = 76.0
 const LIGHT_SIZE: f32 = 14.0
 pub const LIGHTS: ui.TrafficLightInset = ui.TrafficLightInset { start: 16.0, top: (BAR_H - LIGHT_SIZE) / 2.0 }
 
-/// Whether the toolbar is also the title bar. A picker keeps the usual one, which says what it asks for.
+/// True if the toolbar is also the title bar. A picker keeps the usual title bar, which tells what the picker asks for.
 pub fn App.bar_is_title(a: App) -> bool { !std.os.linux() && a.pick.is_none() }
 
-/// Where the first button of the bar starts.
+/// The position of the first button of the bar.
 pub fn App.bar_left(a: App) -> f32 { if a.bar_is_title() && std.os.macos() { LIGHTS_W + GRIP_W } else { BAR_PAD } }
 
-/// How far to the right the buttons can go.
+/// The right limit for the buttons.
 priv fn App.bar_right(a: App) -> f32 { if a.bar_is_title() && std.os.windows() { a.w - CAPTION_W - GRIP_W } else { a.w - BAR_PAD } }
 
-/// The width of the bar that its buttons can use, with the usual space at both ends.
+/// The width of the bar that its buttons can use, with the usual space at the two ends.
 priv fn App.bar_w(a: App) -> f32 { a.bar_right() - a.bar_left() + BAR_PAD * 2.0 }
 
-/// The parts of the bar that take clicks, as x, y, width and height. The rest drags the window.
-/// Whatever is open over the bar takes all of it.
+/// The parts of the bar that accept clicks, as x, y, width and height. The other parts drag the
+/// window. If a menu or a dialog is open above the bar, the full bar accepts clicks.
 pub fn App.bar_controls(a: App) -> Vec<i32> {
     let over = a.menu.is_some() || !(a.ask is .Nothing) || !(a.drag is .Idle) || !(a.look.state is .Off)
     if over { return [0, 0, (if std.os.windows() { a.w - CAPTION_W } else { a.w }).to_i32(), BAR_H.to_i32()] }
@@ -67,23 +67,23 @@ pub fn App.bar_controls(a: App) -> Vec<i32> {
     out
 }
 
-/// What macOS has in the menus at the top of the screen, and so leaves out of its toolbars.
+/// The buttons that macOS has in the menus at the top of the screen. Thus, its toolbars do not show them.
 priv fn App.is_in_menus(a: App, t: Tool) -> bool { a.is_native() && a.pick.is_none() && t.cmd is .Up | .Refresh | .Paste | .Bookmark | .Settings }
 
 pub fn App.toolbar(a: App) -> Toolbar {
     let t = a.tab(a.focus)
     let tools: Vec<Tool> = []
-    if a.pick.is_none() { tools.push(Tool { key: "side", tip: if a.side_hidden { "Show sidebar" } else { "Hide sidebar" }, glyph: .Sidebar, cmd: .Sidebar }) }
+    if a.pick.is_none() { tools.push(Tool { key: "side", tip: if a.side_hidden { "Show the sidebar" } else { "Hide the sidebar" }, glyph: .Sidebar, cmd: .Sidebar }) }
     tools.push(Tool { key: "back", tip: "Back", glyph: .Back, cmd: .Back, on: !t.back.is_empty() })
     tools.push(Tool { key: "forward", tip: "Forward", glyph: .Forward, cmd: .Forward, on: !t.fwd.is_empty() })
-    tools.push(Tool { key: "up", tip: "Up one folder", glyph: .Up, cmd: .Up, on: a.above(t.path).is_some() })
+    tools.push(Tool { key: "up", tip: "Go up one folder", glyph: .Up, cmd: .Up, on: a.above(t.path).is_some() })
     if a.bar_w() > TIGHT { tools.push(Tool { key: "refresh", tip: "Refresh", glyph: .Refresh, cmd: .Refresh }) }
     tools = [tool.clone() for tool in tools if !a.is_in_menus(tool)]
     let left = tools.len()
     for tool in a.right_tools(t) { if !a.is_in_menus(tool) { tools.push(tool.clone()) } }
     let wide = a.bar_w()
     let search_w: f32 = if wide > ROOMY { 236.0 } else if wide > TIGHT { 180.0 } else { 140.0 }
-    // Both groups end in a gap of 8, and the path box takes what is left.
+    // The two groups end with a gap of 8, and the path box uses the remaining space.
     let start = a.bar_left()
     let path_x = start + left.to_f32() * TOOL_STEP + 8.0
     let search_x = a.bar_right() - search_w
@@ -94,7 +94,7 @@ pub fn App.toolbar(a: App) -> Toolbar {
 
 priv fn App.right_tools(a: App, t: Tab) -> Vec<Tool> {
     let pinned = a.is_pinned(t.path)
-    let tools: Vec<Tool> = [Tool { key: "pin", tip: if pinned { "Remove bookmark" } else { "Bookmark this folder" }, glyph: a.pin_glyph(pinned), cmd: .Bookmark }]
+    let tools: Vec<Tool> = [Tool { key: "pin", tip: if pinned { "Remove the bookmark" } else { "Bookmark this folder" }, glyph: a.pin_glyph(pinned), cmd: .Bookmark }]
     if a.pick.is_none() && a.bar_w() > ROOMY {
         let real = !is_archive_path(t.path) && !is_special(t.path)
         tools.push(Tool { key: "new", tip: "New", glyph: .Plus, cmd: .NewMenu, on: real })
@@ -106,7 +106,7 @@ priv fn App.right_tools(a: App, t: Tab) -> Vec<Tool> {
         let two = a.panes.len() == 2
         if a.bar_w() > TIGHT {
             tools.push(Tool { key: "dual", tip: if two { "One pane" } else { "Two panes" }, glyph: .Dual, cmd: .Dual, lit: two })
-            tools.push(Tool { key: "inspector", tip: if a.inspector.on { "Hide details" } else { "Show details" }, glyph: .Inspector, cmd: .Inspector, lit: a.inspector.on })
+            tools.push(Tool { key: "inspector", tip: if a.inspector.on { "Hide the details" } else { "Show the details" }, glyph: .Inspector, cmd: .Inspector, lit: a.inspector.on })
         }
         tools.push(Tool { key: "settings", tip: "Settings", glyph: .Gear, cmd: .Settings, lit: a.ask is .Settings })
     }

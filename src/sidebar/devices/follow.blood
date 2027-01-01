@@ -1,4 +1,4 @@
-/// Opening the tree of devices down to the folder on show.
+/// To open the tree of devices down to the current folder.
 namespace vein
 
 fn App.follow_folder(mut a: App) {
@@ -15,7 +15,7 @@ fn App.follow_folder(mut a: App) {
     a.show_followed()
 }
 
-/// `top` and every folder on the way down to `path`, without `path` itself.
+/// `top` and every folder on the path down to `path`, without `path`.
 priv fn folders_between(top: str, path: str) -> Vec<str> {
     let out: Vec<str> = []
     let at = path.clone()
@@ -28,7 +28,7 @@ priv fn folders_between(top: str, path: str) -> Vec<str> {
     out
 }
 
-/// Scrolls to the folder once its row is there; the folders around it may still be on their way.
+/// Scrolls to the folder when its row is there. The listings of the folders around it can arrive later.
 fn App.show_followed(mut a: App) {
     if a.following.is_empty() { return }
     for r in a.side_rows() {

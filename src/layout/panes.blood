@@ -1,4 +1,4 @@
-/// Where panes, tabs and rows are.
+/// The positions of panes, tabs and rows.
 namespace vein
 
 pub fn App.pane_rect(a: App, p: u64) -> ui.Rect {
@@ -13,13 +13,13 @@ pub fn App.list_rect(a: App, p: u64) -> ui.Rect {
     if a.tab(p).columned() { a.column_on_show(p, whole) } else { whole }
 }
 
-/// The strip of tabs over a list, unless they are in the sidebar.
+/// The strip of tabs above a list, unless the tabs are in the sidebar.
 pub fn App.tabs_h(a: App) -> f32 { if a.tabs_aside && !a.side_hidden && a.pick.is_none() { 0.0 } else { TABS_H } }
 
-/// Whether the names of columns stand over the list.
+/// True if the names of the columns show above the list.
 pub fn Tab.headed(t: Tab) -> bool { !t.tiled() && !t.at_home() && !t.columned() }
 
-/// Tabs shrink to fit, but never below a readable width.
+/// Tabs become narrower to fit, but they always stay wide enough to read.
 pub fn App.tab_width(a: App, p: u64) -> f32 {
     let room = a.pane_rect(p).w - 44.0
     std.num.max(std.num.min(TAB_W, room / a.panes[p].tabs.len().to_f32()), 52.0)
@@ -39,7 +39,7 @@ pub fn Tab.scroll_max(t: Tab, r: ui.Rect) -> f32 { std.num.max(t.content_height(
 
 pub fn Tab.clamp_scroll(mut t: Tab, r: ui.Rect) { t.scroll = std.num.clamp(t.scroll, 0.0, t.scroll_max(r)) }
 
-/// Scrolls just enough to show row `ix`.
+/// Scrolls only the distance that is necessary to show row `ix`.
 pub fn Tab.reveal(mut t: Tab, ix: u64, r: ui.Rect) {
     let h = t.row_height()
     let top = (ix / t.columns(r.w)).to_f32() * h
@@ -48,7 +48,7 @@ pub fn Tab.reveal(mut t: Tab, ix: u64, r: ui.Rect) {
     t.clamp_scroll(r)
 }
 
-/// The rows that are at least partly on show, as (first, end).
+/// The rows that show fully or partly, as (first, end).
 pub fn Tab.rows_on_show(t: Tab, r: ui.Rect) -> (u64, u64) {
     let cols = t.columns(r.w)
     let count = (t.shown.len() + cols - 1) / cols
@@ -63,13 +63,13 @@ pub fn Tab.entries_on_show(t: Tab, r: ui.Rect) -> (u64, u64) {
     (first * cols, std.num.min(end * cols, t.shown.len()))
 }
 
-/// Widths of the Modified, Type (or Folder) and Size columns; 0 hides one.
+/// The widths of the Modified, Type (or Folder) and Size columns. 0 hides a column.
 pub fn column_widths(width: f32) -> (f32, f32, f32) {
     (if width > 430.0 { 136.0 } else { 0.0 }, if width > 560.0 { 128.0 } else { 0.0 }, 84.0)
 }
 
-/// The row under a point in list coordinates, and whether the point is on the item itself. The
-/// empty part of a details row still belongs to the row, but dragging from it draws a box.
+/// The row under a point in list coordinates, and if the point is on the item. The empty part of a
+/// details row is also part of the row. But a drag that starts there draws a selection box.
 pub fn Tab.row_at(t: Tab, x: f32, y: f32, r: ui.Rect) -> Option<(u64, bool)> {
     if x < 0.0 || y < 0.0 || y >= r.h || x >= r.w { return .None }
     let row = ((y + t.scroll) / t.row_height()).to_u64()
@@ -84,14 +84,14 @@ pub fn Tab.row_at(t: Tab, x: f32, y: f32, r: ui.Rect) -> Option<(u64, bool)> {
     .Some((row, x < r.w - m - k - s - 16.0))
 }
 
-/// Whether `x`, in list coordinates, is on the bookmark droplet at the end of a folder's name.
+/// True if `x`, in list coordinates, is on the bookmark droplet at the end of a folder name.
 pub fn Tab.on_droplet(t: Tab, x: f32, r: ui.Rect) -> bool {
     let (m, k, s) = column_widths(r.w)
     let end = r.w - m - k - s - 20.0
     t.headed() && x >= end - 26.0 && x < end
 }
 
-/// Rows whose cells touch a box given in content coordinates.
+/// The rows whose cells touch a box in content coordinates.
 pub fn Tab.rows_in(t: Tab, x0: f32, y0: f32, x1: f32, y1: f32, width: f32) -> Vec<u64> {
     let out: Vec<u64> = []
     let (l, rgt) = (std.num.min(x0, x1), std.num.max(x0, x1))
@@ -109,7 +109,7 @@ pub fn Tab.rows_in(t: Tab, x0: f32, y0: f32, x1: f32, y1: f32, width: f32) -> Ve
     out
 }
 
-/// Scrollbar thumb as (top, height) in list coordinates, or `.None` when everything fits.
+/// The scrollbar thumb as (top, height) in list coordinates, or `.None` when everything fits.
 pub fn Tab.thumb(t: Tab, r: ui.Rect) -> Option<(f32, f32)> {
     let max = t.scroll_max(r)
     if max <= 0.0 || r.h < 40.0 { return .None }
@@ -126,5 +126,5 @@ pub fn App.fix_scroll(mut a: App) {
     }
 }
 
-/// The only tab of the only pane has no close button.
+/// If there is one pane with one tab, that tab has no close button.
 pub fn App.can_close(a: App, p: u64) -> bool { a.panes[p].tabs.len() > 1 || a.panes.len() > 1 }

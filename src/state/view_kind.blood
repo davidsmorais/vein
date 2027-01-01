@@ -1,4 +1,4 @@
-/// The ways a folder can be shown.
+/// The ways to show a folder.
 namespace vein
 
 @derive(Copy, Eq)
@@ -38,13 +38,13 @@ pub fn ViewKind.glyph(k: ViewKind) -> Glyph {
     }
 }
 
-/// The view a session was saved with. Sessions from before 0.5 only know whether it was the icons.
+/// The view in a saved session. Sessions before 0.5 know only if the view was the icons.
 pub fn view_named(name: str, grid: bool) -> ViewKind {
     for i in 0..VIEWS { if view_at(i).name() == name { return view_at(i) } }
     if grid { .Icons } else { .Details }
 }
 
-/// Whether entries are tiles side by side and not rows.
+/// Returns true if entries are tiles side by side and not rows.
 pub fn Tab.tiled(t: Tab) -> bool { t.view is .Icons | .Large }
 
 /// The width and height of a tile, and of the picture in it.

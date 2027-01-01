@@ -1,4 +1,4 @@
-/// Commands about tabs, panes and the way through folders.
+/// Commands for tabs, panes and the history of folders.
 namespace vein
 
 fn App.act_on_tabs(mut a: App, cmd: Cmd) -> bool {
@@ -22,7 +22,7 @@ fn App.act_on_tabs(mut a: App, cmd: Cmd) -> bool {
     true
 }
 
-/// One pane or two. The one with the keyboard stays.
+/// One pane or two. The pane with the keyboard focus stays.
 priv fn App.toggle_dual(mut a: App) {
     let p = a.focus
     if a.panes.len() == 2 {

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Publish VeinExplorer/Omavein to a tagged GitHub release.
 #
-# Starts both release workflows for the tag and waits for them:
+# Starts the two release workflows for the tag and waits for them:
 #   release.yml  Windows exe        -> attaches VeinExplorer.exe
 #   arch.yml     Arch Linux binary + AppImage -> attaches omavein-*.tar.gz,
 #                Omavein-*.AppImage, and (if the AUR_SSH_PRIVATE_KEY secret
 #                is set) updates vein-bin on the AUR.
-# Nothing is built on this machine. Needs the GitHub CLI (gh), signed in,
-# and the tag already pushed.
+# This script builds nothing on this machine. The GitHub CLI (gh) must be signed in,
+# and the tag must be on GitHub before the start.
 #
 # Usage:
 #   ./tools/deploy.sh [--tag TAG] [--dry-run]
@@ -33,14 +33,14 @@ fi
 VERSION="${TAG#v}"
 
 gh api "repos/$REPO/git/ref/tags/$TAG" --silent \
-  || { echo "error: tag $TAG was not found on GitHub. Push it first: git push origin $TAG" >&2; exit 1; }
+  || { echo "error: GitHub does not have the tag $TAG. Push the tag first: git push origin $TAG" >&2; exit 1; }
 
 if ! grep -q "^## \[$VERSION\]" CHANGELOG.md; then
-  echo "error: CHANGELOG.md has no [$VERSION] entry. Add it, commit and push, then run this again." >&2
+  echo "error: CHANGELOG.md does not contain a [$VERSION] entry. Add the entry, commit and push. Then run this script again." >&2
   exit 1
 fi
 
-# The newest run id per workflow, so we can pick out ours afterwards.
+# The newest run id of each workflow, to identify our runs later.
 latest_run() {
   gh run list --repo "$REPO" --workflow "$1" --event workflow_dispatch \
     --json databaseId --jq '[.[].databaseId] | max // 0'
@@ -57,12 +57,12 @@ wait_latest() { # workflow, title, after-id
     [ -n "$id" ] && break
     sleep 2
   done
-  [ -n "$id" ] || { echo "error: the $1 run for $TAG did not show up. Check https://github.com/$REPO/actions" >&2; exit 1; }
+  [ -n "$id" ] || { echo "error: the $1 run for $TAG did not start. Go to https://github.com/$REPO/actions" >&2; exit 1; }
   gh run watch "$id" --repo "$REPO" --exit-status --interval 15
 }
 
 if [ "$DRY_RUN" = 1 ]; then
-  echo "Checks passed. Without --dry-run this starts release.yml and arch.yml for tag $TAG."
+  echo "The checks are completed. Without --dry-run, this script starts release.yml and arch.yml for the tag $TAG."
   exit 0
 fi
 

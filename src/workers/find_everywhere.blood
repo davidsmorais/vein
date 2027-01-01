@@ -1,17 +1,17 @@
-/// Searching the whole computer, by the index of names.
+/// Searches the full computer with the index of names.
 namespace vein
 
-/// How long to wait for more names while the index is being made.
+/// The time to wait for more names when Vein makes the index.
 const MORE_NAMES_MS: i64 = 80
 
-/// Tells what has `needle` in its name anywhere. False where there is no index to ask.
+/// Sends all entries that have `needle` in their name, from all folders. Gives false if there is no index.
 priv fn find_everywhere(needle: str, tab: u64, seq: u64, hidden: bool, out: std.sync.Channel<Note>, live: std.sync.Atomic<u64>) -> bool needs { Nat, std.sys.Clock } {
     let index = Nat.index_open()
     if index == 0 { return false }
     let at: u64 = 0
     let sent: u64 = 0
     while live.load(.Acquire) == seq && sent < MAX_HITS {
-        // Asked before looking, so that the last names are not missed.
+        // Ask this before the search, so that the search does not miss the last names.
         let growing = Nat.index_growing(index) != 0
         let found = parse_found(take_blob(Nat.index_find(index, needle, if hidden { 1 } else { 0 }, std.num.min(BATCH * 5, MAX_HITS - sent).to_u32(), mut at)))
         if !found.is_empty() {
@@ -24,7 +24,7 @@ priv fn find_everywhere(needle: str, tab: u64, seq: u64, hidden: bool, out: std.
     true
 }
 
-/// Reads the records written by `vein_index_find`.
+/// Reads the records that `vein_index_find` writes.
 pub fn parse_found(raw: [u8]) -> Vec<Entry> {
     let out: Vec<Entry> = []
     let at: u64 = 0

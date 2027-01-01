@@ -17,7 +17,7 @@ pub fn NetField.index(f: NetField) -> u64 {
     }
 }
 
-/// The name that focus finds the field by.
+/// The name that the focus uses to find the field.
 pub fn NetField.key(f: NetField) -> str {
     match f {
         .Server => "server"
@@ -32,10 +32,10 @@ pub fn NetField.key(f: NetField) -> str {
 /// Empty fields, one for each `NetField`.
 pub fn blank_fields() -> Vec<ui.TextField> { [ui.TextField {} for _ in 0..NET_FIELDS] }
 
-/// What stands for a letter of a password.
+/// The character that shows instead of a letter of a password.
 const HIDDEN_LETTER: str = "•"
 
-/// The field as it is shown for a password: a dot for each letter, with the same selection.
+/// The field that shows for a password: a dot for each letter, with the same selection.
 pub fn hidden_field(real: ui.TextField) -> ui.TextField {
     let shown = real.clone()
     shown.value = hidden_letters(letters_before(real.value, real.value.len()))
@@ -44,7 +44,7 @@ pub fn hidden_field(real: ui.TextField) -> ui.TextField {
     shown
 }
 
-/// A change to the dots as a change to the letters they stand for.
+/// Changes an edit of the dots into an edit of the letters that they represent.
 pub fn unhidden_change(real: ui.TextField, change: ui.FieldChange) -> ui.FieldChange {
     let c = change.clone()
     c.selection.anchor = byte_of_letter(real.value, change.selection.anchor / HIDDEN_LETTER.len())

@@ -1,4 +1,4 @@
-/// Presses, drags and hovering.
+/// The press, the drag and the hover of the pointer.
 namespace vein
 
 const EDGE: f32 = 28.0
@@ -10,7 +10,7 @@ fn App.down(mut a: App, x: f32, y: f32, press: Press, clicks: u32, ctrl: bool, s
     let spot = a.spot_at(x, y)
     match spot {
         .Edge => if press is .Left {
-            // A double click puts the sidebar back to its usual width.
+            // A double click sets the sidebar to its usual width.
             if clicks == 2 { a.resize_side(SIDE_W) } else { a.drag = .Side }
         }
         .Nowhere => for p in 0..a.panes.len() {
@@ -80,8 +80,9 @@ fn App.down(mut a: App, x: f32, y: f32, press: Press, clicks: u32, ctrl: bool, s
                     let had = a.panes[pane].tabs[at].picked.contains(path)
                     if shift { a.panes[pane].tabs[at].pick_to(ix, ctrl) } else if ctrl { a.panes[pane].tabs[at].toggle(path) } else if !had { a.panes[pane].tabs[at].pick_only(path) }
                     a.drag_pane = pane
-                    // Pressing a selected item may start a drag of them all, so the selection
-                    // only shrinks to this one when the button comes up without moving.
+                    // A press on a selected item can start a drag of all the selected items. Thus the
+                    // selection
+                    // changes to only this item when the user releases the button without a move.
                     a.drag = .Press { x, y, path: if (on_item || had) && !is_archive_path(a.tab(pane).path.clone()) { path.clone() } else { "" }, keep: !had || ctrl || shift }
                 }
             }
@@ -136,8 +137,8 @@ fn App.drag_to(mut a: App, x: f32, y: f32, ctrl: bool, shift: bool, mut c: ui.Cm
     }
 }
 
-/// Turns a drag that is leaving the window into a Windows drag, which any program accepts. Answers
-/// whether the drag inside this window is over.
+/// Changes a drag that leaves the window into a Windows drag, which all programs accept. Returns
+/// true when the drag in this window is complete.
 fn App.hand_over(mut a: App, mut c: ui.Cmds<Msg>) -> bool needs { Nat } {
     let paths: Vec<str> = if a.drag is .Files { paths, .. } { paths.clone() } else { return false }
     let how = Nat.drag_leaving()
@@ -146,13 +147,13 @@ fn App.hand_over(mut a: App, mut c: ui.Cmds<Msg>) -> bool needs { Nat } {
     a.target = Target {}
     if how == 1 {
         let err = Nat.drag_out(pack_paths(paths))
-        if err != 0 { a.say(a.f("Couldn't start the drag: {}", [a.error(err)]), true, mut c) }
+        if err != 0 { a.say(a.f("Cannot start the drag operation: {}", [a.error(err)]), true, mut c) }
         for q in 0..a.panes.len() { a.reload(q) }
     }
     true
 }
 
-/// Selects what the box covers, on top of what Ctrl kept.
+/// Selects the items that the box covers, and keeps the items that Ctrl kept.
 fn App.sweep(mut a: App) {
     let p = std.num.min(a.drag_pane, a.panes.len() - 1)
     let r = a.list_rect(p)
@@ -175,7 +176,7 @@ fn Tab.sweep(mut t: Tab, x0: f32, y0: f32, x: f32, y: f32, base: [str], width: f
     }
 }
 
-/// Moves the drop highlight. Resting on a tab brings that tab forward.
+/// Moves the drop highlight. If the pointer stays on a tab, that tab comes to the front.
 fn App.aim(mut a: App, move t: Target, mut c: ui.Cmds<Msg>) {
     if t.spot != a.target.spot {
         a.target_seq = a.id()
@@ -198,9 +199,9 @@ fn App.up(mut a: App, x: f32, y: f32, ctrl: bool, shift: bool, mut c: ui.Cmds<Ms
     }
 }
 
-/// Runs while dragging or while a file job is going: scrolls near an edge, refreshes progress.
+/// Runs during a drag or a file job. It scrolls near an edge and refreshes the progress.
 fn App.tick(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
-    // Nothing reports the pointer once another window has it, so look for it here as well.
+    // When another window has the pointer, no event reports its position. Thus, look for the pointer here too.
     if a.hand_over(mut c) { return }
     let at: Option<(f32, f32)> = match a.drag {
         .Marquee { x, y, .. } | .Files { x, y, .. } => .Some((x, y))
@@ -228,7 +229,7 @@ fn App.tick(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
     }
 }
 
-/// Follows the pointer: row highlight, and the image preview after a short rest.
+/// Follows the pointer: the row highlight, and the image preview after a short stop.
 fn App.hover_at(mut a: App, x: f32, y: f32, mut c: ui.Cmds<Msg>) {
     a.near_side(a.at_side_edge(x, y), mut c)
     let spot = a.spot_at(x, y)

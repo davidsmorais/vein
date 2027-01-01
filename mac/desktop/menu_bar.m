@@ -1,10 +1,13 @@
-// The menus at the top of the screen. The toolkit makes the ones every program has, and these are added.
-// Choosing an entry types its keys in the window, so the menus and the keyboard always do the same.
-// The entries show their keys but never take them: the window knows when they mean something else, as
-// Command and Delete in a text box.
+// The menus at the top of the screen. The toolkit makes the menus that every program has, and this file
+// adds the others.
+// When the user selects an entry, the entry types its keys in the window. Thus the menus and the keyboard
+// always do the same.
+// The entries show their keys but never react to them, because only the window knows when the keys have a
+// different meaning.
+// An example is Command and Delete in a text box.
 #import "../core/vein_mac.h"
 
-#define OURS 9001 // the tag of what was added here
+#define OURS 9001 // the tag of the entries that this file adds
 #define WORDS_EACH 3
 
 @interface VeinMenu : NSMenu
@@ -14,7 +17,7 @@
 - (void)type:(NSMenuItem *)item;
 @end
 
-// The places of the keys on the keyboard. The window goes by the character, but macOS wants both.
+// The positions of the keys on the keyboard. The window uses the character, but macOS must have the two values.
 static unsigned short key_code(unichar key) {
     static const char letters[] = "asdfhgzxcv\0bqweryt123465=97-80]ou[ip\0lj'k;\\,/nm.";
     const char *at = key < 128 ? memchr(letters, (int)key, sizeof letters - 1) : NULL;
@@ -32,8 +35,9 @@ static BOOL has_keys_of(NSMenuItem *item, NSEvent *press) {
     return [[press charactersByApplyingModifiers:NSEventModifierFlagCommand] isEqualToString:item.keyEquivalent];
 }
 
-// Takes the keys of the entries of the toolkit, and none of ours. A delegate that says no isn't enough:
-// macOS asks it and then goes through the entries all the same.
+// Reacts to the keys of the toolkit entries, and to none of the entries from this file. A delegate that
+// refuses
+// is not sufficient, because macOS asks the delegate and then examines the entries in all cases.
 @implementation VeinMenu
 - (BOOL)performKeyEquivalent:(NSEvent *)press {
     for (NSMenuItem *item in self.itemArray) {
@@ -57,7 +61,7 @@ static BOOL has_keys_of(NSMenuItem *item, NSEvent *press) {
 
 static VeinMenuTyper *g_typer;
 
-// `keys` as src/state/mac_keys.blood writes them: "Shift+Ctrl+N", where Ctrl is the Command key.
+// `keys` in the format of src/state/mac_keys.blood: "Shift+Ctrl+N", where Ctrl is the Command key.
 static void set_keys(NSMenuItem *item, NSString *keys) {
     NSArray<NSString *> *parts = [keys componentsSeparatedByString:@"+"];
     NSEventModifierFlags held = 0;
@@ -88,7 +92,7 @@ static void remove_ours(NSMenu *bar) {
     }
 }
 
-// Puts a menu of ours in the place of one of the toolkit, with the same entries.
+// Replaces a menu of the toolkit with a menu from this file that has the same entries.
 static NSMenu *make_ours(NSMenuItem *top) {
     NSMenu *theirs = top.submenu;
     if ([theirs isKindOfClass:VeinMenu.class]) return theirs;
@@ -101,7 +105,7 @@ static NSMenu *make_ours(NSMenuItem *top) {
     return ours;
 }
 
-// The menu of the bar that holds an entry which does `action`.
+// The menu of the bar that contains an entry with the action `action`.
 static NSMenu *menu_with(NSMenu *bar, SEL action) {
     for (NSMenuItem *top in bar.itemArray)
         for (NSMenuItem *item in top.submenu.itemArray) if (item.action == action) return make_ours(top);
@@ -116,16 +120,17 @@ static NSMenu *new_menu(NSMenu *bar, NSString *title, NSInteger at) {
     return top.submenu;
 }
 
-// Gives the entries that the toolkit made their words in the language of the window.
+// Gives the toolkit entries their text in the language of the window.
 static void rename_entry(NSMenu *bar, NSString *action, NSString *title) {
     for (NSMenuItem *top in bar.itemArray)
         for (NSMenuItem *item in top.submenu.itemArray)
             if (item.tag != OURS && [NSStringFromSelector(item.action) isEqualToString:action]) item.title = title;
 }
 
-// `words` come in threes, as src/app/menu_bar.blood writes them:
-//   a menu:          its title, "menu", and its place in the bar or an action that the toolkit's own one has
-//   an entry:        its title, its keys, ""; without a title it is a line
+// `words` is a list of groups of three, in the format of src/app/menu_bar.blood:
+//   a menu:           its title, "menu", and its position in the bar or an action that the toolkit menu
+//   contains
+//   an entry:         its title, its keys, "" (an entry without a title is a line)
 //   a name to change: the title, "name", and the action of the entry
 void vein_menu_bar(const uint8_t *words, size_t n) {
     @autoreleasepool {

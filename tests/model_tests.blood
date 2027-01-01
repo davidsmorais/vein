@@ -113,7 +113,7 @@ test "Windows paths go by drive and backslash on any system" {
     assert vein.join("\\\\srv\\share", "x") == "\\\\srv\\share\\x"
     assert vein.is_within("C:\\a\\b", "c:\\A")
     assert !vein.is_within("C:\\ab", "C:\\a")
-    // On Linux a backslash or a colon is just part of a name.
+    // On Linux, a backslash or a colon is only a part of a name.
     assert vein.base_name("/a/b\\c:d") == "b\\c:d"
 }
 

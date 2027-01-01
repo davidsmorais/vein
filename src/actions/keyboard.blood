@@ -1,4 +1,4 @@
-/// Moving through a list with the keyboard.
+/// Moves through a list with the keyboard.
 namespace vein
 
 fn App.step(mut a: App, way: Way, shift: bool, ctrl: bool) {
@@ -34,12 +34,12 @@ fn Tab.step(mut t: Tab, way: Way, shift: bool, ctrl: bool, r: ui.Rect) {
     t.reveal(to, r)
 }
 
-/// How soon a letter has to follow the last one to belong to the same name.
+/// The maximum time between two letters of the same name.
 const SAME_NAME_NS: u64 = 900_000_000
 
 fn App.still_typing(a: App, ns: u64) -> bool { !a.typed.is_empty() && ns <= a.typed_at + SAME_NAME_NS }
 
-/// Jumps to the next name starting with the letters typed in quick succession.
+/// Goes to the next name that starts with the letters that the user typed quickly.
 fn App.jump(mut a: App, text: str, ns: u64) {
     if !a.still_typing(ns) { a.typed = "" }
     a.typed_at = ns
@@ -47,7 +47,7 @@ fn App.jump(mut a: App, text: str, ns: u64) {
     let want = std.text.lower(a.typed)
     let r = a.list_rect(a.focus)
     let (p, at) = (a.focus, a.panes[a.focus].active)
-    // A first letter moves on from the current item; more letters may keep it.
+    // A first letter moves from the current item to a later one. With more letters, the current item can stay.
     a.panes[p].tabs[at].jump(want, if want.len() == text.len() { 1 } else { 0 }, r)
 }
 

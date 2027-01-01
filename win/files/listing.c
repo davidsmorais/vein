@@ -1,13 +1,13 @@
-// Listing a folder, asking what a path is, and the user's own folders.
+// Lists a folder, tells what a path is, and gives the user's own folders.
 #include "../core/vein_win.h"
 #include <ole2.h>
 #include <shlobj.h>
 #include <stdlib.h>
 #include <string.h>
 
-// Whoever asks a drive that sleeps or is gone waits with it, for a minute or for ever, and such a drive
-// may call itself a local disk. So they are asked on a thread of their own, which is left behind
-// when it takes too long.
+// A request to a drive that sleeps or is gone can wait for a minute or forever. Such a drive can also tell
+// Windows that it is a local disk. Thus, each request has its own thread, and the code stops its wait when
+// the thread takes too long.
 #define LIST_PATIENCE_MS 10000
 #define KIND_PATIENCE_MS 1500 // the window itself waits for these
 
@@ -16,7 +16,7 @@ typedef struct Errand {
     HANDLE done;
     ULONGLONG began;
     wchar_t *path;
-    char *list; // paths that each end in a NUL, for an errand about several
+    char *list; // paths with a NUL after each one, for an errand with more than one path
     size_t list_len;
     void (*run)(struct Errand *);
     Blob *blob;
@@ -40,7 +40,7 @@ static DWORD WINAPI errand_main(LPVOID arg) {
     return 0;
 }
 
-// Starts what `like` describes, and takes over its path and list.
+// Starts the errand that `like` describes. The errand then owns the path and the list of `like`.
 static Errand *errand_start(Errand like) {
     Errand *e = calloc(1, sizeof *e);
     if (!e) { free(like.path); free(like.list); return NULL; }
@@ -82,7 +82,7 @@ static void put_entry(Blob *b, const WIN32_FIND_DATAW *fd) {
     if (!wcscmp(fd->cFileName, L".") || !wcscmp(fd->cFileName, L"..")) return;
     char name[MAX_PATH * 4];
     int nn = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, fd->cFileName, -1, name, sizeof name, NULL, NULL);
-    // Unpaired surrogates cannot be represented, so the item is left alone.
+    // UTF-8 cannot contain unpaired surrogates, so the code ignores the item.
     if (nn > 1) put_record(b, fd, name, (uint32_t)(nn - 1));
 }
 
@@ -105,17 +105,17 @@ static void list_dir(Errand *e) {
         return;
     }
     e->out = blood_err(GetLastError());
-    // A missing final component and an empty drive root look the same to FindFirstFile; only an
-    // existing directory may answer as empty.
+    // FindFirstFile gives the same error for a path that does not exist and for an empty drive
+    // root. Only an existing directory can have an empty list as its answer.
     if (e->out == 2 && GetFileAttributesW(e->path) != INVALID_FILE_ATTRIBUTES) {
         e->out = 0;
         e->blob = b;
     } else blob_drop(b);
 }
 
-// Reading a folder in steps, so that one that does not answer holds up nobody: `begin` starts it,
-// `wait` says whether there is an answer or no hope of one, and `end` gives the records of its
-// entries, see `put_entry`, or an error.
+// Reads a folder in steps, so that a folder that does not answer blocks no other code. `begin` starts
+// the read. `wait` tells if there is an answer, or if the time limit is past. `end` gives the records
+// of the entries (see `put_entry`), or an error.
 uint64_t vein_list_begin(const uint8_t *path, size_t n) {
     wchar_t *dir = widen_path(path, n);
     return (uint64_t)(uintptr_t)(dir ? errand_start((Errand){.path = dir, .run = list_dir}) : NULL);
@@ -139,7 +139,7 @@ uint64_t vein_list_end(uint64_t h, uint32_t *err) {
     return (uint64_t)(uintptr_t)b;
 }
 
-// Whether the drive of a path answers. One that doesn't is only asked once, as `dead` remembers.
+// True if the drive of a path answers. `dead` records a drive that does not answer, so that the code asks it only one time.
 static bool reachable(const char *path, uint32_t *dead) {
     unsigned i = (unsigned)(path[0] | 32) - 'a';
     if (i >= 26 || path[1] != ':') return true;
@@ -149,7 +149,7 @@ static bool reachable(const char *path, uint32_t *dead) {
     return false;
 }
 
-// The records of files named by their whole paths, one after the other, without those that are gone.
+// The records of files from their full paths, in sequence, without the files that are gone.
 static void list_paths(Errand *e) {
     Blob *b = blob_new();
     uint32_t dead = 0;
@@ -165,7 +165,7 @@ static void list_paths(Errand *e) {
     e->blob = b;
 }
 
-// The same for files from different folders, given as a path list. `wait` and `end` go on from there.
+// The same for files from different folders, as a path list. Then use `wait` and `end`.
 uint64_t vein_list_these(const uint8_t *list, size_t n) {
     char *copy = calloc(n + 1, 1);
     if (!copy) return 0;
@@ -173,7 +173,7 @@ uint64_t vein_list_these(const uint8_t *list, size_t n) {
     return (uint64_t)(uintptr_t)errand_start((Errand){.list = copy, .list_len = n, .run = list_paths});
 }
 
-// All of it at once, for those who have nothing else to do.
+// All the steps in one call, for callers that have no other work.
 uint64_t vein_list(const uint8_t *path, size_t n, uint32_t *err) {
     uint64_t h = vein_list_begin(path, n);
     if (h) vein_list_wait(h, LIST_PATIENCE_MS);
@@ -192,7 +192,7 @@ static void find_kind(Errand *e) {
     FindClose(h);
 }
 
-// 0 missing, otherwise 1 | 2 dir | 4 link.
+// 0 if missing. If not, 1 | 2 dir | 4 link.
 uint32_t vein_kind(const uint8_t *path, size_t n) {
     wchar_t *w = widen_path(path, n);
     uint32_t kind = 0;
@@ -230,7 +230,7 @@ uint64_t vein_places(void) {
     return (uint64_t)(uintptr_t)b;
 }
 
-// The working directory as a blob (path plus its NUL), empty on failure.
+// The current directory as a blob (the path and its NUL), which is empty on failure.
 uint64_t vein_cwd(void) {
     wchar_t buf[MAX_PATH];
     Blob *b = blob_new();

@@ -1,5 +1,5 @@
-/// Every setting: the name it is saved under, its usual value and how it is changed. What it says in
-/// the window is in the folder of its page.
+/// Every setting: its saved name, its usual value and how the user changes it. Its texts in the window
+/// are in the folder of its page.
 namespace vein
 
 @derive(Copy, Eq)
@@ -57,14 +57,14 @@ pub enum Setting {
 pub const ON: str = "on"
 pub const OFF: str = "off"
 
-/// How a setting is changed.
+/// How the user changes a setting.
 pub enum Control {
     Switch
-    /// One of several values, each with the words for it.
+    /// One of a number of values, each with its words.
     Choice(Vec<(str, str)>)
-    /// Something to type. The words show while it is empty.
+    /// A text that the user types. The words show when it is empty.
     Text(str)
-    /// Drawn by its page.
+    /// The page draws the control.
     Own
 }
 
@@ -76,7 +76,7 @@ pub struct SettingRow {
     pub glyph: Glyph
 }
 
-/// The name it is saved under and its usual value.
+/// Its saved name and its usual value.
 pub fn Setting.saved_as(s: Setting) -> (str, str) {
     match s {
         .Language => ("language", "")
@@ -133,8 +133,8 @@ pub fn Setting.saved_as(s: Setting) -> (str, str) {
 pub fn Setting.control(s: Setting) -> Control {
     match s {
         .Language | .Theme | .AccentColor | .GroundColor | .IconColor | .FileIcons | .PinMark | .WindowOpacity | .GroundOpacity | .DefaultManager => .Own
-        .SidePeek => .Choice([(OFF, "Off"), ("250", "Quickly"), ("700", "After a moment")])
-        .DragRule => .Choice([(DRAG_BY_DRIVE, "Move on the same drive, copy to another"), (DRAG_MOVES, "Always move"), (DRAG_COPIES, "Always copy")])
+        .SidePeek => .Choice([(OFF, "Off"), ("250", "Immediately"), ("700", "After a short time")])
+        .DragRule => .Choice([(DRAG_BY_DRIVE, "Same drive: move. Other drive: copy"), (DRAG_MOVES, "Always move"), (DRAG_COPIES, "Always copy")])
         .PreviewProgram => .Text(preview_hint())
         .PreviewMessage => .Text("Switch|{file}")
         .CopyProgram => .Text(if std.os.windows() { "program.exe {op} {sources} {dest}" } else { "program {op} {sources} {dest}" })

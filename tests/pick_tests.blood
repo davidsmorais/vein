@@ -1,6 +1,6 @@
 namespace vein.pick_tests
 
-/// A request as `vein_dialog.c` writes it.
+/// A request in the format that `vein_dialog.c` writes.
 fn request(opts: u64, name: str, filters: [str]) -> Vec<u8> {
     let parts: Vec<str> = ["1", "42", "$opts", "Choose a picture", "&Upload", "C:\\t", name.clone(), "1"]
     for f in filters { parts.push(f.clone()) }
@@ -12,7 +12,7 @@ fn request(opts: u64, name: str, filters: [str]) -> Vec<u8> {
     out
 }
 
-/// The same for a Save dialog, with the program's own extension.
+/// The same for a Save dialog, with the extension of the program.
 fn save_request(opts: u64, name: str, ext: str, filters: [str]) -> Vec<u8> {
     let parts: Vec<str> = ["2", "42", "$opts", "", "", "C:\\t", name.clone(), "0", ext.clone()]
     for f in filters { parts.push(f.clone()) }
@@ -51,7 +51,7 @@ fn send(mut a: vein.App, move m: vein.Msg) needs { vein.Nat, std.sys.Env, std.sy
 
 fn text_of(a: vein.App) -> str { if a.pick is .Some(k) { k.field.value.clone() } else { "" } }
 
-/// The code and paths the picker ended with, or `none` while it is open.
+/// The code and the paths at the end of the picker, or `none` when it is open.
 fn ended(a: vein.App) -> str {
     let .Some(k) = a.pick else { return "none" }
     let .Some(e) = k.end else { return "none" }
@@ -177,7 +177,7 @@ test "a save request is read, and names get the extension of the file type" {
     assert k.full_name("cat") == "cat.jpg"
     k.filter = 2
     assert k.full_name("cat") == "cat.png"
-    // A program that gave no extension gets exactly what was typed.
+    // A program that gave no extension gets the exact text that the user typed.
     assert saver("cat", "").full_name("cat") == "cat"
 }
 

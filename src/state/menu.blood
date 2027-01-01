@@ -5,15 +5,15 @@ pub const MENU_W: f32 = 296.0
 pub const MENU_ROW: f32 = 28.0
 pub const MENU_RULE: f32 = 9.0
 
-/// Space above the first row and below the last.
+/// The space above the first row and below the last row.
 pub const MENU_PAD: f32 = 6.0
 
-/// What choosing an entry does.
+/// The action of an entry when the user chooses it.
 pub enum Deed {
     Do(Cmd)
     /// Opens a folder.
     Go(str)
-    /// An entry of the menu of Windows, by its number.
+    /// An entry of the Windows menu, by its number.
     Shell(u32)
 }
 
@@ -23,22 +23,22 @@ pub struct Act {
     pub keys: str = ""
     pub glyph: Option<Glyph> = .None
     pub on: bool = true
-    /// The one in use, among entries that exclude each other.
+    /// The current entry, in a group in which only one can be on.
     pub ticked: bool = false
-    /// Which of `ShellMenu.pictures` it shows, counted from 1.
+    /// The number of its picture in `ShellMenu.pictures`. The count starts at 1.
     pub picture: u64 = 0
-    /// A coloured dot in place of the symbol.
+    /// A color dot in place of the symbol.
     pub dot: Option<TagColor> = .None
-    /// The same with the picture of a drive.
+    /// The picture of a drive in place of the symbol.
     pub device: Option<DeviceIcon> = .None
-    /// Set on entries of the menu of Windows: what a pin remembers them by.
+    /// Set on entries of the Windows menu: the key that identifies a pinned entry.
     pub pin: str = ""
 }
 
 pub enum MenuItem {
     Line
     Do(Act)
-    /// A submenu. The `native` one holds what Windows offers and is filled in when that is known.
+    /// A submenu. The `native` one contains what Windows offers, and the program fills it in when Windows answers.
     More { label: str, glyph: Option<Glyph>, picture: u64, items: Vec<MenuItem>, native: bool }
 }
 
@@ -46,7 +46,7 @@ pub struct Card {
     pub items: Vec<MenuItem>
     pub x: f32 = 0.0
     pub y: f32 = 0.0
-    /// What fits in the window; a longer card scrolls.
+    /// The height that fits in the window. A longer card scrolls.
     pub h: f32 = 0.0
     pub scroll: f32 = 0.0
 }
@@ -59,11 +59,11 @@ pub struct MenuSpot {
 
 pub struct Menu {
     pub cards: Vec<Card>
-    /// The entry under the pointer, or the one the arrow keys reached.
+    /// The entry that the pointer is on, or the entry that the arrow keys selected.
     pub at: Option<MenuSpot> = .None
-    /// The favourite a sidebar menu is about.
+    /// The favorite that a sidebar menu is for.
     pub about: str = ""
-    /// The folder whose folders it lists, for the arrows of the path box.
+    /// The folder whose subfolders the menu lists, for the arrows of the path box.
     pub lists: str = ""
     pub seq: u64 = 0
 }
@@ -95,7 +95,7 @@ priv fn Card.row_at(k: Card, y: f32) -> Option<u64> {
     .None
 }
 
-/// The newest card under a point.
+/// The newest card at a point.
 pub fn Menu.card_at(m: Menu, x: f32, y: f32) -> Option<u64> {
     for k in 0..m.cards.len() {
         let card = m.cards.len() - 1 - k
@@ -110,7 +110,7 @@ pub fn Menu.spot_at(m: Menu, x: f32, y: f32) -> Option<MenuSpot> {
     .Some(MenuSpot { card, ix })
 }
 
-/// The rows of a card that are at least partly on show, as (first, end).
+/// The rows of a card that show fully or partially, as (first, end).
 pub fn Card.on_show(k: Card) -> (u64, u64) {
     let first: u64 = 0
     while first + 1 < k.items.len() && k.row_top(first + 1) <= k.y { first += 1 }
@@ -119,7 +119,7 @@ pub fn Card.on_show(k: Card) -> (u64, u64) {
     (first, end)
 }
 
-/// Whether `x` is on the pin at the end of an entry of Windows.
+/// Returns true if `x` is on the pin at the end of a Windows entry.
 pub fn Menu.on_pin(m: Menu, at: MenuSpot, x: f32) -> bool {
     let k = m.cards[at.card]
     k.items[at.ix] is .Do(act) && !act.pin.is_empty() && x > k.x + MENU_W - 32.0

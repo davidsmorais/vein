@@ -1,10 +1,10 @@
-// Dragging files out of the window, to any other program.
+// The drag of files from the window to any other program.
 #import "../core/vein_mac.h"
 #include <errno.h>
 
 #define LEFT_BUTTON 1u
 #define ICON_SIDE 32.0
-#define MOST_SHOWN 8 // icons under the pointer; more only hide each other
+#define MOST_SHOWN 8 // the maximum number of icons at the pointer, because more icons only hide each other
 
 @interface VeinDragSource : NSObject <NSDraggingSource>
 @end
@@ -16,7 +16,7 @@
 }
 - (void)draggingSession:(NSDraggingSession *)session endedAtPoint:(NSPoint)point operation:(NSDragOperation)operation {
     (void)session; (void)point; (void)operation;
-    // The drag swallowed the release of the button, so hand the window one that matches its press.
+    // The window did not receive the release of the button because the drag took it. Send the window a release that matches its press.
     NSEvent *up = [NSEvent mouseEventWithType:NSEventTypeLeftMouseUp location:NSMakePoint(-1, -1) modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
                                  windowNumber:main_window().windowNumber context:nil eventNumber:0 clickCount:1 pressure:0];
     [NSApp postEvent:up atStart:NO];
@@ -34,7 +34,7 @@ static NSArray<NSDraggingItem *> *items_of(NSArray<NSURL *> *files, NSPoint at) 
     return items;
 }
 
-// Starts the drag and comes back at once; what it changes is seen by watching the folder.
+// Starts the drag and returns immediately. The watch on the folder shows the changes that the drag makes.
 uint32_t vein_drag_out(const uint8_t *list, size_t n) {
     static VeinDragSource *source;
     NSView *view = main_view();
@@ -47,11 +47,11 @@ uint32_t vein_drag_out(const uint8_t *list, size_t n) {
     return [view beginDraggingSessionWithItems:items_of(files, [view convertPoint:in_window fromView:nil]) event:drag source:source] ? 0 : EIO;
 }
 
-// Whether a drag is leaving this window: 0 no, 1 yes, 2 the button was let go somewhere else.
+// Tells if a drag leaves this window: 0 no, 1 yes, 2 the user released the button in a different place.
 uint32_t vein_drag_leaving(void) {
     NSWindow *window = main_window();
     if (!window) return 0;
-    // Another program's window counts even where it overlaps ours.
+    // The window of another program counts as outside, also where it is on top of this window.
     bool outside = [NSWindow windowNumberAtPoint:NSEvent.mouseLocation belowWindowWithWindowNumber:0] != window.windowNumber;
     if (!outside) return 0;
     return NSEvent.pressedMouseButtons & LEFT_BUTTON ? 1 : 2;

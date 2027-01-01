@@ -1,11 +1,11 @@
-/// A theme with chosen colours laid over it.
+/// A theme with selected colors on top of it.
 namespace vein
 
-/// A theme with chosen colours. `ground` colours the surfaces, lines and text, which keep their
-/// lightness, so every choice stays readable. Blood keeps the hand-picked colours.
+/// A theme with selected colors. `ground` colors the surfaces, lines and text, and these keep their
+/// lightness. Thus, all selections stay readable. Blood keeps its original colors.
 pub fn themed(t: Theme, x: Accent, ground: Accent, system: u32) -> Palette { recolored(t.palette(), t, x, ground, system) }
 
-/// `t` only says how light `p` is.
+/// `t` only tells if `p` is light or dark.
 priv fn recolored(move p: Palette, t: Theme, x: Accent, ground: Accent, system: u32) -> Palette {
     if x == .Blood && ground == .Blood { return p }
     let light = t == .Light

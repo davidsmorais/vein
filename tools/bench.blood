@@ -1,10 +1,10 @@
-/// Times what opening a folder or a picture takes, stage by stage, without a window.
+/// Measures the time of each stage when Vein opens a folder or a picture, without a window.
 /// Run: `blood run vein.bench.main -- FOLDER... PICTURE...`
 namespace vein.bench
 
 const RUNS: u64 = 9
 
-/// The middle one of `RUNS` timings of `work`, in microseconds, and the slowest.
+/// The median of `RUNS` times of `work`, in microseconds, and the slowest time.
 priv fn timed(work: () -> u64) -> (u64, u64, u64) needs { std.sys.Clock } {
     let took: Vec<u64> = []
     let answer: u64 = 0
@@ -42,7 +42,7 @@ priv fn bench_picture(path: str) needs { vein.Nat, std.sys.Fs, std.sys.Clock, st
     row("hover preview", timed({ => if vein.load_preview(path, 480) is .Some(p) { p.0 } else { 0 } }))
 }
 
-/// The pictures every window draws for itself before it can show anything.
+/// The pictures that each window must draw before it can show its contents.
 priv fn bench_pictures() needs { std.sys.Clock, std.sys.Stdio } {
     std.sys.Stdio.eprintln("pictures of the window")
     for px in [20u64, 56, 104] {

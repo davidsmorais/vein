@@ -2,7 +2,7 @@
 Type=Application
 Name=Omavein
 GenericName=File Manager
-Comment=A blood-themed file explorer for Omarchy
+Comment=A file explorer with a blood theme for Omarchy
 Exec=omavein %U
 Icon=omavein
 Terminal=false

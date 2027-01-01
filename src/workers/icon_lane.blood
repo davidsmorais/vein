@@ -8,7 +8,7 @@ pub fn icon_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) need
     }
 }
 
-/// The icon at the size asked for, or nothing if the system has none for that file.
+/// The icon at the requested size, or nothing if the system has no icon for that file.
 priv fn find_icon(k: IconAsk) -> Option<Pixels> needs { Nat } {
     let h = Nat.file_icon(k.path, k.px.to_u32(), k.of.code())
     if h == 0 { return .None }
@@ -19,7 +19,7 @@ priv fn find_icon(k: IconAsk) -> Option<Pixels> needs { Nat } {
     .Some(fitted(Pixels { w: side, h: side, rgba: raw.view_of()[4..raw.len()].to_vec() }, k.px))
 }
 
-/// Shrunk to `px` a side. A smaller icon stays as it is, since enlarging would blur it.
+/// Makes the icon smaller, to `px` on each side. A smaller icon does not change, because a larger copy is not sharp.
 priv fn fitted(move p: Pixels, px: u64) -> Pixels {
     if p.w <= px { return p }
     let full = image.Image { w: p.w.to_u32(), h: p.h.to_u32(), pixels: p.rgba.clone() }

@@ -1,5 +1,5 @@
-/// The earlier connections, to make them again with one click. Passwords are never in here: the
-/// system keeps them, and only when the user asks for it.
+/// The earlier connections, so that the user can make them again with one click. The passwords are
+/// never here. The system keeps them, and only when the user asks for it.
 namespace vein
 
 @derive(std.Json)
@@ -10,11 +10,11 @@ pub struct SavedConnection {
     pub port: u64 = 0
     pub path: str = ""
     pub user: str = ""
-    /// Empty for a shared folder without one.
+    /// Empty for a shared folder without a user name.
     pub letter: str = ""
     pub key_file: str = ""
     pub icon: str = ""
-    /// It was made with a password that nobody kept, so it has to be typed again.
+    /// The connection used a password that the system did not save. Thus, the user must type it again.
     pub asks_password: bool = false
     /// The system keeps its password.
     pub remembered: bool = false
@@ -38,7 +38,7 @@ priv fn has_connection(list: [SavedConnection], s: SavedConnection) -> bool {
     false
 }
 
-/// This window's history with what other windows added or removed since `base`, the one both last saw.
+/// The history of this window, plus the changes that other windows made after `base`, the last common history.
 pub fn shared_connections(mine: [SavedConnection], base: [SavedConnection], disk: [SavedConnection]) -> Vec<SavedConnection> {
     let out = [m.clone() for m in mine if has_connection(disk, m) || !has_connection(base, m)]
     for d in disk { if !has_connection(mine, d) && !has_connection(base, d) { out.push(d.clone()) } }
@@ -46,7 +46,7 @@ pub fn shared_connections(mine: [SavedConnection], base: [SavedConnection], disk
     out
 }
 
-/// Puts a connection that worked at the front of the history.
+/// Puts a successful connection at the front of the history.
 fn App.note_connection(mut a: App, ask: NetAsk) {
     let at = ask.address
     let before = a.connection_to(at)
@@ -64,12 +64,12 @@ priv fn App.connection_to(a: App, at: NetAddress) -> Option<SavedConnection> {
     .None
 }
 
-/// Fills the dialog with an earlier connection and makes it, unless its password is missing.
+/// Puts an earlier connection in the dialog and connects it, unless its password is missing.
 fn App.reconnect(mut a: App, ix: u64, mut c: ui.Cmds<Msg>) {
     if ix >= a.connections.len() { return }
     let s = a.connections[ix].clone()
     if !a.net_kinds_here().contains(s.address().kind) {
-        a.edit_form() { mut f => f.error = "This computer can't make that kind of connection now." }
+        a.edit_form() { mut f => f.error = "This computer cannot make that type of connection now." }
         return
     }
     let letter = a.letter_or_free(s.letter)
@@ -93,10 +93,10 @@ priv fn ConnectForm.fill(mut f: ConnectForm, s: SavedConnection, letter: str) {
     f.error = if s.asks_password { "Type the password to connect again." } else { "" }
 }
 
-/// Without the user, who has a field of their own.
+/// Without the user name, which has its own field.
 priv fn share_text(at: NetAddress) -> str { NetAddress { kind: at.kind, host: at.host.clone(), path: at.path.clone() }.text() }
 
-/// Takes a connection off the history, and its password off this computer.
+/// Removes a connection from the history, and its password from this computer.
 fn App.forget_connection(mut a: App, ix: u64) {
     if ix >= a.connections.len() { return }
     let gone = a.connections[ix].clone()

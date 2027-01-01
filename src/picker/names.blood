@@ -1,4 +1,4 @@
-/// What is in the name box, as paths.
+/// The contents of the name box, as paths.
 namespace vein
 
 pub fn is_link(text: str) -> bool {
@@ -6,8 +6,8 @@ pub fn is_link(text: str) -> bool {
     t.starts_with("https://") || t.starts_with("http://")
 }
 
-/// The paths meant by what is in the name box: one, or several in quotes. Names without a folder
-/// belong to `dir`.
+/// The paths that the text of the name box gives: one path, or more than one in quotes. Names
+/// without a folder belong to `dir`.
 pub fn named_paths(text: str, dir: str) -> Vec<str> {
     let names: Vec<str> = []
     if text.contains("\"") {
@@ -23,5 +23,5 @@ pub fn named_paths(text: str, dir: str) -> Vec<str> {
     out
 }
 
-/// Names as the box shows them: plain for one, in quotes for several.
+/// Names as the box shows them: one name without quotes, more than one in quotes.
 pub fn names_text(names: [str]) -> str { if names.len() == 1 { names[0].clone() } else { std.text.join(["\"$n\"" for n in names], " ") } }

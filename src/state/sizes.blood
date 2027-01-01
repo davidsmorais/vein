@@ -1,26 +1,26 @@
-/// What the folders in the lists hold, as far as it has been worked out.
+/// The size of the contents of each folder in the lists, if the program already calculated it.
 namespace vein
 
 pub struct Sizes {
     pub on: bool = true
-    /// Kept for as long as the window is open. A size shows at once the next time, and is then worked out again.
+    /// The program keeps these sizes until the window closes. A size shows immediately the next time, and then the program calculates it again.
     pub known: Map<str, KnownSize> = Map.new()
-    /// The folder each pane had its sizes worked out for.
+    /// The folder in each pane that the program last calculated sizes for.
     pub shown: Vec<str> = ["", ""]
 }
 
 @derive(Copy)
 pub struct KnownSize {
     pub bytes: u64
-    /// When the folder had last changed at that time.
+    /// The time of the last change of the folder, at the time of the calculation.
     pub modified: i64
 }
 
-/// Past this many, all are forgotten.
+/// If there are more sizes than this, the program removes all of them.
 const MAX_KNOWN: u64 = 50_000
 
-/// Fills in the sizes that are known in the tab on show in `p`, and asks for the others. All of them
-/// are asked for when the folder has only just opened.
+/// Fills in the known sizes in the active tab of pane `p`, and asks for the others. If the folder opened
+/// immediately before, it asks for all of them.
 fn App.size_folders(mut a: App, p: u64, opened: bool) {
     if !a.sizes.on || a.pick.is_some() || is_bin(a.tab(p).path) || is_home(a.tab(p).path) || is_archive_path(a.tab(p).path.clone()) { return }
     let anew = opened || a.sizes.shown[p] != a.tab(p).path
@@ -37,7 +37,7 @@ fn App.size_folders(mut a: App, p: u64, opened: bool) {
     if anew || !paths.is_empty() { a.reqs.push(.Sizes { pane: p, paths: move paths, anew }) }
 }
 
-/// Copies what is known into the entries of a tab, and sorts them again if that is by size.
+/// Copies the known sizes into the entries of a tab. Sorts the entries again if the sort is by size.
 priv fn App.fill_sizes(mut a: App, p: u64, ix: u64) {
     let changed = false
     for i in 0..a.panes[p].tabs[ix].own {
@@ -54,7 +54,7 @@ priv fn App.fill_sizes(mut a: App, p: u64, ix: u64) {
     if changed && a.panes[p].tabs[ix].sort.by == .Size { a.panes[p].tabs[ix].rebuild(hidden) }
 }
 
-/// Takes in sizes that were worked out.
+/// Stores the sizes that the lane calculated.
 fn App.sized(mut a: App, sizes: [FolderSize]) {
     if a.sizes.known.len() > MAX_KNOWN { a.sizes.known = Map.new() }
     let times: Map<str, i64> = Map.new()

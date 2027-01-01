@@ -1,14 +1,14 @@
-/// Sizes that both drawing and hit testing rely on, in points.
+/// Sizes that the code that draws and the hit tests use, in points.
 namespace vein
 
 pub const BAR_H: f32 = 52.0
 pub const TABS_H: f32 = 36.0
 pub const HEAD_H: f32 = 28.0
 pub const FOOT_H: f32 = 28.0
-/// A row of a list, as high as those of Finder on a Mac.
+/// A row of a list. On a Mac, it has the same height as in Finder.
 pub const ROW_H: f32 = if std.os.macos() { 24.0 } else { 30.0 }
 pub const TAB_W: f32 = 176.0
 
-/// A toolbar button, and the space it takes with the gap after it.
+/// A toolbar button, and the space that it uses with the gap after it.
 pub const TOOL: f32 = 34.0
 pub const TOOL_STEP: f32 = 36.0

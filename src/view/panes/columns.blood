@@ -1,7 +1,7 @@
-/// Drawing the columns view.
+/// Draws the columns view.
 namespace vein
 
-/// The list of a pane with its columns on both sides.
+/// The list of a pane, with its columns on the two sides.
 priv fn columns(mut v: ui.View<Msg>, a: App, p: u64) needs { std.sys.Clock } {
     let cols = a.side_columns(p)
     let l = a.list_rect(p)
@@ -33,7 +33,7 @@ priv fn column_note(mut v: ui.View<Msg>, a: App, dir: str) {
     v.col("note", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.xy(14.0, 12.0) }) { mut v => line(mut v, "t", a.t(text), COLUMN_W - 28.0, a.palette().muted, face(12.5, false)) }
 }
 
-/// An entry of a column beside the list. `on` marks the one that leads to the next column.
+/// An entry of a column adjacent to the list. `on` marks the entry that opens the next column.
 priv fn column_cell(mut v: ui.View<Msg>, a: App, e: Entry, ix: u64, width: f32, spot: Spot, on: bool) {
     let c = a.palette()
     let style = ui.Style {

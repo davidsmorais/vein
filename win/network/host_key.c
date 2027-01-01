@@ -1,5 +1,6 @@
-// Whether an SSH server is the one it was last time. The keys of servers are where every SSH
-// program of the user keeps them, and a new one is only written there once the user agrees.
+// Tells if an SSH server is the same server as the last time. The server keys are in the file
+// that all the user's SSH programs use. The code writes a new key there only after the user
+// agrees.
 #include "network.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,19 +27,19 @@ static void known_hosts(wchar_t out[MAX_PATH]) {
     swprintf(out, MAX_PATH, L"%ls\\.ssh\\known_hosts", home);
 }
 
-// Notes which kinds of key `line` (host, kind, key) has, in the words the connection wants them in.
+// Adds the key types of `line` (host, type, key) to the list, with the names that the connection uses.
 static void add_algorithm(const char *line, wchar_t *algorithms, size_t cap) {
     char kind[64];
     if (line[0] == '#' || sscanf_s(line, "%*s %63s", kind, (unsigned)sizeof kind) != 1) return;
     wchar_t wide[128];
-    // An old kind of key, which servers only use with a newer signature.
+    // An old key type, which servers use only with a newer signature.
     if (!strcmp(kind, "ssh-rsa")) wcscpy_s(wide, 128, L"rsa-sha2-512 rsa-sha2-256 ssh-rsa");
     else swprintf(wide, 128, L"%hs", kind);
     if (algorithms[0]) wcsncat_s(algorithms, cap, L" ", _TRUNCATE);
     wcsncat_s(algorithms, cap, wide, _TRUNCATE);
 }
 
-// Calls `add_algorithm` for every line of `text`.
+// Calls `add_algorithm` for each line of `text`.
 static void read_algorithms(const char *text, wchar_t *algorithms, size_t cap) {
     algorithms[0] = 0;
     for (const char *line = text; line && *line; line = strchr(line, '\n'), line += line != NULL) add_algorithm(line, algorithms, cap);
@@ -54,7 +55,7 @@ static bool host_known(const NetAsk *ask, char *out) {
     return child_run(command, NULL, out, TOOL_OUT, &code) && code == 0 && out[0];
 }
 
-// What the server shows as its keys, one line each, without the remarks between them.
+// The keys that the server shows, one per line, without the remarks between them.
 static bool scan_keys(const NetAsk *ask, char *out) {
     wchar_t tool[MAX_PATH], command[1200];
     DWORD code = 1;
@@ -83,7 +84,7 @@ static bool put_file(const wchar_t *path, DWORD access, DWORD how, const char *t
     return ok;
 }
 
-// The short form of each key, which the owner of the server can compare: kind and fingerprint.
+// The short form of each key, which the owner of the server can compare: type and fingerprint.
 static void fingerprints(const char *keys, wchar_t *out, size_t cap) {
     wchar_t dir[MAX_PATH], file[MAX_PATH], tool[MAX_PATH], command[1200];
     DWORD code = 1;
@@ -107,7 +108,7 @@ static void fingerprints(const char *keys, wchar_t *out, size_t cap) {
     DeleteFileW(file);
 }
 
-// Whether every fingerprint is among those the user agreed to. The server may list them in another order.
+// True if the user agreed to all the fingerprints. The server can list them in a different order.
 static bool all_agreed(const wchar_t *found, const wchar_t *agreed) {
     wchar_t *lines = _wcsdup(found), *rest = NULL;
     bool ok = lines && found[0];
@@ -122,12 +123,13 @@ static bool remember_host(const char *keys) {
     wcscpy_s(dir, MAX_PATH, file);
     *wcsrchr(dir, L'\\') = 0;
     CreateDirectoryW(dir, NULL);
-    // The last line of the file may not have ended; an empty one does no harm.
+    // The last line of the file can be without a line end. An empty line causes no problem.
     return put_file(file, FILE_APPEND_DATA, OPEN_ALWAYS, "\n") && put_file(file, FILE_APPEND_DATA, OPEN_ALWAYS, keys);
 }
 
-// Whether the connection may go on. `algorithms` gets the kinds of key that are known, as the
-// server would otherwise pick one that nobody has seen and be taken for another computer.
+// True if the connection can continue. `algorithms` gets the known key types. Without them, the
+// server can select an unknown type, and then the connection identifies it as a different
+// computer.
 bool host_trusted(const NetAsk *ask, wchar_t *algorithms, size_t cap, NetAnswer *answer) {
     char *keys = calloc(1, TOOL_OUT);
     bool ok = keys && host_known(ask, keys);

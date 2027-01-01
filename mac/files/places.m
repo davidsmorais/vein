@@ -1,7 +1,7 @@
-// The folders every user has, and the drives.
+// The folders that every user has, and the drives.
 #import "../core/vein_mac.h"
 
-// name NUL path NUL, for each that exists.
+// name NUL path NUL, for each folder that exists.
 uint64_t vein_places(void) {
     @autoreleasepool {
         static const struct { const char *name; NSSearchPathDirectory folder; } FOLDERS[] = {
@@ -41,7 +41,7 @@ uint64_t vein_drives(void) {
             NSDictionary *facts = [drive resourceValuesForKeys:keys error:NULL];
             if (!facts) continue;
             uint64_t total = [facts[NSURLVolumeTotalCapacityKey] unsignedLongLongValue], kind = drive_kind(facts);
-            // What macOS would clear away by itself counts as free, as in Finder. Few drives know it.
+            // The space that macOS can clear automatically counts as free, as in Finder. Only a few drives give this value.
             uint64_t left = [facts[NSURLVolumeAvailableCapacityForImportantUsageKey] unsignedLongLongValue];
             if (!left) left = [facts[NSURLVolumeAvailableCapacityKey] unsignedLongLongValue];
             blob_put(b, &total, 8);

@@ -1,7 +1,7 @@
-/// Reading the entries that `vein_shell_take` gives.
+/// To read the entries that `vein_shell_take` gives.
 namespace vein
 
-// The flags of a record, in step with win/desktop/shell_menu.c.
+// The flags of a record. These values must be the same as in win/desktop/shell_menu.c.
 const IS_LINE: u8 = 1
 const IS_OPEN: u8 = 2
 const IS_CLOSE: u8 = 4
@@ -20,7 +20,7 @@ priv struct Reading {
 priv struct Record {
     flags: u8
     id: u32
-    /// Counted from 1, 0 for none.
+    /// The count starts at 1, and 0 means none.
     picture: u64
     label: str
     verb: str
@@ -32,13 +32,13 @@ pub fn read_shell_menu(raw: [u8]) -> (Vec<MenuItem>, Vec<Pixels>) {
     (move items, move r.pictures)
 }
 
-/// The entries up to the end of a submenu. `trail` is the way to it, for keys.
+/// The entries until the end of a submenu. `trail` is the path to the submenu, for keys.
 priv fn read_level(raw: [u8], mut r: Reading, trail: str) -> Vec<MenuItem> {
     let items: Vec<MenuItem> = []
     while read_record(raw, mut r) is .Some(e) {
         if (e.flags & IS_CLOSE) != 0 { break }
         if (e.flags & IS_LINE) != 0 {
-            // Never first, and never two in a row.
+            // A line is never first, and two lines are never together.
             if !items.is_empty() && !(items[items.len() - 1] is .Line) { items.push(.Line) }
             continue
         }
@@ -67,7 +67,7 @@ priv fn is_known(verb: str) -> bool {
     false
 }
 
-/// The next record, or nothing at the end or when the rest is damaged.
+/// The next record, or nothing at the end or if the remaining data is damaged.
 priv fn read_record(raw: [u8], mut r: Reading) -> Option<Record> {
     let at = r.at
     if at + 13 > raw.len() { return .None }

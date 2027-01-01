@@ -1,4 +1,4 @@
-// Files dragged in from other programs.
+// The files that the user drags in from other programs.
 #include "../core/vein_win.h"
 #include <ole2.h>
 #include <shellapi.h>
@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-// phase: 0 nothing new, 1 hovering, 2 left, 3 dropped. effect: 0 let the app choose, 1 copy, 2 move.
+// phase: 0 nothing new, 1 the pointer hovers, 2 it left, 3 dropped. effect: 0 let the app select, 1 copy, 2 move.
 typedef struct DropState { int32_t phase, x, y, effect; } DropState;
 static DropState g_drop;
 static Blob *g_drop_paths;
@@ -71,8 +71,8 @@ static HRESULT STDMETHODCALLTYPE dt_drop(IDropTarget *t, IDataObject *d, DWORD k
         g_drop_paths = b;
         drop_at(pt, keys, 3);
     }
-    // Always NONE: VeinExplorer carries out moves itself, and answering MOVE would tell the
-    // source program to delete the originals as well.
+    // Always NONE, because VeinExplorer does the moves itself. The answer MOVE would also tell
+    // the source program to delete the originals.
     *fx = DROPEFFECT_NONE;
     return S_OK;
 }

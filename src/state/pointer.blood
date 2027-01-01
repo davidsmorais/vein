@@ -1,7 +1,7 @@
-/// What the pointer is over and what it is doing.
+/// What the pointer is on, and what it does.
 namespace vein
 
-/// What the pointer is doing between a press and its release.
+/// What the pointer does between a press and its release.
 pub enum Drag {
     Idle
     Press { x: f32, y: f32, path: str, keep: bool }
@@ -10,11 +10,11 @@ pub enum Drag {
     Marquee { x0: f32, y0: f32, x: f32, y: f32, base: Vec<str> }
     Files { paths: Vec<str>, x: f32, y: f32 }
     Thumb { grab: f32 }
-    /// The sidebar's edge is being dragged.
+    /// The user drags the edge of the sidebar.
     Side
 }
 
-/// Where dragged files would go if they were let go now.
+/// The destination of the dragged files if the user drops them now.
 pub struct Target {
     pub dest: str = ""
     pub spot: Spot = .Nowhere
@@ -28,7 +28,7 @@ pub enum Spot {
     Tab { pane: u64, ix: u64 }
     /// A card of the Home page.
     Card { pane: u64, ix: u64 }
-    /// An entry in a column beside the list.
+    /// An entry in a column at the side of the list.
     Cell { pane: u64, col: u64, ix: u64 }
     Side { ix: u64 }
     Edge

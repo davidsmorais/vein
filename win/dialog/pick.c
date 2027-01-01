@@ -1,6 +1,6 @@
-// The small window that stands in for another program's Open dialog: its conversation with that
-// program, and the pictures that come from a link, the clipboard or the screen.
-// `win/dialog/vein_dialog.c` is the other side of the conversation.
+// The small window that replaces the Open dialog of a different program. This file exchanges data
+// with that program, and gets pictures from a link, the clipboard or the screen.
+// `win/dialog/vein_dialog.c` is the other side of the exchange.
 #include "../core/vein_win.h"
 #include <objbase.h>
 #include <shellapi.h>
@@ -17,9 +17,9 @@ static HWND g_owner;
 
 static uint64_t handle(Blob *b) { return (uint64_t)(uintptr_t)b; }
 
-// ---------------------------------------------------------------- talking to the program that asked
+// ---------------------------------------------------------------- the exchange with the program that asked
 
-// Everything the program wants, NUL separated, in the order `parse_pick` reads.
+// The full request of the program, with a NUL between the parts, in the order that `parse_pick` reads.
 uint64_t vein_pick_request(void) {
     g_picking = true;
     Blob *b = blob_new();
@@ -30,7 +30,7 @@ uint64_t vein_pick_request(void) {
     return handle(b);
 }
 
-// Puts this window over the one that asked, as a dialog of it.
+// Puts this window above the window that asked, as a dialog of that window.
 void vein_pick_place(uint64_t owner) {
     if (!g_hwnd) return;
     HWND o = (HWND)(uintptr_t)owner;
@@ -46,7 +46,7 @@ void vein_pick_place(uint64_t owner) {
     MONITORINFO mi = {.cbSize = sizeof mi};
     if (!GetMonitorInfoW(mon, &mi)) return;
     if (o) SetWindowLongPtrW(g_hwnd, GWLP_HWNDPARENT, (LONG_PTR)o);
-    // Moving first lets the window take the scale of that screen before it is centred.
+    // The first move lets the window use the scale of that screen before the code centers the window.
     SetWindowPos(g_hwnd, NULL, mi.rcWork.left, mi.rcWork.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     if (!o || IsIconic(o) || !GetWindowRect(o, &area)) area = mi.rcWork;
     GetWindowRect(g_hwnd, &mine);
@@ -54,12 +54,12 @@ void vein_pick_place(uint64_t owner) {
     LONG x = (area.left + area.right - w) / 2, y = (area.top + area.bottom - h) / 2;
     x = max(mi.rcWork.left, min(x, mi.rcWork.right - w));
     y = max(mi.rcWork.top, min(y, mi.rcWork.bottom - h));
-    // Shown here, because Windows does not bring a hidden window to the front.
+    // The code shows the window here, because Windows does not bring a hidden window to the front.
     SetWindowPos(g_hwnd, HWND_TOP, x, y, 0, 0, SWP_NOSIZE | SWP_SHOWWINDOW);
     SetForegroundWindow(g_hwnd);
 }
 
-// Hands over the answer and ends at once: a download still running must not hold up the program.
+// Gives the answer and ends immediately. An incomplete download must not delay the program.
 void vein_pick_end(uint32_t code, const uint8_t *answer, size_t n) {
     HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
     for (size_t at = 0; out && at < n;) {
@@ -67,7 +67,7 @@ void vein_pick_end(uint32_t code, const uint8_t *answer, size_t n) {
         if (!WriteFile(out, answer + at, (DWORD)min(n - at, 65536), &wrote, NULL) || !wrote) { code = 3; break; }
         at += wrote;
     }
-    // Enabled before this window goes, or Windows would bring some other window forward.
+    // Enable the owner before this window closes. If not, Windows brings a different window to the front.
     if (g_owner) {
         EnableWindow(g_owner, TRUE);
         SetForegroundWindow(g_owner);
@@ -76,7 +76,7 @@ void vein_pick_end(uint32_t code, const uint8_t *answer, size_t n) {
     TerminateProcess(GetCurrentProcess(), code);
 }
 
-// ---------------------------------------------------------------- where fetched pictures go
+// ---------------------------------------------------------------- the folder for these pictures
 
 static bool uploads_dir(wchar_t *out, size_t cap) {
     wchar_t tmp[MAX_PATH + 1];
@@ -88,7 +88,7 @@ static bool uploads_dir(wchar_t *out, size_t cap) {
     return CreateDirectoryW(out, NULL) || GetLastError() == ERROR_ALREADY_EXISTS;
 }
 
-// Forgets pictures older than two days. The program that got one has long read it by then.
+// Deletes pictures older than two days. The program that got a picture finished with it long before.
 void vein_uploads_tidy(void) {
     wchar_t dir[MAX_PATH * 2], path[MAX_PATH * 3];
     if (!uploads_dir(dir, MAX_PATH * 2)) return;
@@ -108,7 +108,7 @@ void vein_uploads_tidy(void) {
     FindClose(h);
 }
 
-// Makes an empty file there called `stem.ext`, or `stem (2).ext` and so on when that is taken.
+// Makes an empty file there with the name `stem.ext`. If that name is in use, uses `stem (2).ext` and so on.
 static HANDLE upload_file(const wchar_t *stem, const wchar_t *ext, wchar_t *path, size_t cap) {
     wchar_t dir[MAX_PATH * 2];
     if (!uploads_dir(dir, MAX_PATH * 2)) return INVALID_HANDLE_VALUE;
@@ -137,8 +137,8 @@ static void shot_name(wchar_t *out, size_t cap) {
     swprintf_s(out, cap, L"Screenshot %04d-%02d-%02d %02d%02d%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
 }
 
-// Answers of the functions below: 'F' and the file's path, or 'E' and what went wrong. 0 means
-// the user backed out.
+// The answers of the functions below: 'F' and the path of the file, or 'E' and the error text. 0
+// means that the user canceled.
 static uint64_t answer(char kind, const wchar_t *text) {
     Blob *b = blob_new();
     if (b) {
@@ -148,7 +148,7 @@ static uint64_t answer(char kind, const wchar_t *text) {
     return handle(b);
 }
 
-// ---------------------------------------------------------------- saving a picture as PNG
+// ---------------------------------------------------------------- how to save a picture as PNG
 
 static bool save_png(IWICImagingFactory *wic, IWICBitmapSource *src, wchar_t *path, size_t cap) {
     wchar_t name[64];
@@ -205,7 +205,7 @@ static UINT png_format(void) { return RegisterClipboardFormatW(L"PNG"); }
 uint32_t vein_clip_has_image(void) { return IsClipboardFormatAvailable(CF_BITMAP) || IsClipboardFormatAvailable(png_format()); }
 
 static bool clip_open(void) {
-    // Another program may be holding it for a moment.
+    // Another program can have the clipboard open for a moment.
     for (int i = 0; i < 10; i++) {
         if (OpenClipboard(NULL)) return true;
         Sleep(20);
@@ -227,10 +227,10 @@ uint64_t vein_clip_text(void) {
 }
 
 uint64_t vein_clip_image(void) {
-    if (!clip_open()) return answer('E', L"Another program is using the clipboard.");
+    if (!clip_open()) return answer('E', L"Another program uses the clipboard.");
     wchar_t path[MAX_PATH * 3], name[64];
     bool ok = false;
-    // A ready-made PNG keeps its transparency.
+    // A PNG that is already on the clipboard keeps its transparency.
     HANDLE h = GetClipboardData(png_format());
     const uint8_t *p = h ? GlobalLock(h) : NULL;
     if (p) {
@@ -241,10 +241,10 @@ uint64_t vein_clip_image(void) {
     HBITMAP bmp = ok ? NULL : (HBITMAP)GetClipboardData(CF_BITMAP);
     if (bmp) ok = save_bitmap(bmp, path, MAX_PATH * 3);
     CloseClipboard();
-    return ok ? answer('F', path) : answer('E', L"The picture on the clipboard could not be saved.");
+    return ok ? answer('F', path) : answer('E', L"Cannot save the picture of the clipboard.");
 }
 
-// ---------------------------------------------------------------- taking a screenshot
+// ---------------------------------------------------------------- how to take a screenshot
 
 typedef struct Snip {
     HDC full, dim;
@@ -267,7 +267,7 @@ static LRESULT CALLBACK snip_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_PAINT: {
         PAINTSTRUCT ps;
         HDC dc = BeginPaint(h, &ps);
-        // Drawn off screen first, so the box does not flicker while it grows.
+        // The code draws off screen first, so that the box does not flicker when it grows.
         RECT c = ps.rcPaint, r = snip_rect(s);
         int w = c.right - c.left, t = c.bottom - c.top;
         HDC mem = CreateCompatibleDC(dc);
@@ -310,7 +310,7 @@ static LRESULT CALLBACK snip_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             RECT r = snip_rect(s);
             ReleaseCapture();
             s->dragging = false;
-            // A click without a drag is not a picture yet.
+            // A click without a drag does not make a picture.
             s->taken = s->done = r.right - r.left > 3 && r.bottom - r.top > 3;
             InvalidateRect(h, NULL, FALSE);
         }
@@ -335,12 +335,12 @@ static HDC screen_copy(HDC screen, int x, int y, int w, int h, HBITMAP *bmp) {
     return dc;
 }
 
-// Freezes the screen and lets the user drag a box over it. Runs on a worker thread, with its own
+// Freezes the screen and lets the user drag a box on it. Operates on a worker thread, with its own
 // window and message loop.
 uint64_t vein_snip(void) {
     DPI_AWARENESS_CONTEXT was = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if (g_hwnd) ShowWindow(g_hwnd, SW_HIDE);
-    Sleep(250); // until it has faded from the screen
+    Sleep(250); // until the window fades from the screen
     int x = GetSystemMetrics(SM_XVIRTUALSCREEN), y = GetSystemMetrics(SM_YVIRTUALSCREEN);
     Snip s = {.w = GetSystemMetrics(SM_CXVIRTUALSCREEN), .h = GetSystemMetrics(SM_CYVIRTUALSCREEN)};
     HDC screen = GetDC(NULL);
@@ -371,14 +371,14 @@ uint64_t vein_snip(void) {
         while (!s.done && GetMessageW(&m, NULL, 0, 0) > 0) DispatchMessageW(&m);
         SetWindowLongPtrW(h, GWLP_USERDATA, 0);
     }
-    uint64_t out = h ? 0 : answer('E', L"The screen could not be captured.");
+    uint64_t out = h ? 0 : answer('E', L"Cannot make the screenshot.");
     if (s.taken) {
         RECT r = snip_rect(&s);
         HBITMAP cut = NULL;
         HDC part = screen_copy(s.full, r.left, r.top, r.right - r.left, r.bottom - r.top, &cut);
         wchar_t path[MAX_PATH * 3];
         DeleteDC(part);
-        out = cut && save_bitmap(cut, path, MAX_PATH * 3) ? answer('F', path) : answer('E', L"The screenshot could not be saved.");
+        out = cut && save_bitmap(cut, path, MAX_PATH * 3) ? answer('F', path) : answer('E', L"Cannot save the screenshot.");
         DeleteObject(cut);
     }
     if (g_hwnd) {
@@ -405,7 +405,7 @@ static const struct { const wchar_t *type, *ext; } k_types[] = {
     {L"image/x-icon", L"ico"}, {L"image/vnd.microsoft.icon", L"ico"}, {L"image/heic", L"heic"},
 };
 
-// Some servers send pictures without saying so; the first bytes tell.
+// Some servers send pictures but do not give their type. The first bytes give the type.
 static const wchar_t *sniff(const uint8_t *p, size_t n) {
     if (n >= 8 && !memcmp(p, "\x89PNG\r\n\x1a\n", 8)) return L"png";
     if (n >= 3 && !memcmp(p, "\xff\xd8\xff", 3)) return L"jpg";
@@ -416,7 +416,7 @@ static const wchar_t *sniff(const uint8_t *p, size_t n) {
     return NULL;
 }
 
-// A file name from the last step of the link's path, without its extension.
+// A file name from the last part of the link's path, without its extension.
 static void url_stem(const wchar_t *path, wchar_t *out, size_t cap) {
     wchar_t part[2048];
     wcsncpy_s(part, 2048, path, _TRUNCATE);
@@ -430,7 +430,7 @@ static void url_stem(const wchar_t *path, wchar_t *out, size_t cap) {
     out[k] = 0;
     PathRemoveExtensionW(out);
     for (k = wcslen(out); k && (out[k - 1] == L' ' || out[k - 1] == L'.');) out[--k] = 0;
-    // `con` and the like are not usable names, so everything gets a prefix when in doubt.
+    // Windows does not accept names such as `con`, so each short name gets a prefix.
     if (k < 5) {
         wchar_t keep[8];
         wcscpy_s(keep, 8, out);
@@ -441,17 +441,17 @@ static void url_stem(const wchar_t *path, wchar_t *out, size_t cap) {
 static uint64_t fetch_with(HINTERNET req, const wchar_t *path) {
     if (!WinHttpSendRequest(req, WINHTTP_NO_ADDITIONAL_HEADERS, 0, NULL, 0, 0, 0) || !WinHttpReceiveResponse(req, NULL)) {
         switch (GetLastError()) {
-        case ERROR_WINHTTP_NAME_NOT_RESOLVED: return answer('E', L"That site could not be found.");
-        case ERROR_WINHTTP_TIMEOUT: return answer('E', L"The site took too long to answer.");
-        case ERROR_WINHTTP_SECURE_FAILURE: return answer('E', L"The site's security certificate is not valid.");
+        case ERROR_WINHTTP_NAME_NOT_RESOLVED: return answer('E', L"Cannot find that site.");
+        case ERROR_WINHTTP_TIMEOUT: return answer('E', L"The site did not answer in time.");
+        case ERROR_WINHTTP_SECURE_FAILURE: return answer('E', L"The security certificate of the site is not valid.");
         }
-        return answer('E', L"The site could not be reached.");
+        return answer('E', L"Cannot connect to the site.");
     }
     DWORD status = 0, size = sizeof status;
     WinHttpQueryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, NULL, &status, &size, NULL);
     if (status != 200) {
         wchar_t why[80];
-        swprintf_s(why, 80, status == 404 ? L"There is nothing at that address." : L"The site refused it (error %lu).", status);
+        swprintf_s(why, 80, status == 404 ? L"That address does not contain data." : L"The site refused it (error %lu).", status);
         return answer('E', why);
     }
     wchar_t type[128] = L"";
@@ -460,7 +460,7 @@ static uint64_t fetch_with(HINTERNET req, const wchar_t *path) {
     type[wcscspn(type, L"; ")] = 0;
     const wchar_t *ext = NULL;
     for (size_t i = 0; i < sizeof k_types / sizeof k_types[0]; i++) if (!_wcsicmp(type, k_types[i].type)) ext = k_types[i].ext;
-    if (!ext && !_wcsnicmp(type, L"text/", 5)) return answer('E', L"That link is a web page, not a picture. Copy the picture's own address.");
+    if (!ext && !_wcsnicmp(type, L"text/", 5)) return answer('E', L"That link is a web page, not a picture. Copy the address of the picture.");
     Blob *b = blob_new();
     if (!b) return 0;
     uint8_t buf[16384];
@@ -471,21 +471,21 @@ static uint64_t fetch_with(HINTERNET req, const wchar_t *path) {
     wchar_t stem[100], file[MAX_PATH * 3];
     if (!ext) ext = sniff(b->data, b->len);
     url_stem(path, stem, 100);
-    if (!ok) out = answer('E', L"The download was cut short.");
+    if (!ok) out = answer('E', L"The download stopped before the end.");
     else if (b->len > FETCH_MAX) out = answer('E', L"That picture is larger than 64 MB.");
     else if (!ext || !b->len) out = answer('E', L"That link is not a picture.");
     else if (write_upload(stem, ext, b->data, b->len, file, MAX_PATH * 3)) out = answer('F', file);
-    else out = answer('E', L"The picture could not be saved.");
+    else out = answer('E', L"Cannot save the picture.");
     blob_drop(b);
     return out;
 }
 
-// Downloads one picture over http or https.
+// Downloads one picture through http or https.
 uint64_t vein_fetch(const uint8_t *url, size_t n) {
     wchar_t *w = widen(url, n);
     wchar_t host[256], path[4096];
     URL_COMPONENTSW u = {.dwStructSize = sizeof u, .lpszHostName = host, .dwHostNameLength = 256, .lpszUrlPath = path, .dwUrlPathLength = 4096};
-    // Without room for it separately, the ?query part stays on the end of the path.
+    // The code gives no buffer for the ?query part, so that part stays at the end of the path.
     if (!w || !WinHttpCrackUrl(w, 0, 0, &u) || !host[0]) { free(w); return answer('E', L"That link is not complete."); }
     free(w);
     uint64_t out = 0;
@@ -495,7 +495,7 @@ uint64_t vein_fetch(const uint8_t *url, size_t n) {
     path[wcscspn(path, L"#")] = 0;
     HINTERNET req = con ? WinHttpOpenRequest(con, L"GET", path, NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
                                              u.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0) : NULL;
-    out = req ? fetch_with(req, path) : answer('E', L"The site could not be reached.");
+    out = req ? fetch_with(req, path) : answer('E', L"Cannot connect to the site.");
     if (req) WinHttpCloseHandle(req);
     if (con) WinHttpCloseHandle(con);
     if (net) WinHttpCloseHandle(net);

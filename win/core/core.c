@@ -1,12 +1,13 @@
-// What every other C file here leans on: text and blobs, error codes, waking the window, and its
-// start and end. The C side holds what Blood cannot call directly: COM objects, callbacks and
-// threads of its own. All strings cross as UTF-8. Path lists are NUL separated.
+// The code that all other C files here use: text and blobs, error codes, the signal that wakes the
+// window, and its
+// start and end. The C code does the work that Blood cannot do directly: COM objects, callbacks and
+// threads of its own. All strings between the two are UTF-8. A NUL separates the paths in a list.
 #include "vein_win.h"
 #include <ole2.h>
 #include <stdlib.h>
 #include <string.h>
 
-// Provided by Blood's `ui` package, linked into the same program.
+// The `ui` package of Blood supplies this. It is linked into the same program.
 extern uint64_t blood_ui_post_event(uint64_t host, uint64_t kind, uint64_t mods, int64_t a, int64_t b);
 extern void *ui_win_hwnd_for_host(uint64_t host);
 
@@ -52,7 +53,7 @@ void blob_drop(Blob *b) {
 
 uint64_t vein_blob_len(uint64_t h) { return h ? ((Blob *)(uintptr_t)h)->len : 0; }
 
-// Copies the blob out and frees it.
+// Copies the contents of the blob and frees it.
 void vein_blob_take(uint64_t h, uint8_t *out, size_t cap) {
     Blob *b = (Blob *)(uintptr_t)h;
     if (!b) return;
@@ -80,7 +81,7 @@ void widen_words(const uint8_t *s, size_t n, wchar_t (*out)[80], size_t count) {
     }
 }
 
-// Like widen, plus the \\?\ prefix that lifts the 260 character limit when it is needed.
+// The same as widen, but adds the \\?\ prefix when it is necessary. This prefix removes the 260 character limit.
 wchar_t *widen_path(const uint8_t *s, size_t n) {
     wchar_t *w = widen(s, n);
     if (!w) return NULL;
@@ -99,9 +100,9 @@ wchar_t *widen_path(const uint8_t *s, size_t n) {
     return out;
 }
 
-// Win32 codes the Blood side words with error_text, mapped to the errno-ish
-// constants in errors.blood (ERROR_NOT_SAME_DEVICE 17 is EXDEV 18 there, and
-// transfer.blood branches on that value to fall back to copy+delete).
+// The Win32 codes for which the Blood code has text in error_text, mapped to the errno
+// constants in errors.blood. ERROR_NOT_SAME_DEVICE 17 is EXDEV 18 there.
+// transfer.blood uses that value to change to copy+delete.
 uint32_t blood_err(uint32_t e) {
     switch (e) {
         case 0: return 0;
@@ -116,7 +117,7 @@ uint32_t blood_err(uint32_t e) {
         case ERROR_FILENAME_EXCED_RANGE: return 36;
         case ERROR_DIR_NOT_EMPTY: return 39;
         case ERROR_CANCELLED: case ERROR_REQUEST_ABORTED: case ERROR_NO_ASSOCIATION: return e;
-        // Out of the way of the errno values, which mean something else.
+        // These values do not overlap the errno values, which have a different meaning.
         default: return e < 100000 ? 100000 + e : e;
     }
 }
@@ -132,7 +133,7 @@ uint32_t vein_start(uint64_t host) {
     g_host = host;
     g_hwnd = (HWND)ui_win_hwnd_for_host(host);
     watch_start();
-    // A picker is only open for a moment, so folders are never sent to it.
+    // A picker is open only for a short time, thus other programs never send folders to it.
     if (!g_picking) inbox_start();
     if (!g_hwnd) return 1;
     if (FAILED(OleInitialize(NULL))) return 2;

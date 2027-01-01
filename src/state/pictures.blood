@@ -1,19 +1,19 @@
-/// The small pictures the window draws with, kept on the graphics card, and which are still to come.
+/// The small pictures that the window draws with. Tells which are on the graphics card and which are not ready yet.
 namespace vein
 
-/// Which set a picture belongs to, and at what size it is shown.
+/// The set that a picture belongs to, and the size at which it shows.
 @derive(Copy, Eq)
 pub enum PictureSet {
     /// Kinds of file, in lists.
     Icon
-    /// The same in the icon views.
+    /// The same kinds in the icon views.
     Tile
     Poster
-    /// Symbols, in the colour of the text.
+    /// Symbols, in the color of the text.
     Glyph
-    /// Symbols in white, on coloured tiles.
+    /// Symbols in white, on color tiles.
     Mark
-    /// Symbols in the accent colour, beside the folders of a Mac's sidebar.
+    /// Symbols in the accent color, at the side of the folders in a macOS sidebar.
     Hue
     /// Drives, in lists and on cards.
     Device
@@ -31,9 +31,9 @@ pub struct Pictures {
     pub hues: Vec<ui.ImageId> = []
     pub devices: Vec<ui.ImageId> = []
     pub device_tiles: Vec<ui.ImageId> = []
-    /// Still to be drawn, the most wanted last.
+    /// Pictures that the program must still draw. The most important one is last.
     pub due: Vec<(PictureSet, u64)> = []
-    /// The colours and scale they are drawn for.
+    /// The colors and the scale that the program draws them for.
     pub made_for: str = ""
 }
 
@@ -51,14 +51,14 @@ pub fn App.device(a: App, d: DeviceIcon) -> ui.ImageId { a.pictures.devices[d.in
 
 pub fn App.device_tile(a: App, d: DeviceIcon) -> ui.ImageId { a.pictures.device_tiles[d.index()] }
 
-/// The picture of a symbol, in the colour of the text.
+/// The picture of a symbol, in the color of the text.
 pub fn App.glyph(a: App, g: Glyph) -> ui.ImageId { a.pictures.symbol(a.pictures.glyphs, g) }
 
-/// The picture of a symbol, in white. Only those that `first_pictures` marks have one.
+/// The picture of a symbol, in white. Only the symbols that `first_pictures` marks have one.
 pub fn App.mark(a: App, g: Glyph) -> ui.ImageId { a.pictures.symbol(a.pictures.marks, g) }
 
-/// The picture of a symbol, in the accent colour. Only those of `place_glyphs` have one, and only
-/// while the window is as macOS draws its own.
+/// The picture of a symbol, in the accent color. Only the symbols of `place_glyphs` have one, and
+/// only when the window has the look of macOS programs.
 pub fn App.hue(a: App, g: Glyph) -> ui.ImageId { a.pictures.symbol(a.pictures.hues, g) }
 
 priv fn Pictures.symbol(p: Pictures, set: [ui.ImageId], g: Glyph) -> ui.ImageId {

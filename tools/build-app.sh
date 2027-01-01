@@ -1,5 +1,5 @@
 #!/bin/sh
-# Wraps the macOS program into VeinExplorer.app.
+# Puts the macOS program into VeinExplorer.app.
 # Usage: tools/build-app.sh PROGRAM DESTINATION_FOLDER
 set -eu
 
@@ -12,10 +12,10 @@ trap 'rm -rf "$icons"' EXIT
 
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$icons/vein.iconset"
 install -m 755 "$1" "$app/Contents/MacOS/VeinExplorer"
-# The `vein` command travels inside. The installer puts its folder on the PATH, see build-pkg.sh.
+# The app contains the `vein` command. The installer puts its folder on the PATH (see build-pkg.sh).
 mkdir -p "$app/Contents/Resources/bin"
 install -m 755 "$root/packaging/macos/vein" "$app/Contents/Resources/bin/vein"
-# macOS only accepts numbers as the version, so what comes after the dash is left out.
+# macOS accepts only numbers as the version, thus the script removes the text after the dash.
 sed "s/@VERSION@/${version%%-*}/" "$root/packaging/macos/Info.plist" > "$app/Contents/Info.plist"
 
 for side in 16 32 128 256 512; do
@@ -24,6 +24,6 @@ for side in 16 32 128 256 512; do
 done
 iconutil -c icns "$icons/vein.iconset" -o "$app/Contents/Resources/vein.icns"
 
-# Signed without an identity: enough for this Mac, others ask before the first start.
+# The signature has no identity. This is sufficient for this Mac, but other Macs ask the user before the first start.
 codesign --force --sign - "$app"
 echo "$app"

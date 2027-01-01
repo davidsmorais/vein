@@ -1,6 +1,6 @@
-// The names of everything on the drives of this computer, kept in memory to search them at once.
-// It is made at the first search of the whole computer, can be searched while it grows, and is
-// dropped when nobody has searched for a while.
+// The names of all the items on the drives of this computer, in memory, for a fast search. The
+// first search of the full computer makes the index. A search can use the index when it still
+// grows. The code deletes the index after a time without searches.
 #include "tree.h"
 #include <stdlib.h>
 #include <string.h>
@@ -12,31 +12,31 @@
 #define LONG_PATH 32768
 
 #define OLD_AFTER_MS (10 * 60 * 1000)
-#define STALLED_MS 5000 // a drive that says nothing for this long is not waited for
+#define STALLED_MS 5000 // the code does not wait for a drive that is silent for this time
 
-enum { IS_DIR = 1, IS_HIDDEN = 2, IS_LINK = 4, IS_ROOT = 8 }; // the first three as in `put_entry`
+enum { IS_DIR = 1, IS_HIDDEN = 2, IS_LINK = 4, IS_ROOT = 8 }; // the first three are the same as in `put_entry`
 
 typedef struct Item {
     uint64_t size;
     int64_t ns;
     uint32_t parent;
-    uint32_t name; // where it starts in `names`
+    uint32_t name; // the position of its first character in `names`
     uint16_t len;
     uint8_t flags;
 } Item;
 
-// Items and names never move, so searching needs no lock: it looks at the first `count` items.
+// Items and names never move, so a search uses no lock. It looks at the first `count` items.
 typedef struct Index {
     volatile LONG refs, walks, stop, count;
     volatile LONG64 last_news;
     ULONGLONG born;
-    SRWLOCK lock; // for adding
+    SRWLOCK lock; // a thread that adds items takes it
     Item *items;
     wchar_t *names;
-    size_t used, items_ready, names_ready; // `ready` counts what has memory behind it
+    size_t used, items_ready, names_ready; // `ready` is the number of elements that have memory
 } Index;
 
-// The folders of one drive that still have to be read.
+// The folders of one drive that the code must still read.
 typedef struct Walk {
     Index *ix;
     SRWLOCK lock;
@@ -56,7 +56,7 @@ static void index_drop(Index *ix) {
     free(ix);
 }
 
-// ---------------------------------------------------------------- filling it
+// ---------------------------------------------------------------- how to fill the index
 
 static bool grow(void *base, size_t *ready, size_t want, size_t most, size_t each) {
     const size_t step = 1 << 16;
@@ -68,7 +68,7 @@ static bool grow(void *base, size_t *ready, size_t want, size_t most, size_t eac
     return true;
 }
 
-// Adds one item; the caller holds the lock. It counts once `count` is raised.
+// Adds one item. The caller must have the lock. The item becomes visible when the caller increases `count`.
 static bool add_item(Index *ix, uint32_t at, Item item, const wchar_t *name) {
     if (!grow(ix->items, &ix->items_ready, (size_t)at + 1, MAX_ITEMS, sizeof(Item))) return false;
     if (!grow(ix->names, &ix->names_ready, ix->used + item.len, MAX_NAMES, sizeof(wchar_t))) return false;
@@ -79,7 +79,7 @@ static bool add_item(Index *ix, uint32_t at, Item item, const wchar_t *name) {
     return true;
 }
 
-// Writes the path of an item, without a NUL, and returns its length, or 0 when it is too long.
+// Writes the path of an item, without a NUL, and returns its length, or 0 when the path is too long.
 static size_t item_path(const Index *ix, uint32_t id, wchar_t *out, size_t room) {
     uint32_t up[MAX_DEPTH];
     size_t depth = 0, at = 0;
@@ -132,7 +132,7 @@ static Item item_of(const WIN32_FIND_DATAW *fd, uint32_t parent, uint8_t above) 
     bool link = (fd->dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && (fd->dwReserved0 == IO_REPARSE_TAG_SYMLINK || fd->dwReserved0 == IO_REPARSE_TAG_MOUNT_POINT);
     uint64_t ft = ((uint64_t)fd->ftLastWriteTime.dwHighDateTime << 32) | fd->ftLastWriteTime.dwLowDateTime;
     Item it = {.parent = parent, .len = (uint16_t)wcslen(fd->cFileName), .ns = ((int64_t)ft - 116444736000000000LL) * 100};
-    // What is in a hidden folder is hidden too.
+    // The contents of a hidden folder are also hidden.
     it.flags = above & IS_HIDDEN;
     if (fd->dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) it.flags |= IS_DIR;
     else it.size = ((uint64_t)fd->nFileSizeHigh << 32) | fd->nFileSizeLow;
@@ -143,7 +143,7 @@ static Item item_of(const WIN32_FIND_DATAW *fd, uint32_t parent, uint8_t above) 
 
 #define CHUNK 64
 
-// Adds a few entries at once and queues the folders among them.
+// Adds a group of entries at the same time, and puts their folders in the queue.
 static void add_chunk(Walk *w, uint32_t parent, const WIN32_FIND_DATAW *fd, size_t n) {
     Index *ix = w->ix;
     uint8_t above = ix->items[parent].flags;
@@ -209,7 +209,7 @@ static void start_drive(Index *ix, wchar_t letter) {
     unsigned threads = added ? tree_threads(root) / 2 + 1 : 0;
     InterlockedIncrement(&ix->refs);
     InterlockedIncrement(&ix->walks);
-    // This one counts as a thread until all are started.
+    // This thread counts as one until all the threads start.
     w->threads = 1;
     for (unsigned i = 0; i < threads; i++) {
         InterlockedIncrement(&w->threads);
@@ -241,9 +241,9 @@ static Index *index_new(void) {
     return ix;
 }
 
-// ---------------------------------------------------------------- searching it
+// ---------------------------------------------------------------- how to search the index
 
-// The index of now, made if there is none or if it has got old. Give it back with `vein_index_close`.
+// The current index. Makes a new one if there is none or if it is old. Use `vein_index_close` to release it.
 uint64_t vein_index_open(void) {
     AcquireSRWLockExclusive(&g_index_lock);
     if (g_index && GetTickCount64() - g_index->born > OLD_AFTER_MS) {
@@ -260,7 +260,7 @@ uint64_t vein_index_open(void) {
 
 void vein_index_close(uint64_t h) { index_drop((Index *)(uintptr_t)h); }
 
-// Lets go of the index. The next search makes a new one.
+// Releases the index. The next search makes a new index.
 void vein_index_forget(void) {
     AcquireSRWLockExclusive(&g_index_lock);
     if (g_index) InterlockedExchange(&g_index->stop, 1);
@@ -269,7 +269,7 @@ void vein_index_forget(void) {
     ReleaseSRWLockExclusive(&g_index_lock);
 }
 
-// Whether names are still coming in.
+// True if the walks still add names.
 uint32_t vein_index_growing(uint64_t h) {
     Index *ix = (Index *)(uintptr_t)h;
     return ix->walks && !ix->stop && GetTickCount64() - (ULONGLONG)ix->last_news < STALLED_MS;
@@ -297,7 +297,7 @@ static bool put_found(Blob *b, const Index *ix, uint32_t id, wchar_t *path) {
     size_t len = item_path(ix, id, path, LONG_PATH - 1);
     if (!len) return false;
     path[len] = 0;
-    // A name that is no valid UTF-16 can't be shown.
+    // The window cannot show a name that is not valid UTF-16.
     if (!WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, path, -1, NULL, 0, NULL, NULL)) return false;
     const Item *it = &ix->items[id];
     uint8_t flags = it->flags & (IS_DIR | IS_HIDDEN | IS_LINK);
@@ -308,8 +308,9 @@ static bool put_found(Blob *b, const Index *ix, uint32_t id, wchar_t *path) {
     return true;
 }
 
-// Records of what has `needle` in its name, from item `*at` on and `most` at a time: u8 flags as in
-// a listing, u64 size, i64 unix ns, path NUL. `*at` moves on to the first item not looked at.
+// Records of the items that have `needle` in their name, from item `*at`, with a maximum of `most` per
+// call. Each record is u8 flags as in a listing, u64 size, i64 unix ns, path NUL. `*at` moves to the
+// first item that the search did not examine.
 uint64_t vein_index_find(uint64_t h, const uint8_t *needle, size_t n, uint32_t hidden, uint32_t most, uint64_t *at) {
     static INIT_ONCE once = INIT_ONCE_STATIC_INIT;
     InitOnceExecuteOnce(&once, fill_upper, NULL, NULL);

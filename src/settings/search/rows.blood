@@ -3,7 +3,7 @@ namespace vein
 
 priv fn search_groups() -> Vec<SettingGroup> {
     [SettingGroup { rows: [
-        SettingRow { id: .SearchDeep, label: "Look inside subfolders", note: "Off: only the folder on show is searched.", glyph: .Search }
-        SettingRow { id: .SearchHidden, label: "Find hidden files too", note: "Even while the lists leave them out.", glyph: .Eye }
+        SettingRow { id: .SearchDeep, label: "Search in the subfolders", note: "Off: search only in the current folder.", glyph: .Search }
+        SettingRow { id: .SearchHidden, label: "Find hidden files", note: "This setting does not change the lists.", glyph: .Eye }
     ] }]
 }

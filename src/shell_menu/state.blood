@@ -1,7 +1,7 @@
-/// What Windows itself offers for files: the entries of Git, archivers, editors and so on.
+/// The entries that Windows offers for files, such as those of Git, archivers and editors.
 namespace vein
 
-/// An entry the user wants in the main menu.
+/// An entry that the user wants in the main menu.
 @derive(std.Json)
 pub struct ShellPin {
     pub key: str
@@ -9,13 +9,13 @@ pub struct ShellPin {
 }
 
 pub struct ShellMenu {
-    /// What the open menu is about, and whether that is the background of the one folder in it.
+    /// The files that the open menu is for, and if the menu is for the background of the one folder in the list.
     pub paths: Vec<str> = []
     pub inside: bool = false
-    /// Windows was asked and has not been told that the menu closed.
+    /// The program asked Windows, and did not tell Windows yet that the menu closed.
     pub asked: bool = false
     pub pictures: Vec<ui.ImageId> = []
-    /// Pictures that still have to go to the graphics card, in place of `pictures`.
+    /// Pictures that must still go to the graphics card, to replace `pictures`.
     pub fresh: Option<Vec<Pixels>> = .None
     pub pins: Vec<ShellPin> = []
 }
@@ -25,5 +25,5 @@ pub fn ShellMenu.has_pin(s: ShellMenu, key: str) -> bool {
     false
 }
 
-/// Picture number `n` of an entry, counted from 1.
+/// Picture number `n` of an entry. The count starts at 1.
 pub fn ShellMenu.picture(s: ShellMenu, n: u64) -> ui.ImageId { if n == 0 || n > s.pictures.len() { ui.ImageId.none() } else { s.pictures[n - 1] } }

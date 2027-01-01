@@ -1,11 +1,12 @@
-/// Opening menus, moving through them and choosing from them.
+/// Opens menus, moves through them and selects their entries.
 namespace vein
 
-/// How long the pointer rests before a submenu opens or closes, so that a short cut across
-/// other entries does not close the one it is heading for.
+/// The time that the pointer must stay before a submenu opens or closes. With this delay, the
+/// pointer
+/// can cross other entries and the submenu that it moves to does not close.
 const MENU_REST_MS: i64 = 140
 
-/// Opens the menu of a place. With `classic` it is the one of Windows, where there is one.
+/// Opens the menu of a place. With `classic`, it is the menu of Windows, if there is one.
 fn App.open_menu(mut a: App, spot: Spot, x: f32, y: f32, classic: bool = false) needs { Nat } {
     let (items, about) = menu_for(a, spot)
     items = a.add_shell(spot, about, a.offered(items))
@@ -17,7 +18,7 @@ fn App.open_menu(mut a: App, spot: Spot, x: f32, y: f32, classic: bool = false) 
     }
 }
 
-/// Opens a menu with its corner at a point, or as near as the window allows.
+/// Opens a menu with its corner at a point, or as near as the window permits.
 pub fn App.show_menu(mut a: App, move items: Vec<MenuItem>, x: f32, y: f32) {
     if items.is_empty() { return }
     a.look.state = .Off
@@ -39,7 +40,7 @@ fn App.menuing(mut a: App, change: |mut Menu| -> ()) {
     a.menu = .Some(move m)
 }
 
-/// Follows the pointer to an entry, or off the menu.
+/// Follows the pointer to an entry, or out of the menu.
 fn App.menu_over(mut a: App, at: Option<MenuSpot>, mut c: ui.Cmds<Msg>) {
     let seq = a.id()
     a.menuing() { mut m =>
@@ -49,7 +50,7 @@ fn App.menu_over(mut a: App, at: Option<MenuSpot>, mut c: ui.Cmds<Msg>) {
     if at.is_some() { c.after(std.time.millis(MENU_REST_MS), .MenuRest { seq }) }
 }
 
-/// Opens the submenu under `at` and closes those that belong to other entries.
+/// Opens the submenu of the entry `at` and closes the submenus of other entries.
 fn App.menu_settle(mut a: App) needs { Nat } {
     let .Some(m) = a.menu else { return }
     let .Some(at) = m.at else { return }
@@ -63,14 +64,14 @@ fn App.menu_settle(mut a: App) needs { Nat } {
     }
 }
 
-/// The card of a submenu: right of its entry, or left of it when there is no room.
+/// The card of a submenu. It is to the right of its entry, or to the left when there is not sufficient space.
 fn App.beside(a: App, from: Card, ix: u64, move items: Vec<MenuItem>) -> Card {
     let right = from.x + MENU_W - 5.0
     let x = if right + MENU_W + 6.0 <= a.w { right } else { from.x - MENU_W + 5.0 }
     a.card(move items, x, from.row_top(ix) - MENU_PAD)
 }
 
-/// Does what an entry says. A submenu opens at once.
+/// Does the action of an entry. A submenu opens immediately.
 fn App.menu_choose(mut a: App, at: MenuSpot, mut c: ui.Cmds<Msg>) needs { Nat } {
     let .Some(m) = a.menu else { return }
     match m.cards[at.card].items[at.ix] {
@@ -96,7 +97,7 @@ priv fn App.fulfil(mut a: App, deed: Deed, about: str, mut c: ui.Cmds<Msg>) need
     }
 }
 
-/// The arrow keys in a menu: up and down skip the lines, right opens a submenu and left closes it.
+/// The arrow keys in a menu. Up and down ignore the lines, right opens a submenu and left closes it.
 fn App.menu_step(mut a: App, way: Way) needs { Nat } {
     let .Some(m) = a.menu else { return }
     let last = m.cards.len() - 1
@@ -125,7 +126,7 @@ fn App.menu_step(mut a: App, way: Way) needs { Nat } {
     }
 }
 
-/// The entry of the card before `card` that opened it: the submenu level with its top.
+/// The entry of the previous card that opened `card`. It is the submenu entry at the same height as the top of `card`.
 fn App.opener(a: App, card: u64) -> u64 {
     let .Some(m) = a.menu else { return 0 }
     let from = m.cards[card - 1]
@@ -141,7 +142,7 @@ fn App.opener(a: App, card: u64) -> u64 {
     best
 }
 
-/// The next entry that can be chosen, going round at the ends.
+/// The next entry that the user can select. After the last entry comes the first, and before the first comes the last.
 fn Card.next_row(k: Card, from: Option<u64>, way: Way) -> u64 {
     let n = k.items.len()
     let back = way is .Up || way is .End
@@ -153,7 +154,7 @@ fn Card.next_row(k: Card, from: Option<u64>, way: Way) -> u64 {
     0
 }
 
-/// Scrolls a card just enough to show an entry.
+/// Scrolls a card only as much as necessary to show an entry.
 fn Card.show_row(mut k: Card, ix: u64) {
     let top = k.row_top(ix)
     let bottom = top + MENU_ROW
@@ -161,7 +162,7 @@ fn Card.show_row(mut k: Card, ix: u64) {
     if bottom > k.y + k.h - MENU_PAD { k.scroll += bottom - (k.y + k.h - MENU_PAD) }
 }
 
-/// The wheel over a card that is longer than the window.
+/// The wheel above a card that is taller than the window.
 fn App.menu_wheel(mut a: App, x: f32, y: f32, dy: f32) {
     a.menuing() { mut m =>
         if m.card_at(x, y) is .Some(card) {

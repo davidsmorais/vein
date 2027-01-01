@@ -1,26 +1,26 @@
-/// Which file jobs run and which wait. Jobs that touch the same files always wait for each other.
+/// The file jobs that run and the file jobs that wait. Jobs that touch the same files always wait for each other.
 namespace vein
 
-/// As many lanes as `main` starts for them.
+/// The number of lanes that `main` starts for them.
 pub const JOB_LANES: u64 = 4
 
 pub struct QueuedJob {
     pub job: Job
     pub label: str
-    /// The drives it reads or writes.
+    /// The drives that the job reads or writes.
     pub drives: Vec<str>
 }
 
 pub struct JobQueue {
     pub running: Vec<QueuedJob> = []
     pub waiting: Vec<QueuedJob> = []
-    /// Nothing ran before, so the counters of the C side have to start again.
+    /// No job ran before this one. Thus, the counters of the C side must start again.
     pub fresh: bool = false
-    /// The user stopped everything, and nothing new starts until what was running has ended.
+    /// The user stopped all jobs. Nothing new starts until the active jobs end.
     pub stopping: bool = false
 }
 
-/// Everything a job reads or writes. Two jobs about the same paths are never handed out together.
+/// All paths that a job reads or writes. Two jobs about the same paths never run at the same time.
 pub fn Job.paths(j: Job) -> Vec<str> {
     match j {
         .Copy { sources, dest, .. } | .Move { sources, dest, .. } => {
@@ -31,15 +31,15 @@ pub fn Job.paths(j: Job) -> Vec<str> {
         .Trash { paths } | .Erase { paths } | .Purge { paths } => paths.clone()
         .Restore { pairs } => pairs.clone()
         .Extract { archive, dest, .. } => [archive.clone(), dest.clone()]
-        // Going back may lead anywhere, see `Job.is_alone`.
+        // An undo or a redo can change any path, see `Job.is_alone`.
         .Undo { .. } | .Redo { .. } => []
     }
 }
 
-/// Tells a job from the others that are running.
+/// Identifies a job among the active jobs.
 fn Job.key(j: Job) -> str { std.text.join(j.paths(), "\n") }
 
-/// Undoing goes over what other jobs did, and emptying the bin over what they put there.
+/// An undo changes the results of other jobs. To empty the bin deletes the items that other jobs put there.
 priv fn Job.is_alone(j: Job) -> bool { j is .Undo { .. } | .Redo { .. } || (j is .Purge { paths } && paths.is_empty()) }
 
 priv fn touch(a: [str], b: [str]) -> bool { any_within(a, b) || any_within(b, a) }
@@ -51,7 +51,7 @@ priv fn App.must_wait(a: App, j: QueuedJob, other: QueuedJob) -> bool {
     false
 }
 
-/// The drives that `paths` are on, each once.
+/// The drives of `paths`, each one time.
 priv fn App.drives_under(a: App, paths: [str]) -> Vec<str> {
     let out: Vec<str> = []
     let asked = ""
@@ -66,7 +66,7 @@ priv fn App.drives_under(a: App, paths: [str]) -> Vec<str> {
     out
 }
 
-/// The drive that holds `path`, or the start of the path when it is on none that is listed.
+/// The drive that contains `path`. If no listed drive contains it, the start of the path.
 pub fn App.drive_around(a: App, path: str) -> str {
     let best = ""
     for d in a.drives { if d.path.len() > best.len() && is_within(path, d.path) { best = d.path.clone() } }
@@ -80,7 +80,7 @@ fn App.run(mut a: App, move job: Job, label: str, mut c: ui.Cmds<Msg>) {
     c.after(std.time.millis(120), .Tick)
 }
 
-/// Hands out every job that has nothing to wait for. None overtakes one that it has to wait for.
+/// Sends all jobs that do not have to wait. A job never goes before one that it must wait for.
 priv fn App.start_jobs(mut a: App) {
     if a.queue.running.is_empty() { a.queue.stopping = false }
     let held: Vec<QueuedJob> = []
@@ -105,7 +105,7 @@ priv fn App.start_jobs(mut a: App) {
     if !a.queue.running.is_empty() { a.job_label = a.queue.running[0].label.clone() }
 }
 
-/// A job ended, which may be what others waited for.
+/// A job ended. Other jobs possibly waited for it.
 fn App.job_ended(mut a: App, key: str) {
     for i in 0..a.queue.running.len() {
         if a.queue.running[i].job.key() == key {
@@ -116,7 +116,7 @@ fn App.job_ended(mut a: App, key: str) {
     a.start_jobs()
 }
 
-/// Stops what runs and forgets what waits. Undoing that never began can still be asked for again.
+/// Stops the active jobs and removes the jobs that wait. The user can ask again for an undo or a redo that did not start.
 fn App.stop_jobs(mut a: App) needs { Nat } {
     Nat.cancel()
     a.queue.stopping = true
@@ -127,7 +127,7 @@ fn App.stop_jobs(mut a: App) needs { Nat } {
     a.start_jobs()
 }
 
-/// Runs what still waited when the window closed, one job after another.
+/// Runs the jobs that waited when the window closed, one after the other.
 fn App.finish_jobs(a: App) needs { Nat, std.sys.Process } {
     Nat.progress_reset()
     for j in a.queue.waiting { let _ = run_job(j.job) }

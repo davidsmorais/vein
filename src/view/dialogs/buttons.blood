@@ -3,12 +3,12 @@ namespace vein
 
 struct DialogButton { key: str, label: str, strong: bool = false, msg: Msg }
 
-/// The button that does what the dialog is for.
+/// The main button, which does the action of the dialog.
 fn main_button(label: str, move msg: Msg) -> DialogButton { DialogButton { key: "yes", label: label.clone(), strong: true, msg: move msg } }
 
 fn cancel_button(label: str) -> DialogButton { DialogButton { key: "no", label: label.clone(), msg: .Do(.Escape) } }
 
-/// `buttons` come with the main one first. macOS wants them on the right, with the main one last.
+/// `buttons` has the main button first. macOS has the buttons on the right, with the main button last.
 fn dialog_buttons(mut v: ui.View<Msg>, a: App, move buttons: Vec<DialogButton>) {
     let mac = std.os.macos()
     if mac { buttons.reverse() }

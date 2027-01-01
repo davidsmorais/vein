@@ -1,4 +1,4 @@
-/// Where keyboard focus can be sent. These follow the nesting in `draw`.
+/// The areas that can receive the keyboard focus. They follow the structure in `draw`.
 namespace vein
 
 pub fn focus_area() -> ui.Id { ui.key("root").child("base").child("area") }

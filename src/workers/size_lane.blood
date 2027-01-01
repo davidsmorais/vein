@@ -1,13 +1,13 @@
-/// How much each folder on show holds. The folders of the pane asked for last come first, and a new
-/// folder on show ends the work on the one before.
+/// The size of each visible folder. The folders of the pane that asked last come first. A new
+/// visible folder stops the work on the previous one.
 namespace vein
 
-/// What `Nat.folder_size` answers instead of a size, in step with win/files/folder_size.c.
+/// The values that `Nat.folder_size` gives instead of a size. They must agree with win/files/folder_size.c.
 const SIZE_UNKNOWN: u64 = std.u64.MAX
 
 const SIZE_STOPPED: u64 = std.u64.MAX - 1
 
-/// Sizes are handed over in batches this far apart, so a list sorted by size is not sorted for each one.
+/// The time between two batches of sizes. Because of the batches, a list in order of size does not sort again for each size.
 const BATCH_NS: u64 = 150_000_000
 
 pub struct FolderSize {
@@ -20,7 +20,7 @@ pub fn size_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) need
     let done: Vec<FolderSize> = []
     let told = std.sys.Clock.now()
     loop {
-        // Before looking at the inbox, so that a stop that comes with new work is not missed.
+        // Do this before the lane reads the inbox, so that it does not miss a stop that comes with new work.
         let turn = Nat.size_turn()
         if todo[0].is_empty() && todo[1].is_empty() {
             hand_over_sizes(mut done, out)
@@ -35,7 +35,7 @@ pub fn size_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) need
             }
         }
         let p: u64 = if todo[0].is_empty() { 1 } else { 0 }
-        // The next one is at the end.
+        // The next folder is at the end.
         let .Some(path) = todo[p].try_pop() else { continue }
         let bytes = Nat.folder_size(path, turn)
         if bytes == SIZE_STOPPED { todo[p].push(move path) } else if bytes != SIZE_UNKNOWN { done.push(FolderSize { path: move path, bytes }) }

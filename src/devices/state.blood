@@ -1,4 +1,4 @@
-/// The drives by where they are, and the pictures the user chose for them.
+/// The drives by location, and the pictures that the user selected for them.
 namespace vein
 
 /// The drives of one kind.
@@ -9,11 +9,11 @@ priv fn App.drive_at(a: App, path: str) -> Option<Place> {
     .None
 }
 
-/// Whether `path` is a drive that VeinExplorer can take off this computer.
+/// True if `path` is a drive that VeinExplorer can disconnect from this computer.
 pub fn App.can_disconnect(a: App, path: str) -> bool { if a.drive_at(path) is .Some(d) { d.connected } else { false } }
 
-/// Whether what is deleted at `path` can be brought back. Folders of other computers and most USB
-/// drives have no Recycle Bin.
+/// True if the user can restore the files that they delete at `path`. Folders of other computers and
+/// most USB drives have no Recycle Bin.
 pub fn App.has_bin(a: App, path: str) -> bool {
     if path.starts_with("\\\\") { return false }
     for d in a.drives { if d.no_bin && is_within(path, d.path) { return false } }
@@ -22,7 +22,7 @@ pub fn App.has_bin(a: App, path: str) -> bool {
 
 pub fn App.is_drive(a: App, path: str) -> bool { a.drive_at(path).is_some() }
 
-/// The picture of a drive: the one chosen for it, or the one of its kind.
+/// The picture of a drive: the one that the user selected, or the one of its kind.
 pub fn App.device_icon(a: App, path: str) -> DeviceIcon {
     if a.chosen_device_icon(path) is .Some(icon) { return icon }
     if a.drive_at(path) is .Some(d) { d.kind.icon() } else { .Disk }
@@ -33,7 +33,7 @@ fn App.chosen_device_icon(a: App, path: str) -> Option<DeviceIcon> {
     .None
 }
 
-/// Remembers a picture for a drive, or goes back to the one of its kind.
+/// Saves the picture of a drive, or uses the picture of its kind again.
 fn App.set_device_icon(mut a: App, path: str, icon: Option<DeviceIcon>) {
     let others = [m.clone() for m in a.device_icons if !(read_icon_mark(m) is .Some((_, drive)) && same_path(drive, path))]
     if icon is .Some(chosen) { others.push("${chosen.name()}|$path") }
@@ -41,7 +41,7 @@ fn App.set_device_icon(mut a: App, path: str, icon: Option<DeviceIcon>) {
     a.dirty = true
 }
 
-/// A saved choice as its picture and its drive, or nothing if it makes no sense.
+/// A saved choice as its picture and its drive, or nothing if the choice is not valid.
 priv fn read_icon_mark(mark: str) -> Option<(DeviceIcon, str)> {
     let at = mark.find("|") catch { _ => return .None }
     let .Some(icon) = device_icon_named(mark[0..at]) else { return .None }

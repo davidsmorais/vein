@@ -1,7 +1,7 @@
-/// Reading folders from disk.
+/// Reads folders from the drive.
 namespace vein
 
-/// Reads the records written by `vein_list`, or with an empty `dir` those of `vein_list_these`, which hold whole paths.
+/// Reads the records of `vein_list`. If `dir` is empty, it reads the records of `vein_list_these`, which contain full paths.
 pub fn parse_listing(raw: [u8], dir: str) -> Vec<Entry> {
     let out: Vec<Entry> = []
     let at: u64 = 0
@@ -50,8 +50,9 @@ pub fn read_end(asked: u64, dir: str) -> Result<Vec<Entry>, u32> needs { Nat } {
 }
 
 
-/// Total bytes of some files. They come from the listings of their folders, the same numbers the
-/// window shows, and each folder is read once however many of its files there are.
+/// The total bytes of some files. The sizes come from the listings of their folders, thus they are
+/// the same numbers that the window shows. It reads each folder one time, for any number of files in
+/// it.
 priv fn measure_files(files: [str]) -> u64 needs { Nat } {
     let wanted: Set<str> = Set.new()
     let seen: Set<str> = Set.new()
@@ -68,7 +69,7 @@ priv fn measure_files(files: [str]) -> u64 needs { Nat } {
     total
 }
 
-/// Total bytes below `paths`, without following links.
+/// The total bytes below `paths`. It does not follow links.
 pub fn measure(paths: [str]) -> u64 needs { Nat } {
     let todo: Vec<str> = []
     let files: Vec<str> = []

@@ -1,7 +1,7 @@
-/// Updates get a lane of their own, so a slow download holds up nothing else.
+/// Updates have their own lane, thus a slow download does not delay other work.
 namespace vein
 
-/// Updates get a lane of their own, so a slow download holds up nothing else.
+/// Updates have their own lane, thus a slow download does not delay other work.
 pub fn update_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) needs { Nat } {
     while (try inbox.recv()).ok() is .Some(req) {
         match req {

@@ -1,10 +1,11 @@
-/// Searching below a folder.
+/// Searches below a folder.
 namespace vein
 
 const BATCH: u64 = 200
 
-/// Breadth first, so nearby matches show up first. `live` holds the newest search number for this
-/// pane, and a search stops as soon as it is no longer the newest.
+/// The search is breadth first, thus near matches show first. `live` contains the newest search
+/// number for this
+/// pane. A search stops when it is not the newest one.
 pub fn find_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>, live: std.sync.Atomic<u64>) needs { Nat, std.sys.Clock } {
     while (try inbox.recv()).ok() is .Some(req) {
         let .Find { tab, seq, root, needle, hidden, .. } = req else { continue }
@@ -22,7 +23,7 @@ pub fn find_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>, live
                     for e in entries {
                         if e.hidden && !hidden { continue }
                         if e.is_dir() && !e.link { next.push(e.path.clone()) }
-                        // The root's own entries are already in the window.
+                        // The window already has the entries of the root.
                         if !first && sent < MAX_HITS && std.text.lower(e.name).contains(want) {
                             batch.push(e.clone())
                             sent += 1

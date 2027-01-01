@@ -1,4 +1,4 @@
-// Handing files to other programs, and choosing a picture.
+// Gives files to other programs, and lets the user select a picture.
 #include "../core/vein_win.h"
 #include <ole2.h>
 #include <shellapi.h>
@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-// Asks for one picture. `words` are the title and the name of the pictures it lists. Returns a blob with its path, or 0 when the user cancels.
+// Asks the user for one picture. `words` contains the title and the name of the pictures in the list. Returns a blob with the path of the picture, or 0 when the user cancels.
 uint64_t vein_pick_image(const uint8_t *words, size_t n) {
     wchar_t name[2][80];
     widen_words(words, n, name, 2);
@@ -34,8 +34,8 @@ uint64_t vein_pick_image(const uint8_t *words, size_t n) {
     return (uint64_t)(uintptr_t)b;
 }
 
-// verb: 0 open, 1 open with, 2 properties. Opening may take a while and shows nothing of its own, so it
-// is asked for from a worker; the other two show windows that belong to the thread that asks.
+// verb: 0 open, 1 open with, 2 properties. To open a file can take time and shows no window, so a worker
+// calls it. The other two show windows that belong to the thread that calls.
 uint32_t vein_open(const uint8_t *path, size_t n, uint32_t verb) {
     wchar_t *w = widen(path, n);
     if (!w) return blood_err(ERROR_INVALID_NAME);

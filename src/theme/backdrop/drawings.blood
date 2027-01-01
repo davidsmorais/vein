@@ -1,4 +1,4 @@
-/// The drawings that can be behind the lists, in greys that `drawn` turns into dots.
+/// The drawings that can be behind the lists, in grays that `drawn` changes into dots.
 namespace vein
 
 @derive(Copy, Eq)
@@ -11,7 +11,7 @@ pub fn drawing_at(i: u64) -> Drawing {
     all[i]
 }
 
-/// The name in the window, and the one saved.
+/// The name that the window shows, and the name that Vein saves.
 pub fn Drawing.name(d: Drawing) -> str {
     match d {
         .Drop => "Blood drop"
@@ -25,7 +25,7 @@ pub fn drawing_named(name: str) -> Drawing {
     .Drop
 }
 
-/// The art of a drawing in a box of `ART_COLS` by `ART_ROWS`. `swell` is how full of blood the heart is, from 0 to 1.
+/// The art of a drawing in a box of `ART_COLS` by `ART_ROWS`. `swell` is the quantity of blood in the heart, from 0 to 1.
 fn Drawing.art(d: Drawing, swell: f32) -> str {
     let shade = "<defs><linearGradient id=\"b\" x1=\"0\" y1=\"0.2\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#a8a8a8\"/><stop offset=\"0.5\" stop-color=\"#6c6c6c\"/><stop offset=\"1\" stop-color=\"#1c1c1c\"/></linearGradient></defs>"
     let body = match d {
@@ -40,12 +40,12 @@ priv fn drop_art() -> str {
     "<path d=\"M52 4 C52 4 97 62 97 88 A45 45 0 0 1 7 88 C7 62 52 4 52 4 Z\" fill=\"url(#b)\"/><path d=\"M24 74 C17 88 19 104 32 114 C26 100 25 88 30 76 Z\" fill=\"#ffffff\"/>"
 }
 
-/// `size` grows it around its middle.
+/// `size` scales the heart from its center.
 priv fn heart_art(size: f32) -> str {
     "<g transform=\"translate(52 68) scale($size) translate(-52 -68)\"><path d=\"M52 116 C24 94 8 74 8 51 C8 35 20 24 33 24 C42 24 49 29 52 37 C55 29 62 24 71 24 C84 24 96 35 96 51 C96 74 80 94 52 116 Z\" fill=\"url(#b)\"/><path d=\"M19 44 C16 58 22 70 31 79 C27 67 25 56 29 42 C31 35 23 35 19 44 Z\" fill=\"#ffffff\"/></g>"
 }
 
-/// A body as a shadow, and over it the vessels with the heart they lead to. `size` is that of the heart.
+/// A body as a shadow, with the vessels and the heart on top of it. `size` is the size of the heart.
 priv fn vessels_art(size: f32) -> str {
     let shadow = "fill=\"none\" stroke=\"#242424\" stroke-linecap=\"round\""
     let wide = "fill=\"none\" stroke=\"#9a9a9a\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\""

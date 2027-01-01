@@ -1,7 +1,7 @@
-/// What the workers answered.
+/// The answers of the workers.
 namespace vein
 
-/// Shows `text` for a while, in the language of the window.
+/// Shows `text` for a short time, in the language of the window.
 pub fn App.say(mut a: App, text: str, bad: bool, mut c: ui.Cmds<Msg>) {
     a.toast = a.t(text)
     a.toast_bad = bad
@@ -28,7 +28,7 @@ pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Nat } {
                 a.begin_rename(path, mut c)
             }
             if first && error == 0 && !is_archive_path(a.panes[p].tabs[i].path.clone()) { a.visited(a.panes[p].tabs[i].path.clone()) }
-            if first && error != 0 && error != ERR_NOT_FOUND { a.say(a.f("Can't open this folder: {}", [a.error(error)]), true, mut c) }
+            if first && error != 0 && error != ERR_NOT_FOUND { a.say(a.f("Cannot open this folder: {}", [a.error(error)]), true, mut c) }
         }
         .Found { tab, seq, entries, done, capped } => {
             let .Some((p, i)) = a.find_tab(tab) else { return }
@@ -73,12 +73,12 @@ pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Nat } {
         .Unseen { path } => if a.look.path == path { a.look.state = .Off }
         .IconFound { key, image } => a.icon_found(key, move image)
         .Inspected { path, found } => a.inspected(path, move found)
-        .Unopened { path, error } => if error != ERR_CANCELLED { a.say(a.f("Couldn't open {}: {}", [base_name(path), a.error(error)]), true, mut c) }
+        .Unopened { path, error } => if error != ERR_CANCELLED { a.say(a.f("Cannot open {}: {}", [base_name(path), a.error(error)]), true, mut c) }
         .Drives { drives, places } => {
             let first = a.drives.is_empty()
             a.drives = move drives
             a.places = move places
-            // The folder that was opened at the start could not be followed without them.
+            // It was not possible to follow the folder from the start before the drives and places arrived.
             if first { a.follow_folder() }
         }
         .NetKinds { bits, letters } => a.net_kinds_known(bits, letters, mut c)
@@ -93,12 +93,12 @@ pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Nat } {
                 a.install(move v)
             } else {
                 a.update = .Available { version: latest.clone() }
-                a.say(a.f("{} is out. See Settings, About and updates.", ["${app_name()} $latest"]), false, mut c)
+                a.say(a.f("{} is available. Go to Settings, About and updates.", ["${app_name()} $latest"]), false, mut c)
             }
         }
         .Installed { version, error } => if error.is_empty() {
             a.update = .Ready { version: version.clone() }
-            a.say(a.f("{} is installed. Restart to finish.", ["${app_name()} $version"]), false, mut c)
+            a.say(a.f("{} is installed. Restart the program to use it.", ["${app_name()} $version"]), false, mut c)
         } else {
             a.update = .Failed { error: error.clone() }
             a.say(error.clone(), true, mut c)
@@ -108,7 +108,7 @@ pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Nat } {
 
 fn App.finished(mut a: App, move r: Report, mut c: ui.Cmds<Msg>) {
     a.job_ended(r.key)
-    // Whatever changed may lie deep inside the folders on show.
+    // The changes can be deep in the folders that the window shows.
     a.sizes.shown = ["", ""]
     let text = r.summary.clone()
     if r.cancelled { text = "${a.t("Stopped.")} $text" }
@@ -127,13 +127,13 @@ fn App.finished(mut a: App, move r: Report, mut c: ui.Cmds<Msg>) {
     a.reqs.push(.Drives)
 }
 
-/// Keeps what leads back from a job: for Undo, or for Redo when the job was an undo itself.
+/// Keeps the step that reverses a job. The step is for Undo, or for Redo when the job was an undo.
 pub fn App.remember(mut a: App, turn: Turn, move item: UndoItem) {
     if turn is .Undone {
         a.redo.push(move item)
         return
     }
-    // New work leaves nothing to redo.
+    // After new work, there is nothing to redo.
     if turn is .Done { a.redo = [] }
     a.undo.push(move item)
 }

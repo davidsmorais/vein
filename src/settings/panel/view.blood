@@ -1,4 +1,4 @@
-/// The settings panel: the names of its pages, the search box and the page on show.
+/// The settings panel: the names of its pages, the search box and the current page.
 namespace vein
 
 /// The width inside the card, and the space around it.
@@ -11,13 +11,13 @@ const FIND_W: f32 = 220.0
 const TAB_PAD: f32 = 11.0
 const TAB_GAP: f32 = 4.0
 
-/// What the panel takes besides its page, and how tall the page gets.
+/// The height that the panel uses without its page, and the height limits of the page.
 const PANEL_REST_H: f32 = 290.0
 
 const PAGE_MIN_H: f32 = 200.0
 const PAGE_MAX_H: f32 = 440.0
 
-/// The card keeps its size from page to page; a longer page scrolls.
+/// The card keeps the same size on all pages. A longer page scrolls.
 fn App.page_h(a: App) -> f32 { std.num.clamp(a.h - PANEL_REST_H, PAGE_MIN_H, PAGE_MAX_H) }
 
 priv fn settings(mut v: ui.View<Msg>, a: App) {
@@ -36,7 +36,7 @@ priv fn settings_heading(mut v: ui.View<Msg>, a: App) {
     }
 }
 
-/// The names of the pages, in as many lines as they need.
+/// The names of the pages, in as many lines as necessary.
 priv fn settings_tabs(mut v: ui.View<Msg>, a: App) {
     let font = ui.Font.aligned(12.5, ui.FACE_SEMIBOLD, .Center)
     let lines: Vec<Vec<(SettingsTab, f32)>> = [[]]
@@ -55,7 +55,7 @@ priv fn settings_tabs(mut v: ui.View<Msg>, a: App) {
     for i in 0..lines.len() { v.row("tabs$i", ui.Box { gap: TAB_GAP }) { mut v => for (t, w) in lines[i] { settings_tab(mut v, a, t, w, font) } } }
 }
 
-/// One page's name, underlined while the page is on show.
+/// The name of one page, with a line below it when it is the current page.
 priv fn settings_tab(mut v: ui.View<Msg>, a: App, t: SettingsTab, w: f32, font: ui.Font) {
     let c = a.palette()
     let on = t == a.settings_tab && a.panel.needle.trim().is_empty()
@@ -79,7 +79,7 @@ priv fn settings_page(mut v: ui.View<Msg>, a: App) {
     }
 }
 
-/// The name of the page, and the way back to how it usually is once something differs.
+/// The name of the page. It also shows the button that sets the usual values again, if a value is not the usual one.
 priv fn page_heading(mut v: ui.View<Msg>, a: App) {
     let t = a.settings_tab
     let changed = a.changed_on(t)
@@ -100,7 +100,7 @@ priv fn setting_groups(mut v: ui.View<Msg>, a: App, groups: [SettingGroup]) {
     }
 }
 
-/// Some settings mean nothing while another one is off.
+/// Some settings have no effect when a different setting is off.
 priv fn App.offers(a: App, s: Setting) -> bool {
     match s {
         .HomeQuick | .HomeDrives | .HomeNetwork | .HomeRecent => a.is_on(.Home)

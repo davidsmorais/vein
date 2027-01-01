@@ -1,16 +1,16 @@
-/// The user's own pictures, remembered so that they can be chosen again.
+/// The pictures of the user, which Vein saves so that the user can select them again.
 namespace vein
 
-pub const PHOTO_GONE: str = "Photo not found. Please check if it still exists"
+pub const PHOTO_GONE: str = "Cannot find the picture. Make sure that the file exists"
 
 const MAX_KEPT: u64 = 10
 
-/// The small copies in the settings, in points.
+/// The size of the small copies in the settings, in points.
 pub const SHOT_W: f32 = 86.0
 
 pub const SHOT_H: f32 = 54.0
 
-/// Puts a new picture first. One that is known stays where it is.
+/// Puts a new picture first. A known picture stays in its position.
 fn App.keep_picture(mut a: App, path: str) {
     if has_path(a.backdrop.kept, path) { return }
     let kept: Vec<str> = [path.clone()]
@@ -18,7 +18,7 @@ fn App.keep_picture(mut a: App, path: str) {
     a.backdrop.kept = move kept
 }
 
-/// Takes a picture off the list. The file stays where it is.
+/// Removes a picture from the list. The file stays in its folder.
 fn App.forget_picture(mut a: App, path: str) {
     a.backdrop.kept = [q.clone() for q in a.backdrop.kept if !same_path(q, path)]
     a.backdrop.asked = [q.clone() for q in a.backdrop.asked if !same_path(q, path)]
@@ -28,7 +28,7 @@ fn App.forget_picture(mut a: App, path: str) {
     a.dirty = true
 }
 
-/// Asks for the small copies that are missing, while the page that shows them is open.
+/// Asks for the missing small copies when the page that shows them is open.
 fn App.ask_shots(mut a: App) {
     if !(a.ask is .Settings) || !(a.settings_tab is .Background) { return }
     for q in a.backdrop.kept {

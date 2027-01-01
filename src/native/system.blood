@@ -1,27 +1,27 @@
-/// What differs from one system to the other: folders and names.
+/// The differences between the systems: folders and names.
 namespace vein
 
-/// `~`, `.` and bare relative paths become absolute, so `omavein .` and `omavein subdir` work from the CLI.
-/// The process's working directory from the OS, not the `PWD` shell variable,
-/// which is not always exported (launchers, `nohup`, some tmux setups).
+/// The working directory of the process. It comes from the OS, not from the shell variable `PWD`. Some
+/// programs do not export that variable (launchers, `nohup`, some tmux configurations).
 pub fn current_dir() -> str needs { Nat } {
     let raw = take_blob(Nat.cwd())
     if raw.is_empty() { "" } else { utf8(raw.view_of()[0..raw.len() - 1]) }
 }
 
-/// The user's own folder.
+/// The home folder of the user.
 pub fn home_dir() -> str needs { std.sys.Env } { if std.os.windows() { std.sys.Env.var("USERPROFILE") ?? "C:\\" } else { std.sys.Env.var("HOME") ?? "/" } }
 
-/// What this program is called here.
+/// The name of this program on this system.
 pub fn app_name() -> str { if std.os.linux() { "Omavein" } else { "VeinExplorer" } }
 
-/// What the file explorer that comes with the system is called.
+/// The name of the file explorer of the system.
 pub fn system_explorer() -> str { if std.os.windows() { "Windows Explorer" } else if std.os.macos() { "Finder" } else { "file manager" } }
 
-/// Where deleted files go.
+/// The location of deleted files.
 pub fn bin_name() -> str { if std.os.windows() { "Recycle Bin" } else { "Trash" } }
 
-/// `path` comes from `tidy_path`, so on Windows its slashes already lean the Windows way.
+/// Changes `~`, `.` and relative paths into absolute paths, so that `omavein .` and `omavein subdir` work from
+/// the CLI. `path` comes from `tidy_path`. Thus, on Windows its slashes already have the Windows form.
 pub fn expand_tilde(path: str) -> str needs { std.sys.Env, Nat } {
     let home = home_dir()
     if path == "~" { return home }
@@ -30,7 +30,7 @@ pub fn expand_tilde(path: str) -> str needs { std.sys.Env, Nat } {
     let cwd = current_dir()
     let cwd = if cwd.is_empty() { std.sys.Env.var("PWD") ?? home } else { cwd }
     if path == "." { return cwd }
-    // `\\x` is on the drive in use.
+    // `\\x` is on the current drive.
     if std.os.windows() && path.starts_with("\\") && cwd.len() >= 2 { return "${cwd[0..2]}$path" }
     if path.starts_with("./") || path.starts_with(".\\") { return join(cwd, path[2..path.len()].clone()) }
     join(cwd, path)

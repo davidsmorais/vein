@@ -1,15 +1,15 @@
-/// The pictures of drives, drawn with the same drop, shine and line as the icons of files.
+/// The pictures of drives. They have the same drop, shine and line as the icons of files.
 namespace vein
 
 const DEVICE_LINE: str = "fill=\"none\" stroke=\"#ffe8e4\" stroke-opacity=\"0.55\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\""
 
-/// A drop of blood whose tip is at (x, y), ten wide.
+/// A drop of blood with its tip at (x, y) and a width of ten.
 priv fn small_drop(x: f32, y: f32) -> str {
     let low = y + 10.0
     "<path d=\"M$x $y C$x $y ${x + 5.0} ${y + 6.0} ${x + 5.0} $low A5 5 0 0 1 ${x - 5.0} $low C${x - 5.0} ${y + 6.0} $x $y $x $y Z\" fill=\"#ff3b52\"/>"
 }
 
-/// A box of that place and size with its shine along the top.
+/// A box at that position and of that size, with its shine along the top.
 priv fn shiny_box(x: f32, y: f32, w: f32, h: f32, round: f32) -> str {
     "<rect x=\"$x\" y=\"$y\" width=\"$w\" height=\"$h\" rx=\"$round\" fill=\"url(#b)\"/><rect x=\"${x + 4.0}\" y=\"${y + 3.0}\" width=\"${w - 8.0}\" height=\"6\" rx=\"3\" fill=\"url(#g)\"/>"
 }
@@ -28,5 +28,5 @@ pub fn device_svg(d: DeviceIcon) -> str {
     "${icon_defs(hi, lo)}$body</svg>"
 }
 
-/// Straight RGBA pixels for one picture, `px` on each side.
+/// Straight RGBA pixels for one picture, with `px` on each side.
 pub fn device_pixels(d: DeviceIcon, px: u64) -> Vec<u8> { svg_pixels(device_svg(d), px) }

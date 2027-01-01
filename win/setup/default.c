@@ -1,7 +1,8 @@
-// Makes VeinExplorer the program Windows uses for folders and for Open and Save dialogs, and undoes it.
+// Makes VeinExplorer the program that Windows uses for folders and for Open and Save dialogs, and reverses
+// that change.
 //
-// Only the current user's registry is touched. What was there before is kept under `Before`, so
-// turning a switch off gives folders back to the program that had them.
+// Changes only the registry of the current user. The code keeps the previous values under `Before`. Thus,
+// when the user sets a switch to off, the previous program opens folders again.
 #include "../core/vein_win.h"
 #include <shellapi.h>
 #include <shlobj.h>
@@ -15,13 +16,13 @@
 #define CLASSES L"Software\\Classes\\"
 #define DIALOG L"{DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7}" // the Open dialog
 #define SAVE L"{C0B4E2F3-BA21-4773-8DBA-335EC946EB8B}"   // the Save dialog
-#define WIN_E L"{52205FD8-5DFB-447D-801A-D0B52F2E83E1}"  // what Win+E opens
+#define WIN_E L"{52205FD8-5DFB-447D-801A-D0B52F2E83E1}"  // the item that Win+E opens
 
 enum { FOLDERS = 1, DIALOGS = 2, BUILT_IN = 4, CLI_ON = 8, WIN_E_KEY = 16 };
-// What a value holds: fixed text, this program with or without a folder, or a dialog DLL.
+// The type of a value: fixed text, this program with or without a folder, or a dialog DLL.
 typedef enum { TEXT, OPEN, START, DLL64, DLL32 } Holds;
 
-// `owner` is the entry that tells whether the whole group is still ours.
+// `owner` is the entry that tells if the full group still belongs to VeinExplorer.
 typedef struct Entry { uint32_t which; int owner; const wchar_t *key, *name; Holds holds; const wchar_t *text; } Entry;
 
 static const Entry k_entries[] = {
@@ -37,13 +38,14 @@ static const Entry k_entries[] = {
     {FOLDERS, 8, L"Drive\\shell\\explore\\command", L"DelegateExecute", TEXT, L""},
     {WIN_E_KEY, 10, L"CLSID\\" WIN_E L"\\shell\\opennewwindow\\command", NULL, START, NULL},
     {WIN_E_KEY, 10, L"CLSID\\" WIN_E L"\\shell\\opennewwindow\\command", L"DelegateExecute", TEXT, L""},
-    // Last, so that a program never finds the class half set up.
+    // This entry is last, so that a program never finds an incomplete class.
     {DIALOGS, 13, L"CLSID\\" DIALOG L"\\InprocServer32", L"ThreadingModel", TEXT, L"Apartment"},
     {DIALOGS, 13, L"CLSID\\" DIALOG L"\\InprocServer32", NULL, DLL64, NULL},
     {DIALOGS, 15, L"WOW6432Node\\CLSID\\" DIALOG L"\\InprocServer32", L"ThreadingModel", TEXT, L"Apartment"},
     {DIALOGS, 15, L"WOW6432Node\\CLSID\\" DIALOG L"\\InprocServer32", NULL, DLL32, NULL},
-    // "Show in folder" in browsers and other programs asks for `Folder`, not `Directory`. It also
-    // covers places that are not on disk, which `vein_elsewhere` hands back to Windows.
+    // "Show in folder" in browsers and other programs asks for `Folder`, not `Directory`.
+    // `Folder` also includes places that are not on disk, and `vein_elsewhere` gives those to
+    // Windows.
     {FOLDERS, 16, L"Folder\\shell\\open\\command", NULL, OPEN, NULL},
     {FOLDERS, 16, L"Folder\\shell\\open\\command", L"DelegateExecute", TEXT, L""},
     {FOLDERS, 18, L"Folder\\shell\\explore\\command", NULL, OPEN, NULL},
@@ -78,7 +80,7 @@ static const wchar_t *own_exe(void) {
     return path;
 }
 
-// ---------------------------------------------------------------- the DLLs carried inside this program
+// ---------------------------------------------------------------- the DLLs inside this program
 
 static const void *resource(const wchar_t *name, DWORD *size) {
     HRSRC r = FindResourceW(NULL, name, (LPCWSTR)RT_RCDATA);
@@ -87,8 +89,8 @@ static const void *resource(const wchar_t *name, DWORD *size) {
     return g ? LockResource(g) : NULL;
 }
 
-// Where a DLL belongs. The folder is named after its contents, so a new version never has to
-// replace a file that some program has loaded.
+// The path of a DLL. The name of the folder comes from its contents. Thus, a new version never
+// replaces a file that a program uses.
 static bool dll_path(Holds which, wchar_t *out, size_t cap, bool write) {
     DWORD size = 0;
     const uint8_t *p = resource(which == DLL64 ? L"DIALOG64" : L"DIALOG32", &size);
@@ -127,20 +129,20 @@ static bool value_for(const Entry *e, const wchar_t *exe, wchar_t *out, size_t c
 static void class_key(const Entry *e, wchar_t *out, size_t cap) { swprintf_s(out, cap, CLASSES L"%ls", e->key); }
 static void before_name(const Entry *e, wchar_t *out, size_t cap) { swprintf_s(out, cap, L"%ls|%ls", e->key, e->name ? e->name : L""); }
 
-// Whether this value is the one VeinExplorer wrote for the program at `exe`.
+// True if VeinExplorer wrote this value for the program at `exe`.
 static bool is_ours(const Entry *e, const wchar_t *exe) {
     wchar_t key[512], want[MAX_PATH * 2];
     class_key(e, key, 512);
     wchar_t *have = read_text(key, e->name);
     bool ours = false;
-    // Any version of the DLL counts, since an update changes its folder.
+    // All versions of the DLL count, because an update changes the folder of the DLL.
     if (have && (e->holds == DLL64 || e->holds == DLL32)) ours = StrStrIW(have, L"\\VeinExplorer\\dialog\\") != NULL;
     else if (have && exe && value_for(e, exe, want, MAX_PATH * 2, false)) ours = !_wcsicmp(have, want);
     free(have);
     return ours;
 }
 
-// Notes the value that is there now, or that there is none.
+// Records the current value, or records that there is none.
 static LSTATUS remember(const Entry *e) {
     wchar_t key[512], name[512];
     class_key(e, key, 512);
@@ -151,7 +153,7 @@ static LSTATUS remember(const Entry *e) {
     return s;
 }
 
-// Removes a key and the ones above it for as long as they hold nothing.
+// Removes a key if it is empty, and then does the same with each key above it.
 static void prune(const wchar_t *path) {
     wchar_t key[512];
     wcscpy_s(key, 512, path);
@@ -165,7 +167,7 @@ static void prune(const wchar_t *path) {
             RegDeleteKeyW(HKEY_CURRENT_USER, key);
         }
         wchar_t *cut = wcsrchr(key, L'\\');
-        // Never past Software\Classes.
+        // Never goes above Software\Classes.
         if (!cut || (size_t)(cut - key) < wcslen(CLASSES)) return;
         *cut = 0;
     }
@@ -192,11 +194,12 @@ static void forget(const Entry *e) {
 
 // ---------------------------------------------------------------- the `vein` command
 //
-// The program ships as VeinExplorer.exe, which no terminal looks for. A vein.cmd in
-// %LOCALAPPDATA%\VeinExplorer\bin, with that folder on the user's PATH, makes `vein .` work in
-// PowerShell and cmd. The shim calls the program by its real path, so a move or an update only
-// has to rewrite the shim (vein_default_refresh does), never a copy of the exe that goes stale.
-// App Paths is registered too, so the Run box and `Start-Process vein` find it as well.
+// The name of the program file is VeinExplorer.exe, and no terminal looks for that name. A vein.cmd
+// in %LOCALAPPDATA%\VeinExplorer\bin, with that folder on the user's PATH, makes `vein .` work in
+// PowerShell and cmd. The shim calls the program by its real path. Thus, after a move or an update,
+// it is only necessary to write the shim again (vein_default_refresh does this). There is never an
+// old copy of the exe. The code also registers App Paths, so that the Run box and `Start-Process
+// vein` find the program.
 
 #define APP_PATHS L"Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\vein.exe"
 
@@ -214,12 +217,12 @@ static bool cli_shim_path(wchar_t *out, size_t cap) {
 }
 
 static void cli_broadcast(void) {
-    // Tell running shells (and Explorer) that the user's PATH changed. Already-open terminals
-    // keep the PATH they started with; a new one picks it up.
+    // Tells the open shells (and Explorer) that the user's PATH changed. Terminals that are
+    // already open keep their initial PATH. A new terminal gets the new PATH.
     SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0, (LPARAM)L"Environment", SMTO_ABORTIFHUNG, 5000, NULL);
 }
 
-// Whether one PATH entry names `dir`, whichever way round its %variables% are written.
+// True if one PATH entry is the same folder as `dir`, with or without %variables% in the text.
 static bool path_entry_is(const wchar_t *entry, size_t len, const wchar_t *dir) {
     wchar_t raw[1024], grown[1024];
     if (len >= 1024) return false;
@@ -267,8 +270,8 @@ static LSTATUS user_path_add(const wchar_t *dir) {
     wchar_t *want = calloc(cap, sizeof(wchar_t));
     LSTATUS s = ERROR_OUTOFMEMORY;
     if (want) {
-        // Ours goes first: the folder holds only vein.cmd, and cmd stops seeing the PATH at a
-        // malformed quote in some long-standing entry, which the end of the PATH would be past.
+        // Our folder is first, and it contains only vein.cmd. cmd stops its read of PATH at a
+        // malformed quote in an old entry, so cmd can miss a folder at the end.
         if (!have || !have[0]) wcscpy_s(want, cap, dir);
         else {
             wcscpy_s(want, cap, dir);
@@ -315,9 +318,9 @@ static LSTATUS cli_write_shim(const wchar_t *exe) {
     wchar_t dir[MAX_PATH * 2], shim[MAX_PATH * 2], text[MAX_PATH * 3 + 512];
     if (!exe[0] || !cli_dir(dir, MAX_PATH * 2) || !cli_shim_path(shim, MAX_PATH * 2)) return ERROR_FILENAME_EXCED_RANGE;
     SHCreateDirectoryExW(NULL, dir, NULL);
-    // `start` detaches: without it cmd (and PowerShell through it) waits for the window to close.
-    // --help and --version run in place instead, so their printing reaches the terminal; a
-    // detached program's output goes nowhere.
+    // `start` detaches the program. Without it, cmd (and PowerShell through cmd) waits until the
+    // window closes. --help and --version do not use `start`, so that their text goes to the
+    // terminal. The output of a detached program is lost.
     swprintf_s(text, MAX_PATH * 3 + 512,
         L"@echo off\r\n"
         L"if \"%%~1\"==\"\" goto launch\r\n"
@@ -346,7 +349,7 @@ static LSTATUS cli_write_shim(const wchar_t *exe) {
     return s;
 }
 
-// The shim's text, or NULL without one. The caller frees it.
+// The text of the shim, or NULL if there is none. The caller must free it.
 static wchar_t *cli_read_shim(void) {
     wchar_t shim[MAX_PATH * 2];
     if (!cli_shim_path(shim, MAX_PATH * 2)) return NULL;
@@ -359,7 +362,7 @@ static wchar_t *cli_read_shim(void) {
     return ok && got ? widen((const uint8_t *)bytes, got) : NULL;
 }
 
-// The shim is there, points at this program, and its folder is on the user's PATH.
+// True if the shim exists and calls this program, and its folder is on the user's PATH.
 static bool cli_installed(const wchar_t *exe) {
     wchar_t dir[MAX_PATH * 2];
     if (!exe || !exe[0] || !cli_dir(dir, MAX_PATH * 2) || !user_path_has(dir)) return false;
@@ -369,7 +372,7 @@ static bool cli_installed(const wchar_t *exe) {
     return ours;
 }
 
-// Whether the shim starts another copy that still exists. That copy stays in charge.
+// True if the shim starts a different copy that still exists. That copy keeps control.
 static bool cli_is_anothers(const wchar_t *exe) {
     static const wchar_t before[] = L"start \"\" \"";
     wchar_t *text = cli_read_shim();
@@ -399,8 +402,8 @@ static LSTATUS cli_app_path(const wchar_t *exe, bool on) {
     return ours ? RegDeleteKeyW(HKEY_CURRENT_USER, APP_PATHS) : ERROR_SUCCESS;
 }
 
-// Puts `vein` on the user's PATH, or takes it back off. Answers the coded Windows error, as
-// vein_default_set does.
+// Puts `vein` on the user's PATH, or removes it. Returns the coded Windows error, the same as
+// vein_default_set.
 uint32_t vein_cli_set(uint32_t on) {
     const wchar_t *exe = own_exe();
     wchar_t dir[MAX_PATH * 2], shim[MAX_PATH * 2];
@@ -444,7 +447,7 @@ static uint32_t state(const wchar_t *exe) {
     return on;
 }
 
-// What is on, as the bits above. BUILT_IN when this build carries the Open dialog.
+// The switches that are on, as the bits above. BUILT_IN when this build contains the Open dialog.
 uint32_t vein_default_state(void) {
     wchar_t *exe = read_text(SETTINGS, L"Exe");
     uint32_t on = state(exe);
@@ -452,7 +455,7 @@ uint32_t vein_default_state(void) {
     return on;
 }
 
-// Notes what is there before it is taken over. What is already ours was noted back then.
+// Records the current values before the code replaces them. Skips our values, which already have a record.
 static LSTATUS remember_all(uint32_t which, const wchar_t *exe) {
     LSTATUS s = ERROR_SUCCESS;
     for (size_t i = 0; s == ERROR_SUCCESS && i < ENTRIES; i++) {
@@ -478,11 +481,11 @@ static LSTATUS turn_on(uint32_t which, const wchar_t *exe) {
 static void turn_off(uint32_t which, const wchar_t *exe) {
     bool ours[ENTRIES];
     for (size_t i = 0; i < ENTRIES; i++) ours[i] = is_ours(&k_entries[i], exe);
-    // Backwards, so the DLL's own value goes before the rest of its key.
+    // In reverse order, so that the code restores the DLL path before the other values of its key.
     for (size_t i = ENTRIES; i-- > 0;) {
         const Entry *e = &k_entries[i];
         if (e->which != which) continue;
-        // Another program has taken this over since, and it is no longer ours to change.
+        // If a different program changed this value later, the code must not change it.
         if (ours[e->owner]) put_back(e);
         forget(e);
     }
@@ -490,7 +493,7 @@ static void turn_off(uint32_t which, const wchar_t *exe) {
 
 static const uint32_t k_switches[] = {FOLDERS, WIN_E_KEY, DIALOGS};
 
-// Answers 0, or the Windows error, in which case nothing has changed.
+// Returns 0, or the Windows error. After an error, nothing is different.
 uint32_t vein_default_set(uint32_t which, uint32_t on) {
     const wchar_t *exe = own_exe();
     DWORD n;
@@ -505,7 +508,7 @@ uint32_t vein_default_set(uint32_t which, uint32_t on) {
             s = turn_on(which, exe);
             if (s != ERROR_SUCCESS) turn_off(which, exe);
         }
-        // All switches go by one address, so the others follow.
+        // All the switches use one program path, so the other switches must also get the new path.
         bool moved = s == ERROR_SUCCESS && old && _wcsicmp(old, exe);
         for (size_t i = 0; moved && i < 3; i++) if (k_switches[i] != which && (was & k_switches[i])) turn_on(k_switches[i], exe);
     } else if (old) turn_off(which, old);
@@ -514,7 +517,7 @@ uint32_t vein_default_set(uint32_t which, uint32_t on) {
     return blood_err((uint32_t)s);
 }
 
-// Called before this copy is uninstalled: nothing in Windows may go on pointing at it.
+// The uninstaller calls this first, because no entry in Windows can continue to point to this copy.
 void vein_default_leave(void) {
     const wchar_t *exe = own_exe();
     wchar_t *in_charge = read_text(SETTINGS, L"Exe");
@@ -524,32 +527,32 @@ void vein_default_leave(void) {
     if (cli_installed(exe)) vein_cli_set(0);
 }
 
-// Called when the window opens: follows a program that was moved, and brings in a newer DLL.
+// The window calls this when it opens. It updates the path of a program that moved, and installs a newer DLL.
 void vein_default_refresh(void) {
     wchar_t *old = read_text(SETTINGS, L"Exe");
     const wchar_t *exe = own_exe();
     bool same = old && !_wcsicmp(old, exe);
-    // A second copy leaves the first one in charge for as long as that exists.
+    // A second copy does not take control from the first copy if the first copy still exists.
     if (old && exe[0] && (same || !PathFileExistsW(old))) {
         uint32_t on = state(old);
         if ((on & FOLDERS) && !same) turn_on(FOLDERS, exe);
         if ((on & WIN_E_KEY) && !same) turn_on(WIN_E_KEY, exe);
-        // Save dialogs came later than Open dialogs, so an update may have more to take over.
+        // Save dialogs came in a later version than Open dialogs, so an update can have more entries to replace.
         if ((on & DIALOGS) && (on & BUILT_IN) && remember_all(DIALOGS, old) == ERROR_SUCCESS) turn_on(DIALOGS, exe);
     }
     free(old);
-    // The `vein` shim follows the program too, when it was put there.
+    // The `vein` shim also gets the new path of the program, if the shim exists.
     wchar_t shim[MAX_PATH * 2];
     if (exe[0] && cli_shim_path(shim, MAX_PATH * 2) && PathFileExistsW(shim) && !cli_is_anothers(exe)) cli_write_shim(exe);
 }
 
 // ---------------------------------------------------------------- places that are not on disk
 
-// Opens the Recycle Bin, Control Panel and the like in Explorer. `Folder` sends those here too, as
-// "::{...}", and there is no path to list. Answers 1 when the place was one of them.
+// Opens the Recycle Bin, Control Panel and similar places in Explorer. `Folder` also sends those
+// places here, as "::{...}", and they have no path to list. Returns 1 when the place was one of them.
 //
-// It names Windows' own handler, because starting explorer.exe would look `Folder` up again and
-// come straight back.
+// The code names the Windows handler directly. If it started explorer.exe, Explorer would read
+// `Folder` again and call this program again.
 uint32_t vein_elsewhere(const uint8_t *place, size_t n) {
     if (n < 3 || memcmp(place, "::{", 3)) return 0;
     wchar_t *w = widen(place, n);

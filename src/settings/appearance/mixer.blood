@@ -1,11 +1,11 @@
-/// Mixing a colour of one's own from red, green and blue, and keeping it among the others.
+/// To mix a custom color from red, green and blue, and keep it with the other colors.
 namespace vein
 
 pub struct Mixer {
     pub part: Part
-    /// The place in the row of colours that the mixing started from.
+    /// The color in the row that the mixer started from.
     pub from: Option<Swatch>
-    /// The colour as typed, which may not be a whole one yet.
+    /// The color as the user typed it. It can be incomplete.
     pub text: str
 }
 
@@ -14,15 +14,15 @@ pub enum MixMsg {
     Toggle { part: Part }
     To { rgb: u32 }
     Type { text: str }
-    /// Adds the colour to the favourites.
+    /// Adds the color to the favorites.
     Keep
-    /// Puts the colour where the mixing started from.
+    /// Puts the color in the place where the mixer started.
     Change
-    /// Gives a preset its own colour back, or takes a favourite off the row.
+    /// Gives a preset its initial color again, or removes a favorite from the row.
     Undo
 }
 
-/// The colour in use for a part, which follows the accent unless it was chosen.
+/// The color that a part uses. It is the same as the accent color, unless the user chose a different one.
 pub fn App.part_color(a: App, part: Part) -> Accent {
     match part {
         .Accent => a.accent
@@ -40,7 +40,7 @@ fn App.tint(mut a: App, part: Part, color: Option<Accent>) {
     a.dirty = true
 }
 
-/// A colour of the row was chosen. An open mixer goes on from there.
+/// The user chose a color of the row. An open mixer continues from that color.
 fn App.choose_tint(mut a: App, part: Part, color: Option<Accent>) {
     a.tint(part, color)
     if a.panel.mixer.is_some() { a.panel.mixer = .Some(a.mixer_at(part)) }
@@ -85,10 +85,10 @@ fn App.on_mixer(mut a: App, move m: MixMsg) {
 
 const CHANNEL_MAX: u32 = 255
 
-/// A channel of a colour: its name, and how far to the left its bits are.
+/// A channel of a color: its name, and the number of bits that its value is moved to the left.
 priv fn channels() -> [(str, u32); 3] { [("Red", 16), ("Green", 8), ("Blue", 0)] }
 
-/// The mixer, when it is open for the part that a setting is about.
+/// The mixer, if it is open for the part that a setting changes.
 priv fn mixer_for(mut v: ui.View<Msg>, a: App, s: Setting) {
     let .Some(m) = a.panel.mixer else { return }
     if part_of(s) != m.part { return }
@@ -129,11 +129,11 @@ priv fn mixer_buttons(mut v: ui.View<Msg>, a: App, m: Mixer, now: Accent) {
     let full = a.favourite_colors().len() == MAX_FAVOURITE_COLORS
     let known = a.swatch_of(now).is_some()
     v.row("go", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-        if !known && !full { push_button(mut v, a, "keep", "Add to favourite colors", true, .Option(.Mix(.Keep))) }
+        if !known && !full { push_button(mut v, a, "keep", "Add to the favorite colors", true, .Option(.Mix(.Keep))) }
         if m.from is .Some(s) {
-            if a.swatch_color(s) != now { push_button(mut v, a, "change", "Change the color it came from", false, .Option(.Mix(.Change))) }
-            if s is .Favourite { .. } { push_button(mut v, a, "undo", "Remove from favourites", false, .Option(.Mix(.Undo))) } else if a.swatch_changed(s) { push_button(mut v, a, "undo", "Usual color", false, .Option(.Mix(.Undo))) }
+            if a.swatch_color(s) != now { push_button(mut v, a, "change", "Change the initial color", false, .Option(.Mix(.Change))) }
+            if s is .Favourite { .. } { push_button(mut v, a, "undo", "Remove from the favorites", false, .Option(.Mix(.Undo))) } else if a.swatch_changed(s) { push_button(mut v, a, "undo", "Default color", false, .Option(.Mix(.Undo))) }
         }
-        if !known && full { line(mut v, "full", a.t("There is room for three favourite colors."), 320.0, a.palette().muted, face(12.5, false)) }
+        if !known && full { line(mut v, "full", a.t("You can have a maximum of three favorite colors."), 320.0, a.palette().muted, face(12.5, false)) }
     }
 }

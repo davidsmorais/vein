@@ -1,7 +1,7 @@
-/// What Windows draws or watches on behalf of the window: its caption, its opacity, the cursor and the folders on show.
+/// The items that Windows draws or watches for the window: its title bar, its opacity, the cursor and the open folders.
 namespace vein
 
-/// What was last told to the system, so that nothing is said twice.
+/// The last values that the program sent to the system, so that it does not send the same value again.
 priv struct Told {
     painted: str = ""
     faded: u64 = 100
@@ -37,8 +37,9 @@ priv fn dress(a: App, mut told: Told) needs { Nat } {
     }
 }
 
-/// Takes in the colours of the system, which does not always tell this window that they changed.
-/// Answers whether they did.
+/// Reads the colors of the system, because the system does not always tell this window about a
+/// change.
+/// Returns true when they changed.
 fn App.look_at_system(mut a: App) -> bool needs { Nat } {
     let (accent, look) = (Nat.accent(), system_palette())
     if accent == a.system_accent && look == a.system_look { return false }
@@ -47,10 +48,10 @@ fn App.look_at_system(mut a: App) -> bool needs { Nat } {
     true
 }
 
-/// The cursor for what is under the pointer.
+/// The cursor for the item below the pointer.
 fn App.cursor(a: App) -> ui.PointerCursor { if a.drag is .Side || (a.drag is .Idle && a.hover == .Edge) { .ResizeEW } else { .Default } }
 
-/// Watches the folder of each pane. Inside an archive that is the folder holding the archive.
+/// Watches the folder of each pane. In an archive, it is the folder that contains the archive.
 priv fn watch_panes(a: App, mut told: Told) needs { Nat } {
     for p in 0..2u64 {
         let path = if p >= a.panes.len() { "" } else if archive_split(a.tab(p).path) is .Some((file, _)) { parent(file) ?? "" } else { a.tab(p).path.clone() }
@@ -60,5 +61,5 @@ priv fn watch_panes(a: App, mut told: Told) needs { Nat } {
     }
 }
 
-/// The number of the search each pane still wants, for the lanes that search.
+/// The number of the current search of each pane, for the lanes that search.
 fn App.live_search(a: App, p: u64) -> u64 { if p < a.panes.len() { a.tab(p).find_seq } else { 0 } }

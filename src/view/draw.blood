@@ -1,15 +1,16 @@
-/// Draws the window from `App`. Positions come from `src/layout`, which is also what clicks are tested against, so the two always agree.
+/// Draws the window from `App`. The positions come from `src/layout`. Clicks use the same positions, thus the two always agree.
 namespace vein
 
 pub fn draw(a: App, mut v: ui.View<Msg>) needs { std.sys.Clock } {
     let c = a.palette()
-    // The very first frame comes before the icons are uploaded. It already listens for answers: one
-    // that nobody hears would keep the next ones from being announced.
+    // The first frame comes before the upload of the icons. It already listens for answers, because
+    // an answer
+    // that nobody receives prevents the signal for the next answers.
     if !a.pictures.ready() {
         v.key(.Hotkey { id: WAKE_HOTKEY }, ui.Mods {}, .Wake)
         return
     }
-    // A see-through background is painted once per area, never twice over itself.
+    // Paint a transparent background only one time for each area. Never paint it on top of itself.
     let see = a.bg_opacity < 100
     let style = v.style(ui.Style { bg: .Some(if see { ui.Color.clear() } else { rgb(c.bg) }), color: .Some(rgb(c.text)) })
     v.stack("root", ui.Box { style, w: .Fill, h: .Fill }) { mut v =>

@@ -1,19 +1,19 @@
 /// The program: opens the window, starts the worker threads and runs the loop between them.
 namespace vein
 
-/// The filter in use and then the paths, as `vein_dialog.c` reads them.
+/// The filter that is in use, then the paths, in the order that `vein_dialog.c` reads them.
 priv fn picked_answer(k: Pick, e: Picked) -> Vec<u8> {
     let list: Vec<str> = ["${k.filter}"]
     for q in e.paths { list.push(q.clone()) }
     pack_paths(list)
 }
 
-/// The window's state as it starts: the last session, or what another program's dialog asked for.
+/// The initial state of the window: the last session, or the request from the dialog of another program.
 priv fn start(move pick: Option<Pick>) -> App needs { Nat, std.sys.Env, std.sys.Fs } {
     let picking = pick.is_some()
     let a = App { second: picking || Nat.running() == 1, pick: move pick, defaults: Nat.default_state() }
     let saved = load_session()
-    // A first run has nothing that is new to it.
+    // On the first run, no version is new to the user.
     let updated = if saved is .Some(s) { s.seen_version != VERSION } else { false }
     restore(mut a, saved ?? first_session())
     if picking { return a }
@@ -28,7 +28,7 @@ priv fn start(move pick: Option<Pick>) -> App needs { Nat, std.sys.Env, std.sys.
     a
 }
 
-/// This window, as the toolkit wants it described. On macOS it is `tabbed` so that Cmd+W is left to our own tabs.
+/// The description of this window for the toolkit. On macOS it is `tabbed`, so that Cmd+W controls our own tabs.
 priv fn describe(a: App, mut s: ui.app.Shell<ui.app.Main, Msg>) {
     match a.pick {
         .Some(k) => s.window_with(ui.app.MAIN, a.t(k.title), ui.app.WindowSpec { kind: .Standard { initial_size: ui.Size { w: 820.0, h: 560.0 }, min: .Some(ui.Size { w: 680.0, h: 420.0 }), visible: k.placed }, capacity: 2048 })
@@ -39,7 +39,7 @@ priv fn describe(a: App, mut s: ui.app.Shell<ui.app.Main, Msg>) {
     }
 }
 
-/// Things that wait for the window to exist: the native side, and a picker's place over its owner.
+/// Work that must wait until the window exists: the native side, and the position of a picker above its owner.
 priv fn begin(mut a: App, handle: u64) -> bool needs { Nat } {
     let _ = Nat.start(handle)
     let .Some(k) = std.mem.replace(mut a.pick, .None) else { return false }
@@ -60,20 +60,20 @@ pub fn main() -> u8 {
             if pick.is_none() { return PICK_FAILED.to_u8() }
             Nat.uploads_tidy()
         } else {
-            // First, so that a restart after an update waits for the old window to be gone.
+            // This is first, so that a restart after an update waits until the old window closes.
             Nat.update_settle()
             Nat.default_refresh()
             if handed_over() { return 0 }
         }
         let a = start(move pick)
         let lanes = Lanes.open()
-        // The folder is read while the window opens.
+        // A worker reads the folder while the window opens.
         post(mut a, lanes)
         let live0 = std.sync.Atomic.new(0u64)
         let live1 = std.sync.Atomic.new(0u64)
         let lang = std.sync.Atomic.new(a.lang.index())
         scope {
-            // A lane is handed its own channels: `Lanes` as a whole can't be shared.
+            // Each lane gets its own channels, because threads cannot share the full `Lanes` value.
             let list0 = lanes.list0
             let list1 = lanes.list1
             let find0 = lanes.find0
@@ -101,14 +101,14 @@ pub fn main() -> u8 {
             let t10 = fork { look_lane(inspect, notes) }
             let t11 = fork { icon_lane(icons, notes) }
             let t12 = fork { network_lane(network, notes) }
-            // As many as `JOB_LANES`; they all take from one inbox.
+            // The number of these lanes is `JOB_LANES`. They all take jobs from one inbox.
             let t13 = fork { job_lane(jobs, notes, lang) }
             let t14 = fork { job_lane(jobs, notes, lang) }
             let t15 = fork { job_lane(jobs, notes, lang) }
             let r = ui.app.Runner.open<ui.app.Main, Msg>()
             let ready = false
             let told = Told {}
-            // The first turn only opens the window; the pictures it needs come right after.
+            // The first turn only opens the window. The necessary pictures come immediately after.
             r.wake_now()
             loop {
                 let going = r.next(mut a,
@@ -119,7 +119,7 @@ pub fn main() -> u8 {
                         update(mut a, move m, mut c)
                         if woke { while lanes.notes.try_recv() is .Ok(n) { got(mut a, move n, mut c) } }
                     })
-                // This ends the program: nothing here outlives the answer.
+                // This ends the program. No code operates after the answer.
                 if a.pick is .Some(k) {
                     if k.end is .Some(e) { Nat.pick_end(e.code, picked_answer(k, e)) }
                     if !going { Nat.pick_end(PICK_CANCELLED, []) }
@@ -128,7 +128,7 @@ pub fn main() -> u8 {
                 if !ready {
                     ready = true
                     if begin(mut a, r.window_handle(ui.app.MAIN)) { r.invalidate(ui.app.MAIN) }
-                    // An answer that came before there was a window to wake is waiting.
+                    // An answer waits here if it came before the window existed.
                     Nat.wake()
                 }
                 let changed = a.look_at_system()
@@ -141,7 +141,7 @@ pub fn main() -> u8 {
                     if want != told.cursor && sh.set_cursor(want) { told.cursor = want }
                 }
                 if changed { r.invalidate(ui.app.MAIN) }
-                // Answers that came in meanwhile go before the next few pictures.
+                // Answers that came during this turn go before the next group of pictures.
                 if !a.pictures.due.is_empty() { r.wake_now() }
                 if std.os.linux() { Nat.watch(2, omarchy_theme_dir() ?? "") }
                 watch_panes(a, mut told)
@@ -160,7 +160,7 @@ pub fn main() -> u8 {
             r.close()
             live0.store(std.u64.MAX, .Release)
             live1.store(std.u64.MAX, .Release)
-            // A copy that is still running finishes its files before the program ends.
+            // An active copy completes its files before the program ends.
             lanes.close()
             Nat.size_stop()
             std.tasks.Task.join_ok(move t0)

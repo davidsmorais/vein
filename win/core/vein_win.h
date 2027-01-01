@@ -1,4 +1,4 @@
-// What the C files behind `native.blood` share.
+// The declarations that the C files behind `native.blood` share.
 #pragma once
 #include <windows.h>
 #include <stdint.h>
@@ -15,23 +15,23 @@ Blob *blob_new(void);
 void blob_drop(Blob *b);
 uint32_t blood_err(uint32_t e);
 wchar_t *widen(const uint8_t *s, size_t n);
-void widen_words(const uint8_t *s, size_t n, wchar_t (*out)[80], size_t count); // texts that each end in a NUL; "" past the last
-wchar_t *widen_path(const uint8_t *s, size_t n); // widen, ready for paths past 260 characters
+void widen_words(const uint8_t *s, size_t n, wchar_t (*out)[80], size_t count); // texts that each end in a NUL, and "" after the last one
+wchar_t *widen_path(const uint8_t *s, size_t n); // widen, for paths of more than 260 characters
 void vein_wake(void);
 
-// How jobs are done, in step with native.blood.
+// The options of the jobs. They must agree with native.blood.
 #define RULE_FAST_COPY 1u
 #define RULE_VERIFY 2u
 #define RULE_FAST_BIN 4u
 bool work_rule(uint32_t rule); // copy.c
 
 extern HWND g_hwnd;
-// This window stands in for another program's Open dialog.
+// This window replaces the Open dialog of a different program.
 extern bool g_picking;
 
 // watch.c
-#define WATCH_DRIVES 8u // an answer to `vein_watch_take`: a drive came, went, or was slow and has answered
-#define WATCH_SHELL 16u // the entries of a menu of Windows are there, see shell_menu.c
+#define WATCH_DRIVES 8u // an answer to `vein_watch_take`: a drive connected, disconnected, or answered late
+#define WATCH_SHELL 16u // the entries of a Windows menu are ready, see shell_menu.c
 void watch_start(void);
 void watch_stop(void);
 void watch_hit(uint32_t bits);
@@ -52,12 +52,12 @@ struct IDropTarget *drop_target(void);
 bool drive_is_remote(const wchar_t *path);
 bool drive_answers(wchar_t letter); // drives.c
 bool drive_awake(const wchar_t *path);   // drives.c
-// What `vein_drives` says of each drive, in step with `read_drives` in src/workers/errand_lane.blood.
+// The data that `vein_drives` gives for each drive. It must agree with `read_drives` in src/workers/errand_lane.blood.
 #define DRIVE_INTERNAL 0u
 #define DRIVE_EXTERNAL 1u
 #define DRIVE_NETWORK 2u
-#define DRIVE_CONNECTED 4u // a bit beside the kind: it can be taken off this computer
-#define DRIVE_NO_BIN 8u    // another one: what is deleted there is gone at once
+#define DRIVE_CONNECTED 4u // a bit adjacent to the kind: the user can disconnect the drive from this computer
+#define DRIVE_NO_BIN 8u    // a different bit: a delete operation on this drive is permanent
 
 // share.c
 void share_list(Blob *b); // connected folders without a letter, as records of `vein_drives`

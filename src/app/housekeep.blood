@@ -1,11 +1,11 @@
-/// Work that needs the window itself: textures, its size and the clipboard.
+/// Work that only the window can do: textures, the window size and the clipboard.
 namespace vein
 
-/// Makes the picture behind the lists again when the theme, the window or the choice changed.
+/// Makes the picture behind the lists again when the theme, the window or the choice of the user changed.
 priv fn hang_backdrop(mut a: App, mut sh: ui.Window) -> bool needs { ui.WindowHost } {
     let (w, h) = (a.w - a.side() - a.inspector_w(), a.h - BAR_H - a.floor())
     if !a.backdrop.on || w < 1.0 || h < 1.0 { return false }
-    // A drawing takes most of the height, in whole pixels per dot.
+    // A drawing uses most of the height. Each dot is a whole number of pixels.
     let cell = std.num.max((h * a.scale * 0.8 / ART_ROWS.to_f32()).to_u64(), 1u64)
     let own = !a.backdrop.path.is_empty() && !a.backdrop.failed
     if own && a.backdrop.pixels.is_none() { return false }
@@ -21,8 +21,8 @@ priv fn hang_backdrop(mut a: App, mut sh: ui.Window) -> bool needs { ui.WindowHo
     true
 }
 
-/// Work that needs the window itself: textures, its size, and the clipboard. Answers whether
-/// something changed that the next frame has to show.
+/// Work that only the window can do: textures, the window size and the clipboard. Returns true
+/// if something changed that the next frame must show.
 priv fn housekeep(mut a: App, mut sh: ui.Window, info: ui.WindowInfo) -> bool needs { ui.WindowHost } {
     let changed = hang_pictures(mut a, mut sh, std.num.max(info.scale, 0.5))
     let (w, h) = (info.w, info.h)

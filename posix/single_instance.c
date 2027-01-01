@@ -1,4 +1,4 @@
-// One window for all: a socket takes the folders that later launches ask for.
+// One window for all: a socket receives the folders that later starts of the program ask for.
 #include "posix.h"
 #include <fcntl.h>
 #include <limits.h>
@@ -91,7 +91,7 @@ uint32_t vein_running(void) {
     return fd >= 0 ? 1u : 0u;
 }
 
-// Gives a folder to the window that is already open. Returns 0 when there is none to take it.
+// Gives a folder to the window that is already open. Returns 0 when no window can receive it.
 uint32_t vein_hand_over(const uint8_t *path, size_t n) {
     char *p = dup_range(path, n);
     char *sp = socket_path();
@@ -118,14 +118,14 @@ uint64_t vein_inbox_take(void) {
     return (uint64_t)(uintptr_t)b;
 }
 
-// Takes the socket over, unless another window has it. Then this one is a second window.
+// Takes control of the socket, unless another window has it. In that case, this window is a second window.
 void inbox_start(void) {
     atomic_store(&g_quit, 0);
     char *path = socket_path();
     if (!path) return;
     int other = connect_socket(path);
     if (other >= 0) { close(other); free(path); return; }
-    unlink(path); // left behind by a program that crashed
+    unlink(path); // a program that crashed left this file
     struct sockaddr_un sa = {.sun_family = AF_UNIX};
     int fd = new_socket();
     if (fd >= 0 && strlen(path) < sizeof sa.sun_path) {

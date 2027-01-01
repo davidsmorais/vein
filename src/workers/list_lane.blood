@@ -1,21 +1,22 @@
-/// Listings. Each pane has its own lane, and a folder that is slow to answer is set aside, so it never
-/// holds up the ones asked for after it.
+/// The folder listings. Each pane has its own lane. The lane puts a slow folder in a separate list, thus
+/// that folder never
+/// delays the next ones.
 namespace vein
 
-/// A folder that did not answer at once.
+/// A folder that did not answer immediately.
 priv struct Late {
     tab: u64
     seq: u64
     /// Empty for files from different folders.
     path: str
-    /// From `Nat.list_begin`.
+    /// The value from `Nat.list_begin`.
     asked: u64
 }
 
-/// How long a folder may keep the lane to itself.
+/// The maximum time that a folder can block the lane.
 const AT_ONCE_MS: u32 = 60
 
-/// How often the late ones are looked at.
+/// The interval between two examinations of the late folders.
 const LOOK_AGAIN_NS: u64 = 20_000_000
 
 pub fn list_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) needs { Nat, std.sys.Process } {
@@ -46,7 +47,7 @@ priv fn list_once(req: Req, mut late: Vec<Late>, out: std.sync.Channel<Note>) ne
     }
     let .List { tab, seq, path, .. } = req else { return }
     if is_home(path) {
-        // The page draws itself from what the window knows.
+        // The Home page uses only the data that the window already has.
         tell(out, .Listed { tab, seq, entries: [], error: 0 })
     } else if is_bin(path) {
         tell(out, .Listed { tab, seq, entries: read_bin(), error: 0 })
@@ -55,12 +56,12 @@ priv fn list_once(req: Req, mut late: Vec<Late>, out: std.sync.Channel<Note>) ne
     } else { wait_or_keep(Late { tab, seq, path: path.clone(), asked: Nat.list_begin(path) }, mut late, out) }
 }
 
-/// Gives a listing that has started a moment to end, and sets it aside if it takes longer.
+/// Gives a started listing a short time to end. If the listing is slower, puts it in `late`.
 priv fn wait_or_keep(move l: Late, mut late: Vec<Late>, out: std.sync.Channel<Note>) needs { Nat } {
     if Nat.list_wait(l.asked, AT_ONCE_MS) != 0 { listed(l.tab, l.seq, read_end(l.asked, l.path), out) } else { late.push(move l) }
 }
 
-/// Tells about the late ones that have an answer by now, and returns the others.
+/// Sends the late listings that now have an answer, and gives back the others.
 priv fn still_late(move late: Vec<Late>, out: std.sync.Channel<Note>) -> Vec<Late> needs { Nat } {
     let left: Vec<Late> = []
     for l in late {

@@ -1,4 +1,4 @@
-// Starting other programs in a folder, and creating files.
+// Starts other programs in a folder, and creates files.
 #include "../core/vein_win.h"
 #include <shellapi.h>
 #include <shlobj.h>
@@ -15,7 +15,7 @@ static uint32_t run(const wchar_t *program, const wchar_t *args, const wchar_t *
     return ShellExecuteExW(&si) ? 0 : blood_err(GetLastError());
 }
 
-// Windows Terminal when it is installed, and PowerShell when not.
+// Windows Terminal when it is installed, and PowerShell when it is not.
 uint32_t vein_terminal(const uint8_t *dir, size_t n) {
     wchar_t *w = widen(dir, n);
     if (!w) return blood_err(ERROR_INVALID_NAME);
@@ -23,7 +23,7 @@ uint32_t vein_terminal(const uint8_t *dir, size_t n) {
     wchar_t *args = malloc(cap * sizeof *args);
     uint32_t err = blood_err(ERROR_NOT_ENOUGH_MEMORY);
     if (args) {
-        // A backslash before the closing quote would escape it.
+        // A backslash before the closing quote would escape the quote.
         swprintf(args, cap, L"-d \"%ls%ls\"", w, len && w[len - 1] == L'\\' ? L"\\" : L"");
         err = run(L"wt.exe", args, w);
         if (err) err = run(L"powershell.exe", L"-NoExit", w);
@@ -33,7 +33,7 @@ uint32_t vein_terminal(const uint8_t *dir, size_t n) {
     return err;
 }
 
-// A folder opens; anything else is selected in the folder that holds it.
+// Opens a folder. For other items, opens the folder that contains the item and selects the item.
 uint32_t vein_explorer(const uint8_t *path, size_t n) {
     wchar_t *w = widen(path, n);
     if (!w) return blood_err(ERROR_INVALID_NAME);
@@ -50,7 +50,7 @@ uint32_t vein_explorer(const uint8_t *path, size_t n) {
     return err;
 }
 
-// Creates an empty file, never over another one.
+// Creates an empty file, and never overwrites a file.
 uint32_t vein_new_file(const uint8_t *path, size_t n) {
     wchar_t *w = widen_path(path, n);
     if (!w) return blood_err(ERROR_INVALID_NAME);

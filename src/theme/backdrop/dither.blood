@@ -1,11 +1,11 @@
-/// Turning a drawing into dots of a single colour.
+/// Changes a drawing into dots of a single color.
 namespace vein
 
-/// The dots across and down a drawing.
+/// The number of dots across and down a drawing.
 pub const ART_COLS: u64 = 104
 pub const ART_ROWS: u64 = 136
 
-/// The frames in one turn of the movement, and how long each is shown.
+/// The number of frames in one turn of the movement, and the time that each frame stays on the screen.
 pub const ART_PHASES: u64 = 36
 
 pub const FRAME_MS: u64 = 80
@@ -20,8 +20,9 @@ pub fn bayer(x: u64, y: u64) -> u64 {
     v
 }
 
-/// A drawing in one colour, or with a `phase` one frame of it moving. It is shaded only by the density
-/// of its dots, and each dot is `cell` pixels wide, so the pattern lands exactly on the pixels of the screen.
+/// A drawing in one color. With a `phase`, it is one frame of the movement of that drawing.
+/// Only the density of the dots makes the shades. Each dot is `cell` pixels wide, thus the pattern agrees exactly
+/// with the pixels of the screen.
 pub fn drawn(d: Drawing, cell: u64, color: u32, phase: Option<u64>) -> Pixels {
     let (w, h) = (ART_COLS * cell, ART_ROWS * cell)
     let out = Vec.filled<u8>(w * h * 4, 0)

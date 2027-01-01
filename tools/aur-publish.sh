@@ -6,11 +6,11 @@
 #   tarball   defaults to downloading omavein-<version>-linux-x86_64.tar.gz
 #             from the GitHub release for that version
 #
-# Needs an SSH key registered on your AUR account
-# (https://aur.archlinux.org/account -> SSH Public Key), e.g.:
+# An SSH key registered on your AUR account is necessary
+# (https://aur.archlinux.org/account -> SSH Public Key). For example:
 #   ssh -i ~/.ssh/id_ed25519 -T aur@aur.archlinux.org
-# In GitHub Actions the arch workflow calls this with the
-# AUR_SSH_PRIVATE_KEY secret and a locally built tarball.
+# In GitHub Actions, the arch workflow calls this script with the
+# AUR_SSH_PRIVATE_KEY secret and a tarball that the workflow built.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -23,14 +23,14 @@ TARBALL="${2:-}"
 
 if [ ! -f "$TARBALL" ]; then
   TARBALL="/tmp/omavein-$VERSION-linux-x86_64.tar.gz"
-  echo "Downloading $TARBALL from the $VERSION release..."
+  echo "Download of $TARBALL from the $VERSION release in progress..."
   curl -fsSL -o "$TARBALL" \
     "https://github.com/davidsmorais/vein/releases/download/v$VERSION/omavein-$VERSION-linux-x86_64.tar.gz"
 fi
 SHA="$(sha256sum "$TARBALL" | cut -d' ' -f1)"
 
 WORK="$(mktemp -d)"
-echo "Cloning aur vein-bin..."
+echo "Clone of vein-bin from the AUR in progress..."
 git clone "ssh://aur@aur.archlinux.org/vein-bin.git" "$WORK/vein-bin" 2>/dev/null \
   || { mkdir -p "$WORK/vein-bin"; git -C "$WORK/vein-bin" init -q; git -C "$WORK/vein-bin" remote add origin "ssh://aur@aur.archlinux.org/vein-bin.git"; }
 cd "$WORK/vein-bin"
@@ -42,7 +42,7 @@ sed -e "s/^pkgver=.*/pkgver=$VERSION/" \
 if [ "$(id -u)" != "0" ] && command -v makepkg >/dev/null; then
   makepkg --printsrcinfo > .SRCINFO
 else
-  # makepkg refuses to run as root (CI containers); generate the same file.
+  # makepkg does not operate as root (CI containers). Generate the same file here.
   python3 - "$VERSION" "$SHA" <<'PYEOF'
 import sys
 version, sha = sys.argv[1], sys.argv[2]
@@ -81,9 +81,9 @@ grep -E "^(pkgver|sha256sums)" PKGBUILD
 
 git add PKGBUILD .SRCINFO
 if git diff --cached --quiet; then
-  echo "AUR vein-bin is already at $VERSION."
+  echo "The version of vein-bin in the AUR is already $VERSION."
   exit 0
 fi
 git commit -q -m "Update to $VERSION"
 git push origin HEAD:master
-echo "Published vein-bin $VERSION to the AUR."
+echo "The AUR now contains vein-bin $VERSION."

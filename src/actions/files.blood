@@ -1,11 +1,11 @@
 /// Commands on files: open, copy, move and rename.
 namespace vein
 
-/// Copies or moves, stopping to ask first when names are already taken.
+/// Copies or moves files. It stops and asks first when the names already exist.
 pub fn App.transfer(mut a: App, sources: [str], dest: str, moving: bool, mut c: ui.Cmds<Msg>) needs { Nat } {
     let list: Vec<str> = []
     for s in sources {
-        // Moving something to where it already is does nothing.
+        // If the item is already in that folder, a move does nothing.
         if moving && parent(s) is .Some(dir) && same_path(dir, dest) { continue }
         list.push(s.clone())
     }
@@ -24,11 +24,11 @@ pub fn App.transfer(mut a: App, sources: [str], dest: str, moving: bool, mut c: 
 
 fn App.start_transfer(mut a: App, move list: Vec<str>, dest: str, moving: bool, clash: Clash, mut c: ui.Cmds<Msg>) {
     let what = a.items(list.len())
-    let label = a.f(if moving { "Moving {} to {}" } else { "Copying {} to {}" }, [what, base_name(dest)])
+    let label = a.f(if moving { "Move in progress: {} to {}" } else { "Copy in progress: {} to {}" }, [what, base_name(dest)])
     if moving { a.run(.Move { sources: move list, dest: dest.clone(), clash }, label, mut c) } else { a.run(.Copy { sources: move list, dest: dest.clone(), clash }, label, mut c) }
 }
 
-/// Starts editing a name with everything but the extension selected.
+/// Starts the edit of a name and selects all of it but the extension.
 pub fn App.begin_rename(mut a: App, path: str, mut c: ui.Cmds<Msg>) {
     let .Some(ix) = a.tab(a.focus).index_of(path) else { return }
     let name = a.tab(a.focus).at(ix).name.clone()
@@ -52,7 +52,7 @@ fn App.finish_rename(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
     a.rename_to(r.path, name, mut c)
 }
 
-/// Whether the new name makes another kind of file of it. Folders and files without an ending have none to lose.
+/// Tells if the new name changes the type of the file. Folders, and files without an extension, have no type to lose.
 priv fn App.extension_changes(a: App, path: str, name: str) -> bool {
     if a.tab(a.focus).index_of(path) is .Some(ix) && a.tab(a.focus).at(ix).is_dir() { return false }
     let old = split_name(base_name(path), false).1
@@ -67,7 +67,7 @@ fn App.rename_to(mut a: App, path: str, name: str, mut c: ui.Cmds<Msg>) needs { 
             a.remember(.Done, UndoItem { label: a.t("rename"), steps: [move step] })
             for p in 0..a.panes.len() { a.reload(p) }
         }
-        .Err(why) => a.say(a.f("Couldn't rename: {}", [a.t(why)]), true, mut c)
+        .Err(why) => a.say(a.f("Cannot change the name: {}", [a.t(why)]), true, mut c)
     }
 }
 
@@ -78,7 +78,7 @@ fn App.open_row(mut a: App, ix: u64, mut c: ui.Cmds<Msg>) needs { Nat } {
         return
     }
     if is_archive_path(a.tab(a.focus).path.clone()) {
-        a.say(a.f("Extract {} first, then it can be opened.", [a.tab(a.focus).at(ix).name.clone()]), true, mut c)
+        a.say(a.f("Extract {} before you open it.", [a.tab(a.focus).at(ix).name.clone()]), true, mut c)
         return
     }
     if is_archive_name(a.tab(a.focus).at(ix).name.clone()) {
@@ -93,10 +93,10 @@ fn App.open_row(mut a: App, ix: u64, mut c: ui.Cmds<Msg>) needs { Nat } {
 
 }
 
-/// What a command acts on: the sidebar item a menu was opened for, or the selection.
+/// The items that a command applies to: the sidebar item whose menu is open, or the selection.
 fn App.subject(a: App) -> Vec<str> { a.tab(a.focus).chosen() }
 
-/// Files were let go over `dest`: a folder, the shelf or the Recycle Bin.
+/// The user dropped files on `dest`: a folder, the shelf or the Recycle Bin.
 fn App.land(mut a: App, paths: [str], dest: str, moving: bool, mut c: ui.Cmds<Msg>) needs { Nat } {
     if dest == SHELF_PATH {
         a.shelve(paths)
@@ -111,7 +111,7 @@ fn App.land(mut a: App, paths: [str], dest: str, moving: bool, mut c: ui.Cmds<Ms
 }
 
 fn App.trash(mut a: App, move paths: Vec<str>, mut c: ui.Cmds<Msg>) {
-    // Nothing is deleted for good without a question first.
+    // The program always asks the user before a permanent delete.
     for q in paths {
         if a.has_bin(q) { continue }
         a.ask = .Erase { paths: move paths }
@@ -125,6 +125,6 @@ fn App.trash(mut a: App, move paths: Vec<str>, mut c: ui.Cmds<Msg>) {
 }
 
 fn App.trash_now(mut a: App, move paths: Vec<str>, mut c: ui.Cmds<Msg>) {
-    let label = a.f("Moving {} to the ${bin_name()}", [a.items(paths.len())])
+    let label = a.f("Move to the ${bin_name()} in progress: {}", [a.items(paths.len())])
     a.run(.Trash { paths: move paths }, label, mut c)
 }

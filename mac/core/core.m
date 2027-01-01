@@ -1,4 +1,4 @@
-// Text, errors, the window, and starting and ending the rest.
+// Text, errors, the window, and the start and the end of the other parts.
 #import "vein_mac.h"
 #include <errno.h>
 #include <stdlib.h>
@@ -44,7 +44,7 @@ uint32_t code_of(NSError *error) {
     }
 }
 
-// The view that Blood draws in, which takes the pointer and the keys.
+// The view that Blood draws in. It receives the events of the pointer and the keys.
 static NSView *drawing_view(NSWindow *window) {
     for (NSView *view in window.contentView.subviews)
         if ([NSStringFromClass(view.class) isEqualToString:@"UiMetalView"]) return view;

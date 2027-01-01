@@ -1,4 +1,4 @@
-/// Listing, parsing and extracting archives, against the system archive tool when there is one.
+/// Lists, parses and extracts archives, and compares the results with the system archive tool if there is one.
 namespace vein.archive_tests
 
 test "archive paths split, join, climb and read in crumbs" {
@@ -107,7 +107,7 @@ test "a zip can be browsed and unpacked, selected parts and all" {
             .Ok(es) => assert es.len() == 1 && es[0].name == "a file.txt" && es[0].size == 6
             .Err(_) => assert false
         }
-        // All of it, into a folder that is not there yet: undoable as one piece.
+        // Extract the full archive into a folder that does not exist. One undo removes all of it.
         let dest = vein.join(root, "out")
         let r = vein.run_job(.Extract { archive: zip.clone(), members: [], dest: dest.clone() })
         assert r.failures.is_empty()
@@ -115,18 +115,18 @@ test "a zip can be browsed and unpacked, selected parts and all" {
         assert read_it(vein.join(vein.join(dest, "sub"), "a file.txt")) == "a-file"
         assert r.done == 2
         assert r.steps.len() == 1
-        // Again into the same place: refused, and what is there is untouched.
+        // Extract to the same place again. Vein refuses, and the existing files do not change.
         std.sys.write_text(vein.join(dest, "top.txt"), "changed")?
         let again = vein.run_job(.Extract { archive: zip.clone(), members: [], dest: dest.clone() })
         assert again.failures.len() == 1
         assert read_it(vein.join(dest, "top.txt")) == "changed"
-        // One folder of it, chosen: only that folder arrives.
+        // Extract one selected folder. Only that folder arrives.
         let dest2 = vein.join(root, "out2")
         let part = vein.run_job(.Extract { archive: zip.clone(), members: ["sub"], dest: dest2.clone() })
         assert part.failures.is_empty()
         assert read_it(vein.join(vein.join(dest2, "sub"), "a file.txt")) == "a-file"
         assert !vein.exists(vein.join(dest2, "top.txt"))
-        // Undoing the first extraction takes the folder it made.
+        // The undo of the first extraction removes the folder that it made.
         let u = vein.run_job(.Undo { label: "extraction", steps: move r.steps })
         assert u.failures.is_empty()
         assert !vein.exists(dest)

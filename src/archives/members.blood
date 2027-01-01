@@ -1,15 +1,15 @@
-/// What an archive tool printed, read into members.
+/// Reads the output of an archive tool into members.
 namespace vein
 
 pub struct ArchiveMember {
-    /// The path inside the archive, with forward slashes and no leading `./`.
+    /// The path in the archive, with forward slashes and no leading `./`.
     pub name: str
     pub size: u64 = 0
     pub dir: bool = false
 }
 
-/// A member name made safe to show and to extract: no leading slash or drive, no `..` steps that
-/// would climb out of the folder it is extracted into.
+/// A member name that is safe to show and to extract. It has no leading slash and no drive. It has
+/// no `..` steps that go out of the destination folder.
 pub fn sanitize_member(raw: str) -> str {
     let s = raw.replace("\\", "/")
     let parts: Vec<str> = []
@@ -29,7 +29,7 @@ priv fn all_digits(s: str) -> bool {
     true
 }
 
-/// The tokens of `line` up to `count`, each with the index just past it.
+/// The first `count` tokens of `line`, each with the index immediately after it.
 priv fn first_tokens(line: str, count: u64) -> Vec<(str, u64)> {
     let out: Vec<(str, u64)> = []
     let at: u64 = 0
@@ -43,8 +43,8 @@ priv fn first_tokens(line: str, count: u64) -> Vec<(str, u64)> {
     out
 }
 
-/// One line of `bsdtar -tvf`: mode, links, owner, group, size, a three-word date, then the name,
-/// which may itself contain spaces. Some writers fold owner and group into one word.
+/// One line of `bsdtar -tvf`: mode, links, owner, group, size, a date of three words, then the name.
+/// The name can contain spaces. Some tools write the owner and the group as one word.
 priv fn verbose_member(line: str) -> Option<ArchiveMember> {
     let tokens = first_tokens(line, 8)
     if tokens.len() < 5 { return .None }
@@ -65,7 +65,7 @@ priv fn verbose_member(line: str) -> Option<ArchiveMember> {
     .Some(ArchiveMember { name: move name, size: num_or(tokens[size_at].0.clone()), dir: tokens[0].0.starts_with("d") || raw.ends_with("/") })
 }
 
-/// The members named by `bsdtar -tvf` output.
+/// The members in the output of `bsdtar -tvf`.
 pub fn parse_verbose(text: str) -> Vec<ArchiveMember> {
     let out: Vec<ArchiveMember> = []
     for line in text.split("\n") {
@@ -76,7 +76,7 @@ pub fn parse_verbose(text: str) -> Vec<ArchiveMember> {
     out
 }
 
-/// The members named by a plain one-name-per-line listing.
+/// The members in a plain listing with one name on each line.
 pub fn parse_names(text: str) -> Vec<ArchiveMember> {
     let out: Vec<ArchiveMember> = []
     for line in text.split("\n") {
@@ -89,8 +89,8 @@ pub fn parse_names(text: str) -> Vec<ArchiveMember> {
 
 priv fn strip_cr(line: str) -> str { if line.ends_with("\r") { line[0..line.len() - 1].clone() } else { line.clone() } }
 
-/// The members in `7z l -slt` output, where each file is a block of `Key = Value` lines. The first
-/// block describes the archive itself and has no Folder line, so it falls away.
+/// The members in the output of `7z l -slt`, where each file is a block of `Key = Value` lines. The
+/// first block describes the archive and has no Folder line. Thus, the function ignores it.
 pub fn parse_7z(text: str) -> Vec<ArchiveMember> {
     let out: Vec<ArchiveMember> = []
     let name: str = ""

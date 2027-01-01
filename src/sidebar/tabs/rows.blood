@@ -1,4 +1,4 @@
-/// The tabs, listed in the sidebar instead of above the lists.
+/// The tabs, in a list in the sidebar and not above the lists.
 namespace vein
 
 priv fn tab_rows(a: App, mut s: SideRows) {

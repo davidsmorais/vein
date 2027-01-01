@@ -34,7 +34,7 @@ priv fn footer(mut v: ui.View<Msg>, a: App, p: u64, width: f32) {
     let c = a.palette()
     let t = a.tab(p)
     let text = if t.at_home() { "" } else { a.items(t.shown.len()) }
-    // A search can hide selected files, and those are left alone, so they do not count.
+    // A search can hide selected files. Vein does not change hidden files, thus the count does not include them.
     let (picked, bytes, files): (u64, u64, bool) = (0, 0, false)
     for i in t.shown { if t.picked.contains(t.entries[i].path) {
         picked += 1
@@ -47,7 +47,7 @@ priv fn footer(mut v: ui.View<Msg>, a: App, p: u64, width: f32) {
         text = a.f("{}, {} selected", [text, "$picked"])
         if files { text = "$text (${size_text(bytes)})" }
     }
-    if t.finding { text = a.f(if is_home(t.path) { "{}, searching this computer..." } else { "{}, searching subfolders..." }, [text]) } else if t.capped { text = a.f("{}. Showing the first {} matches", [text, "$MAX_HITS"]) }
+    if t.finding { text = a.f(if is_home(t.path) { "{}, search of this computer in progress..." } else { "{}, search of the subfolders in progress..." }, [text]) } else if t.capped { text = a.f("{}. The list shows the first {} results", [text, "$MAX_HITS"]) }
     let style = v.style(ui.Style { bg: .Some(sheer(a, c.surface)) })
     v.row("foot",ui.Box { style, h: px(FOOT_H), align: .Center, pad: ui.Insets.xy(14.0, 0.0) }) { mut v => line(mut v, "t", text, width - 30.0, c.muted, face(12.0, false)) }
 }

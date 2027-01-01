@@ -1,8 +1,8 @@
-/// Compressed folders, browsed in place and extracted on request with an installed tool: `bsdtar`, `tar` or 7-Zip. Nothing here ever writes into an archive.
+/// Compressed folders. The user can browse them without extraction, or extract them with an installed tool: `bsdtar`, `tar` or 7-Zip. This code never writes into an archive.
 namespace vein
 
-/// The members as flat inner paths (7z with `-slt` reports files and folders the same way, so a
-/// folder is told by its Folder line alone; `parse_7z` keeps that in `dir` via the block flush).
+/// The members as flat inner paths. `7z` with `-slt` reports files and folders in the same way, and
+/// only the Folder line identifies a folder. `parse_7z` puts that value in `dir` when a block ends.
 pub fn list_members(file: str) -> Result<Vec<ArchiveMember>, u32> needs { std.sys.Process } {
     for prog in ["bsdtar", "tar", "7z"] {
         let args: Vec<str> = if prog == "7z" { ["l", "-slt", "--", file.clone()] } else { ["-tvf", file.clone()] }
@@ -19,8 +19,8 @@ pub fn list_members(file: str) -> Result<Vec<ArchiveMember>, u32> needs { std.sy
     .Err(ERR_ARCHIVE)
 }
 
-/// The top level of `inner` inside an archive: its own entries, with folders implied by the files
-/// under them when the archive has no folder entries of its own.
+/// The top level of `inner` in an archive: its own entries. If the archive has no folder entries, the
+/// paths of the files give the folders.
 pub fn children_of(members: [ArchiveMember], file: str, inner: str) -> Vec<Entry> {
     let out: Vec<Entry> = []
     let seen: Vec<str> = []
@@ -55,7 +55,7 @@ pub fn children_of(members: [ArchiveMember], file: str, inner: str) -> Vec<Entry
     out
 }
 
-/// The entries of one folder inside an archive, or the reason it could not be read.
+/// The entries of one folder in an archive, or the reason why the archive tool did not read it.
 pub fn read_archive_dir(path: str) -> Result<Vec<Entry>, u32> needs { std.sys.Process } {
     let .Some((file, inner)) = archive_split(path) else { return .Err(ERR_ARCHIVE) }
     match list_members(file) {
@@ -82,8 +82,9 @@ priv fn under(name: str, roots: [str]) -> bool {
     roots.is_empty()
 }
 
-/// Extracts `members` of `file` (all of it when `members` is empty) into `dest`, which is created
-/// when missing. Stops with nothing written when a file would land on one that is already there.
+/// Extracts `members` of `file` into `dest`. If `members` is empty, it extracts all of them. It
+/// creates `dest` if it is missing. If a file has the same path as an existing file, it stops and
+/// writes nothing.
 pub fn extract_archive(file: str, members: [str], dest: str, mut r: Report) needs { Nat, std.sys.Process } {
     let all = match list_members(file) {
         .Ok(got) => got
@@ -110,7 +111,7 @@ pub fn extract_archive(file: str, members: [str], dest: str, mut r: Report) need
         if !tops.contains(top.clone()) { tops.push(move top) }
     }
     if !roots.is_empty() && !matched {
-        r.failures.push("${base_name(file)}: Nothing in there matched.")
+        r.failures.push("${base_name(file)}: The compressed folder does not contain the selected files.")
         return
     }
     for root in roots.view_of() {
@@ -120,7 +121,7 @@ pub fn extract_archive(file: str, members: [str], dest: str, mut r: Report) need
     }
     for f in files.view_of() {
         if exists(join(dest, f.name)) {
-            r.failures.push("${f.name}: Something with that name is already in ${base_name(dest)}. Nothing was extracted.")
+            r.failures.push("${f.name}: ${base_name(dest)} already contains an item with that name. The extraction stopped.")
             return
         }
     }

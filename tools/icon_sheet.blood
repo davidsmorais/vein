@@ -1,4 +1,5 @@
-/// Writes every icon at three sizes to one PNG, and the app icon to another, for eyeballing the set.
+/// Writes all icons at three sizes to one PNG, and the app icon to a different PNG, for a visual check
+/// of the set.
 /// Run: `blood run vein.icon_sheet.main -- sheet.png app.png`
 namespace vein.icon_sheet
 

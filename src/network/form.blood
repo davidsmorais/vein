@@ -1,30 +1,30 @@
-/// The dialog that connects a folder of another computer: what is in it, and what happens to it.
+/// The dialog that connects a folder of another computer: its contents, and the results of its actions.
 namespace vein
 
 pub struct ConnectForm {
     pub kind: NetKind = .Share
     /// One for each `NetField`.
     pub fields: Vec<ui.TextField>
-    /// The drive letter to use, like `Z:`. Only Windows has them.
+    /// The drive letter to use, such as `Z:`. Only Windows has drive letters.
     pub letter: str = ""
     pub no_letter: bool = false
     /// Sign in with a key file and not with a password.
     pub by_key: bool = false
     pub remember: bool = false
     pub icon: DeviceIcon = .Network
-    /// The earlier connections are on show.
+    /// The dialog shows the earlier connections.
     pub history: bool = false
-    /// What went wrong the last time.
+    /// The error of the last attempt.
     pub error: str = ""
-    /// The server is being asked.
+    /// The program waits for an answer from the server.
     pub busy: bool = false
-    /// The keys of a server nobody has seen before. While there are any, the dialog asks about them.
+    /// The keys of a server that is new to this computer. While there are keys here, the dialog asks about them.
     pub stranger: str = ""
 }
 
 pub fn ConnectForm.value(f: ConnectForm, field: NetField) -> str { f.fields[field.index()].value.trim().clone() }
 
-/// The bit of `App.net_kinds` for a computer that can keep passwords, beside those of the kinds.
+/// The bit of `App.net_kinds` for a computer that can keep passwords. The other bits are for the kinds.
 pub const NET_KEEPS_PASSWORDS: u32 = 256
 
 /// The kinds that work on this computer.
@@ -37,12 +37,12 @@ fn App.act_on_network(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) -> 
         .Connect => {
             a.ask = .Connect(ConnectForm { fields: blank_fields() })
             a.look.state = .Off
-            // What is installed may have changed since the last time.
+            // The installed programs possibly changed after the last time.
             a.reqs.push(.NetKinds)
             c.focus(focus_net(.Server))
         }
         .Disconnect => {
-            // Windows lets go of no drive that a tab here still looks at.
+            // Windows does not disconnect a drive while a tab here uses it.
             a.leave_drive(about)
             a.reqs.push(.Disconnect { path: about.clone() })
         }
@@ -61,7 +61,7 @@ fn App.edit_form(mut a: App, change: |mut ConnectForm| -> ()) {
     }
 }
 
-/// Which kinds work and which drive letters are free is known now.
+/// The program now knows which kinds work and which drive letters are free.
 fn App.net_kinds_known(mut a: App, bits: u32, letters: [str], mut c: ui.Cmds<Msg>) {
     let field_was_missing = a.net_kinds_here().is_empty()
     a.net_kinds = bits
@@ -73,11 +73,11 @@ fn App.net_kinds_known(mut a: App, bits: u32, letters: [str], mut c: ui.Cmds<Msg
         if !here.contains(f.kind) { f.kind = here[0] }
         if !has_path(letters, f.letter) { f.letter = letter.clone() }
     }
-    // The focus asked for when the dialog opened had no field to go to.
+    // When the dialog opened, the field for the focus did not exist.
     if field_was_missing && a.ask is .Connect(_) { c.focus(focus_net(.Server)) }
 }
 
-/// `wanted` if no drive has it, or else the first free one.
+/// `wanted` if no drive has it. If a drive has it, the first free letter.
 fn App.letter_or_free(a: App, wanted: str) -> str {
     if has_path(a.free_letters, wanted) || a.free_letters.is_empty() { return wanted.clone() }
     a.free_letters[0].clone()
@@ -112,7 +112,7 @@ fn App.connect_with(mut a: App, kind: NetKind, mut c: ui.Cmds<Msg>) {
     c.focus(focus_net(.Server))
 }
 
-/// The address in the dialog. What a full address says itself wins over the other fields.
+/// The address in the dialog. The parts of a full address have priority over the other fields.
 priv fn ConnectForm.address(f: ConnectForm) -> NetAddress fails { BadAddress } {
     let at = read_address(f.kind, f.value(.Server))?
     if at.user.is_empty() { at.user = f.value(.User) }
@@ -122,7 +122,7 @@ priv fn ConnectForm.address(f: ConnectForm) -> NetAddress fails { BadAddress } {
     at
 }
 
-/// A folder as the server takes it: from its root with SSH, and from the top of what it offers with the others.
+/// A folder in the form for the server: from its root with SSH, and from the top of its shared folders with the others.
 priv fn folder_of(kind: NetKind, typed: str) -> str fails { BadAddress } {
     let folder = typed.replace("\\", "/")
     if folder.contains("\"") { fail BadAddress.Odd }
@@ -131,7 +131,7 @@ priv fn folder_of(kind: NetKind, typed: str) -> str fails { BadAddress } {
     if kind is .Ssh && !typed.is_empty() { "/$folder" } else { folder }
 }
 
-/// Asks the server, with what is in the dialog. After a question about its keys this is the yes.
+/// Asks the server, with the data of the dialog. After a question about its keys, this call is the approval.
 fn App.connect_go(mut a: App) {
     let .Connect(form) = a.ask else { return }
     if form.busy || a.net_kinds_here().is_empty() { return }
@@ -181,7 +181,7 @@ fn App.connect_answered(mut a: App, move ask: NetAsk, move answer: NetAnswer, mu
     }
 }
 
-/// The dialog of Windows has connected `path`, or nothing if the user gave up.
+/// The Windows dialog connected `path`. It is empty if the user canceled.
 fn App.system_connected(mut a: App, path: str, mut c: ui.Cmds<Msg>) {
     a.reqs.push(.Drives)
     if !path.is_empty() && a.ask is .Connect(_) { a.show_connected(path, mut c) }
@@ -196,7 +196,7 @@ priv fn App.show_connected(mut a: App, path: str, mut c: ui.Cmds<Msg>) {
 fn App.disconnected(mut a: App, path: str, error: u32, mut c: ui.Cmds<Msg>) {
     if error == ERR_CANCELLED { return }
     if error != 0 {
-        a.say(a.f("Couldn't disconnect {}: {}", [path.clone(), a.net_error(error, "")]), true, mut c)
+        a.say(a.f("Cannot disconnect {}: {}", [path.clone(), a.net_error(error, "")]), true, mut c)
         return
     }
     a.set_device_icon(path, .None)
@@ -204,7 +204,7 @@ fn App.disconnected(mut a: App, path: str, error: u32, mut c: ui.Cmds<Msg>) {
     a.say(a.f("Disconnected {}", [path.clone()]), false, mut c)
 }
 
-/// No tab can stay on a drive that goes.
+/// No tab can stay on a drive that disconnects.
 priv fn App.leave_drive(mut a: App, root: str) {
     for p in 0..a.panes.len() {
         for i in 0..a.panes[p].tabs.len() { if is_within(a.panes[p].tabs[i].path, root) { a.panes[p].tabs[i].path = a.first_place() } }

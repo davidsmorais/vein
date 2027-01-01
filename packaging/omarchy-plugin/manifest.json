@@ -5,7 +5,7 @@
   "version": "0.3.0",
   "author": "David Morais",
   "license": "MIT",
-  "description": "Open folders in Omavein, the blood-themed file explorer for Omarchy, from the bar. The widget is a thin launcher — the explorer itself is the separate omavein binary.",
+  "description": "Open folders in Omavein from the bar. Omavein is a file explorer with a blood theme for Omarchy. This widget only starts Omavein. Install the omavein program separately.",
   "kinds": [
     "bar-widget"
   ],
@@ -15,7 +15,7 @@
   },
   "barWidget": {
     "displayName": "Omavein",
-    "description": "Open your places in the Omavein file explorer",
+    "description": "Open your folders in the Omavein file explorer",
     "category": "System",
     "aliases": [
       "omavein",

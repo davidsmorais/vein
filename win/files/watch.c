@@ -1,4 +1,4 @@
-// A thread that notices when a folder on show changes.
+// A thread that detects changes in a folder that a window shows.
 #include "../core/vein_win.h"
 #include <ole2.h>
 #include <shellapi.h>
@@ -9,7 +9,7 @@
 #include <string.h>
 
 #define WATCH_SLOTS 2
-#define DRIVES_EVERY_MS 2000 // how often to look whether a drive came or went
+#define DRIVES_EVERY_MS 2000 // the time between two looks for new or removed drives
 
 static HANDLE g_watch_thread, g_watch_ctl;
 static SRWLOCK g_watch_lock = SRWLOCK_INIT;
@@ -29,7 +29,7 @@ static DWORD WINAPI watch_main(LPVOID arg) {
         for (int i = 0; i < WATCH_SLOTS; i++)
             if (dirs[i] != INVALID_HANDLE_VALUE) { slot_of[n] = i; waits[n++] = dirs[i]; }
         DWORD r = WaitForMultipleObjects(n, waits, FALSE, DRIVES_EVERY_MS);
-        // No message tells of every kind: those of servers come and go in silence.
+        // Windows does not send a message for all types of drive. Server drives connect and disconnect without one.
         DWORD now = GetLogicalDrives();
         if (now != drives) { drives = now; watch_hit(WATCH_DRIVES); }
         if (r == WAIT_TIMEOUT) continue;
@@ -53,7 +53,7 @@ static DWORD WINAPI watch_main(LPVOID arg) {
             }
         } else if (r > WAIT_OBJECT_0 && r < WAIT_OBJECT_0 + n) {
             int slot = slot_of[r - WAIT_OBJECT_0];
-            Sleep(150); // let a burst of changes settle into one refresh
+            Sleep(150); // let a group of fast changes cause only one refresh
             if (!FindNextChangeNotification(dirs[slot])) {
                 FindCloseChangeNotification(dirs[slot]);
                 dirs[slot] = INVALID_HANDLE_VALUE;
@@ -65,7 +65,7 @@ static DWORD WINAPI watch_main(LPVOID arg) {
     }
 }
 
-// An empty path stops watching that slot.
+// An empty path stops the watch of that slot.
 void vein_watch(uint32_t slot, const uint8_t *path, size_t n) {
     if (slot >= WATCH_SLOTS || !g_watch_ctl) return;
     wchar_t *w = n ? widen_path(path, n) : NULL;

@@ -1,10 +1,11 @@
-/// Comparing versions and installing a newer one.
+/// To compare versions and install a newer one.
 namespace vein
 
 pub const REPO_URL: str = "https://github.com/davidsmorais/vein"
 
-/// Whether version `a` comes after `b`, number by number. Anything that isn't one never does.
-/// `v1.2.3` is `1.2.3`, and `1.2.3-alpha.1` comes before it.
+/// Returns true if version `a` comes after `b`, number by number. Text that is not a version
+/// never does.
+/// `v1.2.3` is the same as `1.2.3`, and `1.2.3-alpha.1` comes before it.
 pub fn newer(a: str, b: str) -> bool {
     let (a_core, a_pre) = version_parts(a)
     let (b_core, b_pre) = version_parts(b)
@@ -19,14 +20,14 @@ pub fn newer(a: str, b: str) -> bool {
     natural(a_pre, b_pre) is .Greater
 }
 
-/// `v1.2.3-alpha.1` as `1.2.3` and `alpha.1`. The second is empty in a finished version.
+/// `v1.2.3-alpha.1` as `1.2.3` and `alpha.1`. The second part is empty in a final version.
 priv fn version_parts(s: str) -> (str, str) {
     let from: u64 = if s.starts_with("v") { 1 } else { 0 }
     let at = s.find("-") ?? s.len()
     (s[from..at].clone(), if at < s.len() { s[at + 1..].clone() } else { "" })
 }
 
-/// `1.2.3` as its numbers, or nothing when it is not one.
+/// `1.2.3` as its numbers, or nothing if the text is not a version.
 priv fn version_numbers(s: str) -> Vec<u64> {
     let out: Vec<u64> = []
     let n: u64 = 0

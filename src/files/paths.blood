@@ -1,13 +1,13 @@
-/// Path helpers. They go by the path itself, so Windows paths and those of Linux and macOS work on any system.
+/// Path helpers. They examine only the path. Thus, paths of Windows, Linux and macOS work on all systems.
 namespace vein
 
-/// Whether `p` is written the Windows way: `C:\a` or `\\server\share`. The functions below go by the
-/// path itself, so both kinds work, and can be tested, on either system.
+/// True if `p` has the Windows form: `C:\a` or `\\server\share`. The functions below examine only the
+/// path. Thus, both forms work on all systems, and tests can use both.
 pub fn is_drive_path(p: str) -> bool { p.starts_with("\\\\") || (p.len() >= 2 && p.byte(1) == ':' && (p.len() == 2 || p.byte(2) == '\\' || p.byte(2) == '/')) }
 
 priv fn slash_of(p: str) -> str { if is_drive_path(p) { "\\" } else { "/" } }
 
-/// `C:\a` + `b`, or `/a` + `b`; a root keeps its single slash.
+/// `C:\a` + `b`, or `/a` + `b`. A root keeps its one slash.
 pub fn join(dir: str, name: str) -> str {
     if archive_split(dir) is .Some((file, inner)) {
         return archive_join(file, if inner.is_empty() { name.clone() } else { "$inner/$name" })
@@ -18,7 +18,7 @@ pub fn join(dir: str, name: str) -> str {
 
 pub fn is_root(p: str) -> bool { p == "/" || (p.len() <= 3 && is_drive_path(p) && !p.starts_with("\\\\")) }
 
-/// The folder holding `p`; `.None` at `/`, at a drive root and at `\\server\share`.
+/// The folder that contains `p`. It is `.None` at `/`, at a drive root and at `\\server\share`.
 pub fn parent(p: str) -> Option<str> {
     if archive_split(p) is .Some((file, inner)) {
         if inner.is_empty() { return parent(file) }
@@ -64,8 +64,8 @@ pub fn base_name(p: str) -> str {
     p.clone()
 }
 
-/// Turns typed text into a path: trims quotes and trailing slashes, takes either kind of slash, and
-/// completes `C:`.
+/// Changes typed text into a path. It removes quotes and trailing slashes, accepts the two kinds of
+/// slash, and completes `C:`.
 pub fn tidy_path(typed: str) -> str {
     let s = typed.trim().replace("\"", "")
     if std.os.windows() || is_drive_path(s) {
@@ -79,11 +79,11 @@ pub fn tidy_path(typed: str) -> str {
     s
 }
 
-/// Each step of a path as (label, full path), outermost first.
+/// Each step of a path as (label, full path). The outermost step is first.
 pub fn crumbs(p: str) -> Vec<(str, str)> {
     if archive_split(p) is .Some((file, inner)) {
         let out = crumbs(file)
-        // The archive file's own crumb opens the archive, not the file.
+        // The crumb of the archive file opens the archive, not the file.
         out[out.len() - 1] = (out[out.len() - 1].0.clone(), archive_root(file))
         let at: u64 = 0
         while at < inner.len() {
@@ -107,17 +107,17 @@ pub fn crumbs(p: str) -> Vec<(str, str)> {
     out
 }
 
-/// Case matters on Linux and not on Windows.
+/// Case is important on Linux but not on Windows.
 pub fn same_path(a: str, b: str) -> bool { if is_drive_path(a) { std.text.eq_fold(a, b) } else { a == b } }
 
-/// The same for every way of writing one path, to look it up among many.
+/// One key for all forms of the same path, to find it quickly among many.
 pub fn path_key(p: str) -> str {
-    // The top of a compressed folder is the file itself.
+    // The top of a compressed folder is the same as the file.
     let plain = if archive_split(p) is .Some((file, inner)) && inner.is_empty() { file } else { p.clone() }
     if is_drive_path(plain) { std.text.lower(plain) } else { plain }
 }
 
-/// Whether any of `paths` is one of `dirs` or sits somewhere below one. Quick with many of both.
+/// True if one of `paths` is one of `dirs` or is below one. It is quick when the two lists are long.
 pub fn any_within(paths: [str], dirs: [str]) -> bool {
     let known: Set<str> = Set.new()
     for d in dirs { let _ = known.insert(path_key(d)) }
@@ -126,7 +126,7 @@ pub fn any_within(paths: [str], dirs: [str]) -> bool {
         if known.contains(path_key(p)) { return true }
         let holder = parent(p) ?? ""
         let up = holder.clone()
-        // Files of one folder come together, and the way up from it was walked for the first.
+        // Files of one folder come together. The loop examined the path above that folder for the first file.
         while !up.is_empty() && up != walked {
             if known.contains(path_key(up)) { return true }
             up = parent(up) ?? ""
@@ -136,7 +136,7 @@ pub fn any_within(paths: [str], dirs: [str]) -> bool {
     false
 }
 
-/// Whether `p` is `dir` or sits somewhere below it.
+/// True if `p` is `dir` or is below it.
 pub fn is_within(p: str, dir: str) -> bool {
     if same_path(p, dir) { return true }
     if archive_split(p) is .Some((file, inner)) {

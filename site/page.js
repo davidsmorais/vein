@@ -2,7 +2,7 @@
   const { Field, chance, paint, wordField, loop, redraw, reveal, copyButtons, still } = Blood;
   const root = document.documentElement, $ = s => document.querySelector(s);
 
-  // The logo, straight from the README, dithered. A wave runs down it and its drips let go.
+  // The dithered logo, directly from the README. A wave moves down it, and drops fall from its drips.
   const hero = $("[data-logo]"), LW = 128, LH = 150;
   const TIPS = [[30, 114], [55, 105], [82, 118], [107, 106]];
   const logo = new Image();
@@ -30,7 +30,7 @@
   };
   logo.src = hero.dataset.logo;
 
-  // The folder tree as a vein. Scrolling pushes the blood down it, and each heading gets a branch.
+  // The folder tree as a vein. The scroll position moves the blood down the vein, and each heading gets a branch.
   const tree = $(".tree"), vessel = $(".vessel");
   let cells = [], W = 0, H = 0, front = 0;
   const grow = () => {
@@ -63,7 +63,7 @@
         stamp(x, y, (small ? 1.5 : 3.2) * (1 - t * 0.55), from + t * 40);
       }
       if (small) return;
-      for (let k = 0; k < 7; k++) { // capillaries off the trunk
+      for (let k = 0; k < 7; k++) { // capillaries from the trunk
         let y = to + 26 + k * 34 + chance(n + 3, k) * 20, x = mid(y), side = k % 2 ? 1 : -1;
         if (y > end - 10) break;
         for (let i = 0, y0 = y; i < 22 + chance(n + 5, k) * 16; i++) {
@@ -91,13 +91,13 @@
   loop(vessel, flow, 12);
   new ResizeObserver(() => { grow(); flow(0); }).observe(tree);
 
-  // Kinky has to be there before its letters can be turned into blood.
+  // The Kinky font must load before the code can change its letters into blood.
   document.fonts.load("700 100px Kinky", "VEIN").then(() => {
     const c = $("[data-word]"), draw = wordField(c.dataset.word, 220, 124);
     loop(c, frame => paint(c, draw(frame)));
   });
 
-  // Themes and accents, with the values the app uses.
+  // Themes and accents, with the values that the app uses.
   const THEMES = {
     dark: { bg: "#140a0c", surface: "#1d0f12", raised: "#2a1418", text: "#f3e3e1", muted: "#a98a88", accent: "#d4213d", hover: "#ec3a55", link: "#ff6b7e", dried: "#7a1022", fresh: "#ff4258" },
     darker: { bg: "#040102", surface: "#090304", raised: "#140709", text: "#eadad8", muted: "#967b7b", accent: "#c01a35", hover: "#dc3049", link: "#ff6b7e", dried: "#5f0c1a", fresh: "#f03a50" },
@@ -126,7 +126,7 @@
       p.accent = ACCENTS[accent];
     }
     p.blood = p.accent;
-    p.on = 1.05 / (light(p.accent) + 0.05) < 4.5 ? "#140a0c" : "#ffffff"; // white only where it reads
+    p.on = 1.05 / (light(p.accent) + 0.05) < 4.5 ? "#140a0c" : "#ffffff"; // white only where the user can read it
     for (const k in p) root.style.setProperty("--" + k, p[k]);
     root.style.colorScheme = theme === "light" ? "light" : "dark";
     $("#accent-name").textContent = accent;

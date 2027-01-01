@@ -1,7 +1,7 @@
-/// Where a drive is, and the pictures a drive can be shown with.
+/// The location of a drive, and the pictures that can show a drive.
 namespace vein
 
-/// In step with the drive kinds of win/core/vein_win.h and posix/posix.h.
+/// The values agree with the drive kinds in win/core/vein_win.h and posix/posix.h.
 @derive(Copy, Eq)
 pub enum DriveKind { Internal, External, Network }
 
@@ -24,7 +24,7 @@ pub fn DriveKind.name(k: DriveKind) -> str {
     }
 }
 
-/// The name of the group on the Home page, where nothing else says that they are drives.
+/// The name of the group on the Home page, where no other text says that they are drives.
 pub fn DriveKind.title(k: DriveKind) -> str {
     match k {
         .Internal => "Internal drives"
@@ -33,7 +33,7 @@ pub fn DriveKind.title(k: DriveKind) -> str {
     }
 }
 
-/// The picture a drive has until the user chooses another one.
+/// The picture of a drive until the user selects a different one.
 pub fn DriveKind.icon(k: DriveKind) -> DeviceIcon {
     match k {
         .Internal => .Disk
@@ -57,7 +57,7 @@ pub fn DeviceIcon.index(d: DeviceIcon) -> u64 {
     0
 }
 
-/// The name in the window, and the one saved.
+/// The name that the window shows and that the settings save.
 pub fn DeviceIcon.name(d: DeviceIcon) -> str {
     match d {
         .Disk => "Disk"

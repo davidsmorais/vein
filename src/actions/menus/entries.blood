@@ -1,15 +1,15 @@
-/// The pieces every menu is made of.
+/// The parts that all menus use.
 namespace vein
 
-/// An entry for `cmd`, with the keys and the symbol that command always has.
+/// An entry for `cmd`, with the keys and the symbol that the command always has.
 fn App.entry(a: App, label: str, cmd: Cmd) -> MenuItem { a.entry_if(true, label, cmd) }
 
-/// The same, greyed out unless `on`.
+/// The same entry, but gray unless `on`.
 fn App.entry_if(a: App, on: bool, label: str, cmd: Cmd) -> MenuItem {
     .Do(Act { label: a.t(label), deed: .Do(cmd), keys: a.keys(cmd), glyph: a.cmd_glyph(cmd), on })
 }
 
-/// One of several that exclude each other.
+/// One of a group of entries where only one can be active.
 fn App.choice(a: App, ticked: bool, label: str, cmd: Cmd) -> MenuItem {
     .Do(Act { label: a.t(label), deed: .Do(cmd), keys: a.keys(cmd), glyph: a.cmd_glyph(cmd), ticked })
 }

@@ -1,4 +1,4 @@
-/// Which icons the window needs now: those of the files on show that were not asked for yet.
+/// The icons that the window must get now: those of the visible files for which it did not ask before.
 namespace vein
 
 fn App.ask_for_icons(mut a: App) {
@@ -16,7 +16,7 @@ fn App.ask_for_icons(mut a: App) {
     if !wanted.is_empty() { a.reqs.push(.Icons { wanted: move wanted }) }
 }
 
-/// The files of the list itself.
+/// The files of the list.
 priv fn App.want_listed(a: App, p: u64, mut wanted: Vec<IconAsk>) {
     let t = a.tab(p)
     let (first, end) = t.entries_on_show(a.list_rect(p))
@@ -24,7 +24,7 @@ priv fn App.want_listed(a: App, p: u64, mut wanted: Vec<IconAsk>) {
     for ix in first..end { a.want_entry(t.at(ix), px, mut wanted) }
 }
 
-/// The files of the columns beside the list.
+/// The files of the columns adjacent to the list.
 priv fn App.want_beside(a: App, p: u64, mut wanted: Vec<IconAsk>) {
     for k in a.side_columns(p) {
         let entries = a.column_entries(k.dir)
@@ -35,7 +35,7 @@ priv fn App.want_beside(a: App, p: u64, mut wanted: Vec<IconAsk>) {
     }
 }
 
-/// The file the details are about.
+/// The file that the details panel shows.
 priv fn App.want_inspected(a: App, mut wanted: Vec<IconAsk>) {
     if a.inspector_w() == 0.0 { return }
     let .One { ix } = a.inspected_subject() else { return }
@@ -68,7 +68,7 @@ priv fn App.want_icon(a: App, path: str, px: u64, mut wanted: Vec<IconAsk>) {
     a.want(IconAsk { key: icon_key(path, px), path: path.clone(), px, of: if has_own_icon(ext) && !is_archive_path(path) { .Itself } else { .Type } }, mut wanted)
 }
 
-/// Asks for each icon once.
+/// Asks for each icon one time.
 priv fn App.want(a: App, move ask: IconAsk, mut wanted: Vec<IconAsk>) {
     if a.programs.asked.contains(ask.key) { return }
     for k in wanted { if k.key == ask.key { return } }

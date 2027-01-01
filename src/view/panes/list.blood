@@ -44,7 +44,7 @@ priv fn listing(mut v: ui.View<Msg>, a: App, p: u64) needs { std.sys.Clock } {
 }
 
 priv fn empty_note(mut v: ui.View<Msg>, a: App, t: Tab) {
-    let text = if t.loading { "Loading..." } else if t.error != 0 { error_text(t.error) } else if t.finding { if is_home(t.path) { "Searching this computer..." } else { "Searching below this folder..." } } else if t.searching() { a.f("Nothing matches \"{}\"", [t.needle.clone()]) } else { "This folder is empty" }
+    let text = if t.loading { "Please wait..." } else if t.error != 0 { error_text(t.error) } else if t.finding { if is_home(t.path) { "Search of this computer in progress..." } else { "Search of this folder in progress..." } } else if t.searching() { a.f("No results for \"{}\"", [t.needle.clone()]) } else { "This folder is empty" }
     let style = ink(mut v, a.palette().muted, face(14.0, false))
     v.col("empty", ui.Box { w: .Fill, h: .Fill, align: .Center, pad: ui.Insets { top: 60.0 } }) { mut v => v.text("t", a.t(text), style) }
 }

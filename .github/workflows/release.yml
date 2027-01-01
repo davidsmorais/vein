@@ -2,7 +2,7 @@ name: Release
 
 run-name: Release ${{ inputs.tag || github.ref_name }}
 
-# Started by tools/deploy.ps1 for any tag, or by pushing a tag that starts with v.
+# tools/deploy.ps1 starts this workflow for any tag. The push of a tag that starts with v also starts it.
 on:
   push:
     tags: ["v*"]
@@ -35,8 +35,8 @@ jobs:
           ref: refs/tags/${{ env.TAG }}
           fetch-depth: 0
 
-      # A fork tries its own pre-releases from any branch.
-      - name: Check the tag is on main
+      # A fork can try its own pre-releases from any branch.
+      - name: Make sure that the tag is on main
         if: ${{ !github.event.repository.fork }}
         run: |
           git merge-base --is-ancestor HEAD origin/main
@@ -72,7 +72,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           IS_FORK: ${{ github.event.repository.fork }}
         run: |
-          # The program comes from the tag. The changelog comes from main, so later fixes to it are published.
+          # The program comes from the tag. The changelog comes from main, so that the release includes later corrections to it.
           if ($env:IS_FORK -ne 'true') { git checkout origin/main -- CHANGELOG.md }
 
           $version = $env:TAG -replace '^v'
@@ -81,13 +81,13 @@ jobs:
             elseif ($inSection) { $line }
           }
           if (-not "$notes".Trim()) {
-            Write-Error "CHANGELOG.md on main has no entry for $version."
+            Write-Error "CHANGELOG.md on main does not contain an entry for $version."
             exit 1
           }
           $notes | Set-Content build/notes.md
 
           $assets = "build/VeinExplorer.exe", "build/VeinExplorer-$version-setup.exe", "build/SHA256SUMS.txt", "CHANGELOG.md"
-          # A version like 1.2.0-alpha.1 is a pre-release, so that nobody is offered it as the latest.
+          # A version such as 1.2.0-alpha.1 is a pre-release, so that GitHub does not offer it as the latest version.
           [string[]]$kind = if ($version.Contains("-")) { "--prerelease" } else { @() }
           gh release view $env:TAG *> $null
           if ($LASTEXITCODE -eq 0) {

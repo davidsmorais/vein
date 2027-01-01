@@ -1,7 +1,7 @@
 /// The file types a program offers.
 namespace vein
 
-/// A tab's `only` when nothing but folders is shown.
+/// The `only` value of a tab that shows only folders.
 pub const JUST_FOLDERS: str = "/"
 
 /// One of the file types a program offers, such as `Images` with `*.png;*.jpg`.
@@ -10,15 +10,15 @@ pub struct Filter {
     pub spec: str
 }
 
-/// The kinds of file on show, as a tab's `only`.
+/// The kinds of file that the picker shows, as the `only` value of a tab.
 pub fn Pick.only(k: Pick) -> str { if k.folders { JUST_FOLDERS } else if k.filters.is_empty() { "" } else { k.filters[k.filter].spec.clone() } }
 
-/// Whether `name` fits a pattern with `*` and `?`, ignoring case.
+/// Returns true if `name` agrees with a pattern that contains `*` and `?`. Ignores uppercase and lowercase.
 pub fn fits(name: str, pattern: str) -> bool {
     let n = std.text.lower(name)
     let p = std.text.lower(pattern)
     let (i, j): (u64, u64) = (0, 0)
-    // Where the last star was, and how much of the name it has swallowed.
+    // The position of the last star, and how much of the name it covers.
     let star: Option<u64> = .None
     let mark: u64 = 0
     while i < n.len() {
@@ -39,19 +39,19 @@ pub fn fits(name: str, pattern: str) -> bool {
     j == p.len()
 }
 
-/// Whether a tab limited to `only` shows this entry. Folders always stay, to walk through.
+/// Returns true if a tab with the limit `only` shows this entry. Folders always stay, because the user goes through them.
 pub fn shows(e: Entry, only: str) -> bool {
     if only.is_empty() || e.is_dir() { return true }
     if only == JUST_FOLDERS { return false }
     for part in only.split(";") {
         let p = part.trim()
-        // Windows takes `*.*` to mean every file, with a dot or without.
+        // In Windows, `*.*` means every file, with a dot or without a dot.
         if p == "*.*" || (!p.is_empty() && fits(e.name, p)) { return true }
     }
     false
 }
 
-/// The extension a pattern like `*.png;*.jpg` starts with, dot included, or empty for `*.*`.
+/// The first extension of a pattern such as `*.png;*.jpg`, with its dot. Empty for `*.*`.
 priv fn first_ext(spec: str) -> str {
     for part in spec.split(";") {
         let p = part.trim()
@@ -67,10 +67,10 @@ priv fn fits_any(name: str, spec: str) -> bool {
     false
 }
 
-/// `name` with the extension it should be saved under. Only programs that gave one want it added.
+/// `name` with the extension for the saved file. Adds one only if the program gave an extension.
 pub fn Pick.full_name(k: Pick, name: str) -> str {
     if k.ext.is_empty() { return name.clone() }
-    // `v1.2` has no real extension; `cat.png` has one, even when another type is chosen.
+    // `v1.2` has no real extension. `cat.png` has one, although the user chose a different type.
     if kind_of(name) != .File { return name.clone() }
     for f in k.filters { if fits_any(name, f.spec) { return name.clone() } }
     let own = if k.filters.is_empty() { "" } else { first_ext(k.filters[k.filter].spec) }
@@ -81,7 +81,7 @@ pub fn Pick.full_name(k: Pick, name: str) -> str {
 fn App.show_filters(mut a: App) {
     let items: Vec<MenuItem> = []
     if a.pick is .Some(k) { for i in 0..k.filters.len() { items.push(.Do(Act { label: k.filters[i].name.clone(), deed: .Do(.PickFilter { ix: i }), ticked: k.filter == i })) } }
-    // `show_menu` moves it up until all of it fits, which is right above the file types.
+    // `show_menu` moves the menu up until all of it fits, which is immediately above the file types.
     a.show_menu(move items, a.w, a.h - PICK_H + 6.0 - 40.0)
 }
 
@@ -90,7 +90,7 @@ fn App.set_filter(mut a: App, ix: u64) {
         if ix >= k.filters.len() { return }
         let old = k.filters[k.filter].spec.clone()
         k.filter = ix
-        // `cat.png` becomes `cat.jpg` along with the file type.
+        // `cat.png` becomes `cat.jpg` when the file type changes.
         let e = first_ext(k.filters[ix].spec)
         if !k.save || e.is_empty() || !fits_any(k.field.value, old) || fits_any(k.field.value, k.filters[ix].spec) { return }
         let (stem, _) = split_name(k.field.value, false)

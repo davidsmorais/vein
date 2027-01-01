@@ -1,4 +1,4 @@
-// Running the programs that connections are made with, without a window of their own.
+// Runs the programs that make the connections, without a window of their own.
 #include "network.h"
 
 static HANDLE nothing(DWORD access) {
@@ -6,7 +6,7 @@ static HANDLE nothing(DWORD access) {
     return CreateFileW(L"NUL", access, FILE_SHARE_READ | FILE_SHARE_WRITE, &shared, OPEN_EXISTING, 0, NULL);
 }
 
-// A pipe whose end for the other program is the only one it gets.
+// A pipe. The other program gets only its own end.
 static bool pipe_to_child(HANDLE *read, HANDLE *write, HANDLE *ours) {
     SECURITY_ATTRIBUTES shared = {sizeof shared, NULL, TRUE};
     return CreatePipe(read, write, &shared, 0) && SetHandleInformation(*ours, HANDLE_FLAG_INHERIT, 0);
@@ -20,7 +20,7 @@ static size_t read_all(HANDLE from, char *out, size_t cap) {
     return len;
 }
 
-// Runs a program to its end with `input` to read, and keeps the start of what it prints.
+// Runs a program to its end, with `input` as its input, and keeps the first part of its output.
 bool child_run(wchar_t *command, const char *input, char *out, size_t cap, DWORD *code) {
     HANDLE in_read = NULL, in_write = NULL, out_read = NULL, out_write = NULL;
     PROCESS_INFORMATION child = {0};
@@ -30,7 +30,7 @@ bool child_run(wchar_t *command, const char *input, char *out, size_t cap, DWORD
         STARTUPINFOW how = {.cb = sizeof how, .dwFlags = STARTF_USESTDHANDLES, .hStdInput = in_read, .hStdOutput = out_write, .hStdError = quiet};
         ok = CreateProcessW(NULL, command, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &how, &child);
     }
-    // Reading would never end while this side holds an end that can still write.
+    // The read would never end if this process kept an end of the pipe that can still write.
     if (in_read) CloseHandle(in_read);
     if (out_write) CloseHandle(out_write);
     CloseHandle(quiet);
@@ -48,7 +48,7 @@ bool child_run(wchar_t *command, const char *input, char *out, size_t cap, DWORD
     return ok;
 }
 
-// Starts a program that stays when this one ends. NULL if it doesn't start.
+// Starts a program that continues after this one ends. Returns NULL if it does not start.
 HANDLE child_start(wchar_t *command, wchar_t *environment, DWORD *pid) {
     STARTUPINFOW how = {.cb = sizeof how};
     PROCESS_INFORMATION child;

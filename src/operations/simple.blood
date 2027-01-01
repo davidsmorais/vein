@@ -1,11 +1,11 @@
-/// Deleting, renaming and creating.
+/// Deletes, renames and creates items.
 namespace vein
 
 priv fn delete_all(paths: [str], permanent: bool, mut r: Report) needs { Nat } {
     if permanent { erase_all(paths, mut r) } else { bin_all(paths, mut r) }
 }
 
-/// Recycles in one step what can go that way, and lets the system do the rest.
+/// Moves the possible items to the Recycle Bin in one step. The system does the others.
 priv fn bin_all(paths: [str], mut r: Report) needs { Nat } {
     let done = unpack_paths(take_blob(Nat.bin_put(pack_paths(paths))), 0)
     for i in 0..done.len() / 2 { r.steps.push(.Binned { from: done[2 * i].clone(), kept: done[2 * i + 1].clone() }) }
@@ -31,13 +31,13 @@ priv fn system_delete(paths: [str], permanent: bool, mut r: Report) needs { Nat 
         r.done += paths.len()
         return
     }
-    // The batch stops at its first problem, so count what actually went.
+    // The batch stops at its first error. Thus, count the items that are not there now.
     let left = [p.clone() for p in paths if exists(p)]
     r.done += paths.len() - left.len()
     if !left.is_empty() { r.fail_with(left[0], code) }
 }
 
-/// Puts `kept` from the Recycle Bin back at `from`, beside anything that has taken its name.
+/// Moves `kept` from the Recycle Bin to `from`. If a different item has that name now, it gets a free name adjacent to it.
 priv fn unbin(kept: str, from: str, mut r: Report) needs { Nat } {
     let dir = parent(from) ?? from
     make_dirs(dir)
@@ -68,7 +68,7 @@ priv fn make_dirs(dir: str) needs { Nat } {
     let _ = Nat.mkdir(dir)
 }
 
-/// Renames in place. The case of a name can change, but never onto another item.
+/// Renames in the same folder. The case of a name can change, but the item never replaces another item.
 pub fn rename(path: str, name: str) -> Result<Step, str> needs { Nat } {
     if name_problem(name) is .Some(why) { return .Err(why.clone()) }
     let dst = join(parent(path) ?? "", name.trim())

@@ -1,10 +1,10 @@
-/// The keys of macOS, where they differ from those of the other systems.
+/// The keys of macOS, if they are different from those of the other systems.
 namespace vein
 
 /// The signs that macOS writes before a key, in the order it writes them.
 const SIGNS: [(str, str); 3] = [("Alt", "⌥"), ("Shift", "⇧"), ("Ctrl", "⌘")]
 
-/// The keys of a command on macOS. Those of its own are bound in `mac_bindings`.
+/// The keys of a command on macOS. `mac_bindings` binds the keys that only macOS has.
 fn mac_keys(c: Cmd) -> str {
     match c {
         .Open => "Ctrl+O"
@@ -22,7 +22,7 @@ fn mac_keys(c: Cmd) -> str {
     }
 }
 
-/// The same the way menus of macOS write them: `⇧⌘N`.
+/// The same keys, as macOS menus write them: `⇧⌘N`.
 pub fn mac_keys_text(c: Cmd) -> str { mac_signs(mac_keys(c)) }
 
 pub fn mac_signs(keys: str) -> str {

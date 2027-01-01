@@ -1,4 +1,4 @@
-// The icon Windows shows for a file: that of the program it opens with, or its own.
+// The icon that Windows shows for a file: the icon of the program that opens it, or its own icon.
 #include "../core/vein_win.h"
 #include <ole2.h>
 #include <commctrl.h>
@@ -7,18 +7,18 @@
 #include <shlobj.h>
 #include <stdlib.h>
 
-// The largest list of icons pads smaller ones: they sit in this corner of an empty square.
+// The list with the largest icons pads smaller icons. They are in this corner of an empty square.
 #define PADDED 48
 
-// Where the icon is in the lists of the system, or -1. Without `own` only the name is looked at, so
-// the file is not touched and need not exist.
+// The position of the icon in the system lists, or -1. Without `own`, the function reads only the
+// name. Thus, it does not touch the file, and the file can be absent.
 static int icon_index(const wchar_t *path, bool own) {
     SHFILEINFOW info = {0};
     UINT how = SHGFI_SYSICONINDEX | (own ? 0 : SHGFI_USEFILEATTRIBUTES);
     return SHGetFileInfoW(path, FILE_ATTRIBUTE_NORMAL, &info, sizeof info, how) ? info.iIcon : -1;
 }
 
-// Whether it is the picture of something without an icon: a type no program has, or a bare program.
+// True if this is the picture for an item without an icon: a type that no program has, or a bare program.
 static bool says_nothing(int index) {
     return index < 0 || index == icon_index(L"x.vein-no-such-type", false) || index == icon_index(L"x.exe", false);
 }
@@ -44,7 +44,7 @@ static uint32_t *bitmap_bits(HBITMAP bmp, int w, int h) {
     return NULL;
 }
 
-// Old icons have no alpha channel and say in a second picture which pixels are empty.
+// Old icons have no alpha channel. A second picture tells which pixels are empty.
 static void add_alpha(uint32_t *bits, HBITMAP mask, int side) {
     size_t n = (size_t)side * side;
     for (size_t i = 0; i < n; i++) if (bits[i] >> 24) return;
@@ -53,7 +53,7 @@ static void add_alpha(uint32_t *bits, HBITMAP mask, int side) {
     free(empty);
 }
 
-// How much of the square is used: all of it, or only the corner of a small icon that was padded.
+// The side of the square that the icon uses: all of it, or only the corner if the icon is small and padded.
 static int used_side(const uint32_t *bits, int side) {
     if (side <= PADDED) return side;
     for (int y = 0; y < side; y++)
@@ -84,14 +84,15 @@ static void put_icon(Blob *b, HICON icon) {
     if (parts.hbmMask) DeleteObject(parts.hbmMask);
 }
 
-// The icon for `path`, at least `px` wide if there is one that large. With `own` the file itself is
-// asked, otherwise only its type. 0 when there is none worth showing.
+// The icon for `path`, at least `px` wide if there is one that large. With `own`, the function reads
+// the file itself. Without it, the function uses only the file type. Returns 0 when there is no useful
+// icon.
 uint64_t vein_file_icon(const uint8_t *path, size_t n, uint32_t px, uint32_t own) {
-    static _Thread_local bool ready; // the shell needs COM on every thread that asks it
+    static _Thread_local bool ready; // the shell must have COM on each thread that calls it
     if (!ready) ready = SUCCEEDED(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED));
     wchar_t *w = widen(path, n);
     if (!w) return 0;
-    // A drive that sleeps would hold up every icon after this one.
+    // A drive that sleeps would delay all the icons after this one.
     int index = icon_index(w, own && drive_awake(w));
     free(w);
     HICON icon = says_nothing(index) ? NULL : take_icon(index, px);

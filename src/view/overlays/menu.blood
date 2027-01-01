@@ -1,4 +1,4 @@
-/// An open menu and its submenus. `Menu` knows where everything is, for drawing and for the pointer alike.
+/// An open menu and its submenus. `Menu` knows all positions, for the drawing code and for the pointer.
 namespace vein
 
 priv fn menu(mut v: ui.View<Msg>, a: App) {
@@ -26,7 +26,7 @@ priv fn menu_input(m: Menu, move e: ui.InputEvent) -> ui.Reply<Msg> {
             let at = m.spot_at(x, y)
             if at == m.at || (at.is_none() && m.cards.len() > 1) { .Pass } else { .Send(.MenuOver { at }) }
         }
-        // A press anywhere else closes the menu.
+        // A press in all other places closes the menu.
         .Down { .. } => if m.spot_at(x, y) is .Some(at) { .Send(if m.on_pin(at, x) { .MenuPin { at } } else { .MenuChoose { at } }) } else if m.card_at(x, y).is_some() { .Take } else { .Send(.Do(.Escape)) }
         .Wheel { dy, .. } => .Send(.MenuWheel { x, y, dy })
         _ => .Pass
@@ -54,7 +54,7 @@ priv fn menu_card(mut v: ui.View<Msg>, a: App, m: Menu, card: u64) {
     }
 }
 
-/// Lit while the pointer is on it, or while its submenu is open.
+/// True if the pointer is on the item, or if its submenu is open.
 fn Menu.lit(m: Menu, card: u64, ix: u64) -> bool {
     let .Some(at) = m.at else { return false }
     if at.card == card { return at.ix == ix }
@@ -71,7 +71,7 @@ priv fn menu_row(mut v: ui.View<Msg>, a: App, item: MenuItem, lit: bool) {
         .Line => return
     }
     let (keys, on) = (act.keys.clone(), act.on)
-    // Entries of Windows can be pinned; the pin shows on those that are, and under the pointer.
+    // The user can pin Windows entries. The pin shows on pinned entries, and on the entry below the pointer.
     let pinned = !act.pin.is_empty() && a.shell.has_pin(act.pin)
     let mark: Option<Glyph> = if more { .Some(.More) } else if act.ticked { .Some(.Check) } else if pinned { .Some(.Pinned) } else if lit && !act.pin.is_empty() { .Some(.Pin) } else { .None }
     let font = face(13.0, false)

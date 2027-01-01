@@ -1,4 +1,4 @@
-/// Settings, About and updates: the version, newer ones and what changed.
+/// Settings, About and updates: the version, newer versions and their changes.
 namespace vein
 
 priv fn about_groups() -> Vec<SettingGroup> { [SettingGroup { rows: [SettingRow { id: .AutoUpdate, label: "Update automatically", glyph: .Refresh }] }] }
@@ -23,23 +23,23 @@ priv fn about_settings(mut v: ui.View<Msg>, a: App) {
 
 priv fn update_button(mut v: ui.View<Msg>, a: App) {
     match a.update {
-        .Available { .. } if a.can_update => push_button(mut v, a, "install", "Install update", true, .Do(.InstallUpdate))
-        // The other button already leads to where the update is.
+        .Available { .. } if a.can_update => push_button(mut v, a, "install", "Install the update", true, .Do(.InstallUpdate))
+        // The other button already opens the page of the update.
         .Available { .. } => {}
         .Ready { .. } => push_button(mut v, a, "restart", "Restart now", true, .Do(.RestartUpdate))
-        _ => push_button(mut v, a, "check", "Check for updates", false, .Do(.CheckUpdate))
+        _ => push_button(mut v, a, "check", "Find updates", false, .Do(.CheckUpdate))
     }
 }
 
-/// How far looking for a newer version has got.
+/// The progress of the search for a newer version.
 priv fn App.update_news(a: App) -> str {
     match a.update {
         .Unchecked => ""
-        .Checking => a.t("Looking for a newer version...")
+        .Checking => a.t("Search for a newer version in progress...")
         .Current => a.t("You have the newest version.")
-        .Available { version } => a.f("Version {} is out.", [version.clone()])
-        .Installing { version } => a.f("Downloading version {}...", [version.clone()])
-        .Ready { version } => a.f("Version {} is installed. It starts the next time.", [version.clone()])
+        .Available { version } => a.f("Version {} is available.", [version.clone()])
+        .Installing { version } => a.f("Download of version {} in progress...", [version.clone()])
+        .Ready { version } => a.f("Version {} is installed. It starts when you open the program again.", [version.clone()])
         .Failed { error } => a.t(error)
     }
 }

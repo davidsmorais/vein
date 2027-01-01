@@ -1,7 +1,7 @@
-/// Mixing, turning and measuring colours.
+/// Functions that mix, turn and measure colors.
 namespace vein
 
-/// `b` laid over `a`, `percent` strong.
+/// `b` on top of `a`, with a strength of `percent`.
 pub fn mix(a: u32, b: u32, percent: u32) -> u32 {
     let out: u32 = 0
     for shift in [16u32, 8u32, 0u32] {
@@ -11,14 +11,14 @@ pub fn mix(a: u32, b: u32, percent: u32) -> u32 {
     out
 }
 
-/// The red that the themes and icons are drawn in.
+/// The red of the themes and icons.
 const BLOOD: u32 = 0xd4213d
 
 fn high(c: u32) -> u32 { std.num.max(std.num.max((c >> 16) & 255, (c >> 8) & 255), c & 255) }
 
 fn low(c: u32) -> u32 { std.num.min(std.num.min((c >> 16) & 255, (c >> 8) & 255), c & 255) }
 
-/// Where a colour sits on the colour wheel, with 256 steps to each sixth. Greys count as red.
+/// The position of a color on the color wheel, with 256 steps in each sixth. Grays count as red.
 fn hue(c: u32) -> u32 {
     let (r, g, b) = ((c >> 16) & 255, (c >> 8) & 255, c & 255)
     let (top, d) = (high(c), high(c) - low(c))
@@ -26,8 +26,9 @@ fn hue(c: u32) -> u32 {
     if top == r { (1536 + g * 256 / d - b * 256 / d) % 1536 } else if top == g { 512 + b * 256 / d - r * 256 / d } else { 1024 + r * 256 / d - g * 256 / d }
 }
 
-/// `c` turned round the colour wheel as far as `to` is from the usual red, keeping its lightness.
-/// A greyish `to` also greys it, however dark it is.
+/// `c` turned on the color wheel by the angle between the usual red and `to`. The lightness stays the
+/// same.
+/// A grayish `to` also makes the color more gray, also when `to` is dark.
 pub fn retint(c: u32, to: u32) -> u32 {
     let d = high(c) - low(c)
     if d == 0 { return c }
@@ -47,7 +48,7 @@ pub fn retint(c: u32, to: u32) -> u32 {
     (r << 16) | (g << 8) | b
 }
 
-/// `retint` for every pixel of a drawn icon.
+/// Applies `retint` to each pixel of a drawn icon.
 pub fn retint_pixels(move rgba: Vec<u8>, to: u32) -> Vec<u8> {
     for i in 0..rgba.len() / 4 {
         let at = i * 4
@@ -59,18 +60,19 @@ pub fn retint_pixels(move rgba: Vec<u8>, to: u32) -> Vec<u8> {
     rgba
 }
 
-/// How bright a colour looks, from 0 to 255.
+/// The apparent brightness of a color, from 0 to 255.
 fn luma(c: u32) -> u32 { (((c >> 16) & 255) * 299 + ((c >> 8) & 255) * 587 + (c & 255) * 114) / 1000 }
 
-/// Windows allows any accent, including ones that would vanish into the background. Those are
-/// lightened on a dark theme, or darkened on the light one, until they stand out.
+/// Windows accepts all accent colors, also those that are not visible on the background. Vein
+/// makes them
+/// lighter on a dark theme, or darker on the light theme, until they are clearly visible.
 fn legible(c: u32, light: bool) -> u32 {
     let out = c
     while if light { luma(out) > 170 } else { luma(out) < 80 } { out = mix(out, if light { 0x000000 } else { 0xffffff }, 10) }
     out
 }
 
-/// 0 (black) to 1 (white), perceived.
+/// The perceived lightness, from 0 (black) to 1 (white).
 pub fn luminance(c: u32) -> f32 {
     let r = ((c >> 16) & 255).to_f32() / 255.0
     let g = ((c >> 8) & 255).to_f32() / 255.0
@@ -78,7 +80,7 @@ pub fn luminance(c: u32) -> f32 {
     0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
-/// `a` blended toward `b` by `t` (0 keeps `a`, 1 gives `b`).
+/// `a` mixed with `b` by `t` (0 gives `a`, 1 gives `b`).
 priv fn mix_chan(x: u32, y: u32, t: f32) -> u32 { (x.to_f32() * (1.0 - t) + y.to_f32() * t).to_u64().to_u32() }
 
 pub fn blend(a: u32, b: u32, t: f32) -> u32 {
@@ -88,7 +90,7 @@ pub fn blend(a: u32, b: u32, t: f32) -> u32 {
     (r << 16) | (g << 8) | bl
 }
 
-/// `#rrggbb` to a colour, or `.None` for anything else.
+/// Changes `#rrggbb` into a color. All other text gives `.None`.
 pub fn hex_color(s: str) -> Option<u32> {
     let t = s.trim()
     let t = if t.starts_with("\"") && t.ends_with("\"") && t.len() >= 2 { t[1..t.len() - 1].clone() } else { t }
@@ -103,7 +105,7 @@ pub fn hex_color(s: str) -> Option<u32> {
     .Some(v)
 }
 
-/// A colour as `#rrggbb`.
+/// A color as `#rrggbb`.
 pub fn hex_text(c: u32) -> str {
     let out = "#"
     for shift in [20u32, 16u32, 12u32, 8u32, 4u32, 0u32] { out.push(hex_digit((c >> shift) & 15)) }

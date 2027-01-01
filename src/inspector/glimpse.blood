@@ -1,4 +1,4 @@
-/// A look inside a file: a picture, or its first lines.
+/// The preview of a file: a picture, or its first lines.
 namespace vein
 
 pub enum Glimpse {
@@ -12,7 +12,7 @@ const HEAD_BYTES: u32 = 4096
 const MAX_LINES: u64 = 80
 
 pub fn glimpse(path: str, px: u64) -> Option<Glimpse> needs { Nat, std.sys.Fs } {
-    // Empty as well for files that are only online, which reading would download.
+    // Also empty for files that are only online, because to read them would download them.
     let head = take_blob(Nat.read_head(path, HEAD_BYTES))
     if head.is_empty() { return .None }
     if can_preview(path) {
@@ -28,7 +28,7 @@ pub fn glimpse(path: str, px: u64) -> Option<Glimpse> needs { Nat, std.sys.Fs } 
 /// The lines at the start of `raw`, or nothing when it is not text.
 pub fn first_lines(raw: [u8]) -> str {
     for b in raw { if b == 0 { return "" } }
-    // The last character may have been cut in the middle.
+    // The limit possibly cut the last character in the middle.
     for cut in 0..std.num.min(raw.len(), 4u64) {
         let .Some(text) = (try std.text.from_utf8_slice(raw[0..raw.len() - cut])).ok() else { continue }
         let out: Vec<str> = []

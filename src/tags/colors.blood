@@ -1,4 +1,4 @@
-/// The colours files can be tagged with, and the places that list them.
+/// The colors of file tags, and the places that list the tagged files.
 namespace vein
 
 @derive(Copy, Eq)
@@ -19,7 +19,7 @@ pub fn TagColor.name(t: TagColor) -> str {
         .Green => "Green"
         .Blue => "Blue"
         .Purple => "Purple"
-        .Grey => "Grey"
+        .Grey => "Gray"
     }
 }
 
@@ -35,7 +35,7 @@ pub fn TagColor.color(t: TagColor) -> u32 {
     }
 }
 
-/// The bit of a colour, for keeping all those of a file in one number.
+/// The bit of a color, to keep all the colors of a file in one number.
 pub fn TagColor.bit(t: TagColor) -> u64 {
     for i in 0..TAG_COLORS { if tag_at(i) == t { return 1u64 << i } }
     0
@@ -43,12 +43,16 @@ pub fn TagColor.bit(t: TagColor) -> u64 {
 
 const TAG_PLACE: str = "tag:"
 
-/// The place that lists everything tagged with a colour.
+/// The gray tag in the settings that older versions saved.
+const OLD_GRAY_PLACE: str = "tag:grey"
+
+/// The place that lists everything that has a tag of one color.
 pub fn TagColor.place(t: TagColor) -> str { "$TAG_PLACE${std.text.lower(t.name())}" }
 
 pub fn is_tag(path: str) -> bool { path.starts_with(TAG_PLACE) }
 
 pub fn tag_of_place(path: str) -> Option<TagColor> {
+    if path == OLD_GRAY_PLACE { return .Some(.Grey) }
     for i in 0..TAG_COLORS { if tag_at(i).place() == path { return .Some(tag_at(i)) } }
     .None
 }

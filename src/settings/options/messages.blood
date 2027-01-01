@@ -1,9 +1,9 @@
-/// What happens in the settings panel, and where each of it goes.
+/// The events in the settings panel, and the function that each event goes to.
 namespace vein
 
-/// What the panel shows right now. None of it is saved.
+/// The current contents of the panel. The session does not include them.
 pub struct SettingsPanel {
-    /// What is being looked for.
+    /// The text that the user searches for.
     pub needle: str = ""
     /// The setting whose choices are open.
     pub open: Option<Setting> = .None
@@ -32,7 +32,7 @@ fn App.on_option(mut a: App, move m: OptionMsg, mut c: ui.Cmds<Msg>) needs { Nat
     }
 }
 
-/// Another page of the panel. What was open on the last one closes.
+/// Shows a different page of the panel, and closes what was open on the last page.
 fn App.show_settings(mut a: App, tab: SettingsTab) {
     a.settings_tab = tab
     a.panel = SettingsPanel {}

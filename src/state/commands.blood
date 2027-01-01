@@ -1,4 +1,4 @@
-/// Everything a menu entry, a button or a key can ask for.
+/// Everything that a menu entry, a button or a key can ask for.
 namespace vein
 
 @derive(Copy, Eq)
@@ -13,12 +13,12 @@ pub enum Cmd {
     Copy
     Paste
     CopyPath
-    /// The path of the folder on show, whatever is selected.
+    /// The path of the current folder. The selection has no effect.
     CopyHere
     Rename
-    /// Unpack an archive to its quick destination, or the selection inside one.
+    /// Extract an archive to its quick destination, or extract the selection in an archive.
     ExtractHere
-    /// Ask where to unpack them, in a dialog.
+    /// Ask in a dialog where to extract them.
     ExtractTo
     Trash
     Erase
@@ -32,19 +32,19 @@ pub enum Cmd {
     Pin
     Unpin
     Bookmark
-    /// A terminal, or the file explorer of the system, in this folder.
+    /// Open a terminal, or the file explorer of the system, in this folder.
     Terminal
     Explorer
-    /// The whole menu of Windows, as Windows draws it.
+    /// The full menu of Windows, as Windows draws it.
     ClassicMenu
     Settings
     Previews
     FolderSizes
     Backdrop
     PickBackdrop
-    /// Files with the icon of the program that opens them, or with drops.
+    /// Show files with the icon of the program that opens them, or with drops.
     ProgramIcons { on: bool }
-    /// What marks a bookmarked folder.
+    /// The mark of a bookmarked folder.
     PinMark { mark: PinMark }
     /// One of the drawings behind the lists.
     Draw { drawing: Drawing }
@@ -61,34 +61,34 @@ pub enum Cmd {
     Hidden
     /// Show or hide the sidebar.
     Sidebar
-    /// Tabs in the sidebar, or above the lists.
+    /// Put the tabs in the sidebar, or above the lists.
     TabsAside
-    /// Show or hide the panel with details.
+    /// Show or hide the details panel.
     Inspector
-    /// Put the selection on the shelf, and take the shelf to this folder.
+    /// Put the selection on the shelf, and move or copy the shelf to this folder.
     Shelve
     ShelfCopy
     ShelfMove
     ShelfClear
-    /// Give the selection a colour or take it off, and take off all of them.
+    /// Give the selection a color or remove it, and remove all of its colors.
     Tag { color: TagColor }
     Untag
-    /// Take a colour off everything that has it.
+    /// Remove a color from everything that has it.
     ForgetTag { color: TagColor }
-    /// Another picture for a drive.
+    /// Give a drive a different picture.
     DeviceIcon { icon: DeviceIcon }
-    /// Asks for a folder of another computer, or takes one off this one.
+    /// Ask for a folder of a different computer, or remove one from this computer.
     Connect
     Disconnect
-    /// In the Recycle Bin.
+    /// Commands in the Recycle Bin.
     Restore
     EmptyBin
-    /// From a list to icons and back.
+    /// Change from a list to icons, and from icons to a list.
     Grid
     View { view: ViewKind }
     SortOn { by: SortBy }
     SortDown { desc: bool }
-    /// The menus behind the toolbar buttons.
+    /// The menus that the toolbar buttons open.
     SortMenu
     NewMenu
     ViewMenu
@@ -99,14 +99,14 @@ pub enum Cmd {
     Escape
     StopJob
 
-    /// Make VeinExplorer the default file manager in one go: folders, dialogs when built in,
-    /// and the `vein` command on the user's PATH.
+    /// Make VeinExplorer the default file manager in one step: folders, dialogs if this build
+    /// contains them, and the `vein` command on the PATH of the user.
     DefaultManager
     OpenRepo
     CheckUpdate
     InstallUpdate
     RestartUpdate
-    /// From what's new to the whole list.
+    /// Go from the news of this version to the full list.
     ShowChangelog
     PickSnip
     PickCancel
@@ -154,7 +154,7 @@ pub fn Cmd.keys(c: Cmd) -> str {
 /// The keys that go to the search box.
 pub fn find_keys() -> str { if std.os.macos() { mac_signs("Ctrl+F") } else { "Ctrl+F" } }
 
-/// The symbol beside a command in a menu.
+/// The symbol at the side of a command in a menu.
 pub fn Cmd.glyph(c: Cmd) -> Option<Glyph> {
     let g: Glyph = match c {
         .Open => .Open

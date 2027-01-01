@@ -1,4 +1,4 @@
-/// Toolbar and menu symbols, drawn as thin strokes in a 24 unit box.
+/// The symbols of the toolbar and the menus, drawn as thin strokes in a box of 24 units.
 namespace vein
 
 @derive(Copy, Eq)
@@ -71,7 +71,7 @@ pub enum Glyph {
 
 const STAR_STROKES: str = "M12 3.500 L14.700 9 L20.700 9.800 L16.300 14 L17.400 20 L12 17.100 L6.600 20 L7.700 14 L3.300 9.800 L9.300 9 Z"
 
-/// Every symbol with its strokes, in the order their pictures are kept.
+/// All symbols with their strokes, in the order of their pictures.
 pub fn glyph_table() -> Vec<(Glyph, str)> {
     [
         (.Back, "M19 12 H5 M11 6 L5 12 L11 18")

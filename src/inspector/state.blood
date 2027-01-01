@@ -1,31 +1,31 @@
-/// The panel at the right that tells about what is selected: what it has and how that is found.
+/// The panel at the right that shows the details of the selection: its contents, and how to find them.
 namespace vein
 
 pub const INSPECTOR_W: f32 = 280.0
 
-/// The least a pane may keep beside the panel. In a narrower window the panel steps aside.
+/// The minimum width of a pane adjacent to the panel. In a narrower window, the panel does not show.
 const PANE_MIN: f32 = 340.0
 
 pub struct Inspector {
     pub on: bool = false
-    /// What the picture or text below belongs to, and when that was last changed.
+    /// The file of the picture or text below, and the time of its last change.
     pub path: str = ""
     pub modified: i64 = 0
     pub image: ui.ImageId = ui.ImageId.none()
-    /// Pixels waiting for the main loop to turn them into a texture.
+    /// Pixels that wait until the main loop makes a texture from them.
     pub fresh: Option<Pixels> = .None
     pub w: f32 = 0.0
     pub h: f32 = 0.0
     pub full_w: u64 = 0
     pub full_h: u64 = 0
-    /// The beginning of a text file.
+    /// The start of a text file.
     pub text: str = ""
 }
 
-/// What the panel is about.
+/// The subject of the panel.
 @derive(Copy)
 pub enum Subject {
-    /// The folder on show, since nothing is selected.
+    /// The current folder, because nothing is selected.
     Here
     One { ix: u64 }
     Many { count: u64, bytes: u64 }
@@ -42,7 +42,7 @@ pub fn App.inspected_subject(a: App) -> Subject {
     if count == 0 { .Here } else if count == 1 { .One { ix: first } } else { .Many { count, bytes } }
 }
 
-/// The width of the panel: 0 when it is off or there is no room for it.
+/// The width of the panel. It is 0 when the panel is off or does not fit.
 pub fn App.inspector_w(a: App) -> f32 {
     if !a.inspector.on || a.pick.is_some() || !a.inspector_fits() { 0.0 } else { INSPECTOR_W }
 }
@@ -53,10 +53,10 @@ fn App.toggle_inspector(mut a: App, mut c: ui.Cmds<Msg>) {
     a.inspector.on = !a.inspector.on
     a.dirty = true
     a.fix_scroll()
-    if a.inspector.on && !a.inspector_fits() { a.say(a.t("The details show when the window is wider."), false, mut c) }
+    if a.inspector.on && !a.inspector_fits() { a.say(a.t("Make the window wider to see the details."), false, mut c) }
 }
 
-/// Asks for a picture or the first lines of the file the panel is about, once for each file.
+/// Asks for a picture or the first lines of the file in the panel, one time for each file.
 fn App.inspector_sync(mut a: App) {
     if a.inspector_w() == 0.0 { return }
     let (path, modified): (str, i64) = if a.inspected_subject() is .One { ix } {
@@ -74,12 +74,12 @@ fn App.inspector_sync(mut a: App) {
     }
 }
 
-/// Whether there is something of the inside of a file to show.
+/// True if there is a preview of the file contents to show.
 priv fn has_glimpse(path: str) -> bool {
     can_preview(path) || match kind_of(base_name(path)) { .Text | .Code | .Config | .Sheet => true, _ => false }
 }
 
-/// Takes in what the worker found.
+/// Stores the result of the worker.
 fn App.inspected(mut a: App, path: str, move found: Glimpse) {
     if a.inspector.path != path { return }
     match move found {

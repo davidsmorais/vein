@@ -1,8 +1,8 @@
-/// What the Recycle Bin holds, as entries like those of a folder.
+/// The contents of the Recycle Bin, as entries that are the same as those of a folder.
 namespace vein
 
-/// Records from `vein_bin_list`: u8 is folder, u64 size, u64 when it was deleted, where it lies now
-/// and where it was, each path followed by a NUL.
+/// The records from `vein_bin_list`: u8 is folder, u64 size, u64 deletion time, the current path
+/// and the original path. A NUL follows each path.
 pub fn read_bin() -> Vec<Entry> needs { Nat } {
     let raw = take_blob(Nat.bin_list())
     let out: Vec<Entry> = []
@@ -19,7 +19,7 @@ pub fn read_bin() -> Vec<Entry> needs { Nat } {
     out
 }
 
-/// The text that starts at `at`, and where the next thing after its NUL is.
+/// The text that starts at `at`, and the position immediately after its NUL.
 pub fn text_at(raw: [u8], at: u64) -> (str, u64) {
     let end = at
     while end < raw.len() && raw[end] != 0 { end += 1 }

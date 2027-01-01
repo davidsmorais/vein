@@ -14,10 +14,10 @@ priv fn dialog(mut v: ui.View<Msg>, a: App) {
         v.col("card", ui.Box { style: card, w: px(if wide { CARD_TEXT_W + 2.0 * CARD_PAD } else { 530.0 }), h: .Hug, gap: 6.0, pad: ui.Insets.all(CARD_PAD) }) { mut v =>
             match a.ask {
                 .Clash { dest, count, .. } => {
-                    v.text("t", if count == 1 { a.t("That name is already taken") } else { a.f("{} names are already taken", ["$count"]) }, title)
-                    v.text("b", a.f(if count == 1 { "{} already has an item with the same name. Replaced files go to the {}." } else { "{} already has items with the same name. Replaced files go to the {}." }, [base_name(dest), a.t(bin_name())]), text)
+                    v.text("t", if count == 1 { a.t("That name is in use") } else { a.f("{} names are in use", ["$count"]) }, title)
+                    v.text("b", a.f(if count == 1 { "{} already contains an item with the same name. If you replace a file, the initial file goes to the {}." } else { "{} already contains items with the same names. If you replace files, the initial files go to the {}." }, [base_name(dest), a.t(bin_name())]), text)
                     dialog_buttons(mut v, a, [
-                        main_button("Keep both", .Answer { clash: .KeepBoth })
+                        main_button("Keep the two", .Answer { clash: .KeepBoth })
                         DialogButton { key: "replace", label: "Replace", msg: .Answer { clash: .Replace } }
                         DialogButton { key: "skip", label: "Skip", msg: .Answer { clash: .Skip } }
                         cancel_button("Cancel")
@@ -25,28 +25,28 @@ priv fn dialog(mut v: ui.View<Msg>, a: App) {
                 }
                 .Erase { paths } => {
                     let all = paths.is_empty()
-                    let what = if all { a.t("Everything in it") } else if paths.len() == 1 { a.name_in(a.tab(a.focus), paths[0]) } else { a.items(paths.len()) }
-                    yes_or_no(mut v, a, a.t(if all { "Empty the ${bin_name()}?" } else { "Delete permanently?" }), a.f("{} will be gone for good. This can't be undone.", [what]), "Delete permanently", .EraseYes, "Cancel")
+                    let what = if all { a.t("All the contents") } else if paths.len() == 1 { a.name_in(a.tab(a.focus), paths[0]) } else { a.items(paths.len()) }
+                    yes_or_no(mut v, a, a.t(if all { "Empty the ${bin_name()}?" } else { "Delete permanently?" }), a.f("This operation permanently deletes: {}. You cannot undo it.", [what]), "Delete permanently", .EraseYes, "Cancel")
                 }
                 .Trash { paths } => {
                     let what = if paths.len() == 1 { a.name_in(a.tab(a.focus), paths[0]) } else { a.items(paths.len()) }
-                    yes_or_no(mut v, a, a.t("Move to the ${bin_name()}?"), a.f("{} can be brought back from there.", [what]), "Delete", .TrashYes, "Cancel")
+                    yes_or_no(mut v, a, a.t("Move to the ${bin_name()}?"), a.f("You can restore it later: {}.", [what]), "Delete", .TrashYes, "Cancel")
                     v.key(.Enter, ui.Mods {}, .TrashYes)
                 }
                 .Extension { path, name } => {
-                    yes_or_no(mut v, a, a.t("Change the extension?"), a.f("{} becomes {}. Programs may no longer open it.", [base_name(path), name.clone()]), "Change it", .RenameYes, "Keep the name")
+                    yes_or_no(mut v, a, a.t("Change the extension?"), a.f("{} changes to {}. It is possible that programs cannot open the file.", [base_name(path), name.clone()]), "Change the extension", .RenameYes, "Keep the name")
                     v.key(.Enter, ui.Mods {}, .RenameYes)
                 }
-                .Over { path } => yes_or_no(mut v, a, a.f("Replace {}?", [base_name(path)]), a.t("A file with that name is already in this folder. Saving writes over it."), "Replace", .OverYes, "Cancel")
+                .Over { path } => yes_or_no(mut v, a, a.f("Replace {}?", [base_name(path)]), a.t("This folder already contains a file with that name. If you save, the new file replaces it."), "Replace", .OverYes, "Cancel")
                 .Extract { archive, members, field } => {
                     let what = if members.is_empty() { a.f("all of {}", [base_name(archive)]) } else { a.f("{} from {}", [a.items(members.len()), base_name(archive)]) }
                     v.text("t", a.f("Extract {}", [what]), title)
-                    v.text("b", a.t("Into this folder:"), text)
+                    v.text("b", a.t("To this folder:"), text)
                     let style = v.style(ui.Style { bg: .Some(rgb(c.bg)), color: .Some(rgb(c.text)), border_w: 1.0, border: .Some(rgb(c.accent)), radius: 7.0, pad: ui.Insets.xy(10.0, 7.0), font: face(13.5, false) })
                     v.text_field("dest", a.t("Destination folder"), field.clone(), ui.FieldSpec { w: px(486.0), h: px(34.0), style }) { move ch => Msg.ExtractText { change: move ch } }
                     v.on_key(.Enter, ui.Mods {}, .ExtractGo)
                     v.on_key(.Escape, ui.Mods {}, .Do(.Escape))
-                    v.text("w", a.t("Nothing is replaced: if a file with the same name is already there, the extraction stops."), text)
+                    v.text("w", a.t("The extraction does not replace files. If a file with the same name is in the folder, the extraction stops."), text)
                     dialog_buttons(mut v, a, [main_button("Extract", .ExtractGo), cancel_button("Cancel")])
                 }
                 .Connect(form) => connect_dialog(mut v, a, form)
@@ -58,7 +58,7 @@ priv fn dialog(mut v: ui.View<Msg>, a: App) {
     }
 }
 
-/// A question with a button that does it, `yes`, and one that leaves everything as it is.
+/// A question with two buttons: `yes` does the action, and the other button changes nothing.
 priv fn yes_or_no(mut v: ui.View<Msg>, a: App, title: str, body: str, yes: str, move on_yes: Msg, no: str) {
     let c = a.palette()
     v.text("t", title, ink(mut v, c.text, face(17.0, true)))

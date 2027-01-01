@@ -2,12 +2,13 @@ name: Deploy Arch Linux
 
 run-name: Deploy Arch Linux ${{ inputs.tag || github.ref_name }}
 
-# Builds the Linux binary + AppImage for a tag and attaches them to that
-# tag's GitHub release (the Windows release workflow owns creating the
-# release; this one waits for it, then uploads). Started by
-# tools/deploy.sh / tools/deploy.ps1 alongside the Windows release, and
-# also by pushing a v* tag. If the AUR_SSH_PRIVATE_KEY secret is set, it
-# also updates the vein-bin package on the AUR.
+# Builds the Linux binary and the AppImage for a tag and attaches them to the
+# GitHub release of that tag. The Windows release workflow creates the
+# release. This workflow waits for it, then uploads.
+# tools/deploy.sh and tools/deploy.ps1 start this workflow together with the
+# Windows release. The push of a v* tag also starts it. If the
+# AUR_SSH_PRIVATE_KEY secret is set, the workflow also updates the vein-bin
+# package on the AUR.
 
 on:
   push:
@@ -64,8 +65,8 @@ jobs:
 
       - name: Fetch, test and build
         run: |
-          # Find libwgpu_native beside the binary (AppImage usr/lib, tarball lib/),
-          # with /usr/local/lib as the system fallback.
+          # Find libwgpu_native near the binary (AppImage usr/lib, tarball lib/).
+          # If it is not there, use /usr/local/lib of the system.
           mkdir -p build
           cat > build/rpath-cc <<'EOF'
           #!/bin/sh
@@ -96,7 +97,7 @@ jobs:
         run: |
           version="${TAG#v}"
           assets="build/Omavein-$version-x86_64.AppImage build/omavein-$version-linux-x86_64.tar.gz build/omavein-linux-x86_64 build/SHA256SUMS-linux.txt"
-          # The Windows release workflow creates the release; give it time, then create it ourselves if needed.
+          # The Windows release workflow creates the release. Give it time, then create the release here if necessary.
           for attempt in $(seq 1 24); do
             if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then break; fi
             sleep 10
@@ -111,8 +112,8 @@ jobs:
           fi
 
       - name: Publish vein-bin to the AUR
-        # `secrets` is not allowed in a step `if:`; go through env instead.
-        # Pre-releases stay out of the AUR.
+        # GitHub does not accept `secrets` in the `if:` of a step. Use env instead.
+        # Pre-releases do not go to the AUR.
         if: env.AUR_KEY_PRESENT == 'true' && !contains(env.TAG, '-')
         env:
           AUR_KEY_PRESENT: ${{ secrets.AUR_SSH_PRIVATE_KEY != '' }}

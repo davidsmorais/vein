@@ -1,8 +1,8 @@
-// Stands in for the Windows Open and Save dialogs inside other programs. Windows loads this DLL when a
-// program asks for CLSID_FileOpenDialog or CLSID_FileSaveDialog and the user has turned that on.
+// Replaces the Windows Open and Save dialogs in other programs. Windows loads this DLL when a program asks
+// for CLSID_FileOpenDialog or CLSID_FileSaveDialog and the user set that option to on.
 //
-// Every object here wraps the real dialog and passes all settings on to it, so whenever
-// VeinExplorer can't do the job (custom controls, a missing or crashed program) the real one opens.
+// Each object here wraps the real dialog and gives all the settings to it. Thus, when VeinExplorer cannot
+// do the task (custom controls, a program that is missing or crashed), the real dialog opens.
 #include <windows.h>
 #include <shlobj.h>
 #include <shlwapi.h>
@@ -16,7 +16,7 @@
 #define FOLDERS SETTINGS L"\\Folders"
 #define MAX_SINKS 8
 
-// The picker's exit codes, in step with `src/picker/state.blood`.
+// The exit codes of the picker. They must be the same as in `src/picker/state.blood`.
 #define PICK_DONE 0
 #define PICK_CANCELLED 1
 
@@ -40,7 +40,7 @@ static bool text_put(Text *t, const void *src, size_t n) {
     return true;
 }
 
-// Adds `w` as UTF-8 with its NUL, which separates it from the next one.
+// Adds `w` as UTF-8 with its NUL, which separates it from the next text.
 static bool text_wide(Text *t, const wchar_t *w) {
     int n = WideCharToMultiByte(CP_UTF8, 0, w ? w : L"", -1, NULL, 0, NULL, NULL);
     char *tmp = n > 0 ? malloc((size_t)n) : NULL;
@@ -67,13 +67,13 @@ static void swap_str(wchar_t **slot, const wchar_t *w) {
 typedef struct Dialog {
     IFileOpenDialogVtbl *v;
     LONG refs;
-    // For a Save dialog this is really an IFileSaveDialog. The two are the same up to `SetFilter`,
-    // and only the Open or Save table below calls what comes after.
+    // For a Save dialog, this is an IFileSaveDialog. The two interfaces are the same up to
+    // `SetFilter`, and only the Open or Save table below calls the functions after it.
     IFileOpenDialog *real;
     bool save;
-    // Controls or interfaces only the real dialog can show were asked for.
+    // The program asked for controls or interfaces that only the real dialog can show.
     bool custom;
-    // The results below are the ones to answer with; otherwise the real dialog's are.
+    // True when the results below are the answer. If not, the results of the real dialog are the answer.
     bool ours;
     IShellItemArray *items;
     wchar_t *title, *ok, *folder, *fallback, *ext;
@@ -140,7 +140,7 @@ static ULONG STDMETHODCALLTYPE d_release(IFileOpenDialog *self) {
     return 0;
 }
 
-// ---------------------------------------------------------------- running the picker
+// ---------------------------------------------------------------- how to run the picker
 
 static wchar_t *setting(const wchar_t *key, const wchar_t *name) {
     DWORD size = 0;
@@ -150,7 +150,7 @@ static wchar_t *setting(const wchar_t *key, const wchar_t *name) {
     return w;
 }
 
-// The program that is asking, such as `chrome.exe`. Each one gets its own last folder.
+// The program that asks, such as `chrome.exe`. Each program gets its own last folder.
 static const wchar_t *program_name(void) {
     static wchar_t path[MAX_PATH];
     if (!path[0] && !GetModuleFileNameW(NULL, path, MAX_PATH)) return L"";
@@ -169,7 +169,7 @@ static bool request(Dialog *d, HWND owner, FILEOPENDIALOGOPTIONS opts, Text *t) 
     wchar_t *folder = start_folder(d);
     PWSTR name = NULL;
     IFileOpenDialog_GetFileName(d->real, &name);
-    // Version 2 is a Save dialog, and adds the extension. A program that only knows 1 refuses it.
+    // Version 2 is a Save dialog, and adds the extension. A program that knows only version 1 refuses it.
     bool ok = text_wide(t, d->save ? L"2" : L"1") && text_num(t, (uint64_t)(uintptr_t)owner) && text_num(t, opts) &&
               text_wide(t, d->title) && text_wide(t, d->ok) && text_wide(t, folder) && text_wide(t, name) &&
               text_num(t, d->filter ? d->filter - 1 : 0) && (!d->save || text_wide(t, d->ext));
@@ -179,7 +179,7 @@ static bool request(Dialog *d, HWND owner, FILEOPENDIALOGOPTIONS opts, Text *t) 
     return ok;
 }
 
-// Reads whatever the picker has written so far, so that it never waits for room in the pipe.
+// Reads the data that the picker wrote, so that the picker never waits for room in the pipe.
 static void drain(HANDLE pipe, Text *t) {
     DWORD ready = 0;
     while (PeekNamedPipe(pipe, NULL, 0, NULL, &ready, NULL) && ready) {
@@ -190,7 +190,7 @@ static void drain(HANDLE pipe, Text *t) {
     }
 }
 
-// Keeps this program's windows alive until the picker ends.
+// Lets the windows of this program answer messages until the picker ends.
 static void wait_modal(HANDLE child, HANDLE pipe, Text *t) {
     for (;;) {
         DWORD r = MsgWaitForMultipleObjectsEx(1, &child, 100, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
@@ -210,7 +210,7 @@ static void wait_modal(HANDLE child, HANDLE pipe, Text *t) {
     }
 }
 
-// Runs `VeinExplorer.exe --pick`. Answers false when it could not start.
+// Runs `VeinExplorer.exe --pick`. Returns false when it did not start.
 static bool run_picker(Dialog *d, HWND owner, const Text *ask, Text *answer, DWORD *code) {
     wchar_t *exe = setting(SETTINGS, L"Exe");
     if (!exe || !PathFileExistsW(exe)) { free(exe); return false; }
@@ -226,7 +226,7 @@ static bool run_picker(Dialog *d, HWND owner, const Text *ask, Text *answer, DWO
         SetHandleInformation(in_w, HANDLE_FLAG_INHERIT, 0);
         SetHandleInformation(out_r, HANDLE_FLAG_INHERIT, 0);
         swprintf_s(cmd, cap, L"\"%ls\" --pick", exe);
-        // Only these two handles reach the picker, not everything this program has open.
+        // The picker gets only these two handles, not all the handles that this program has open.
         HANDLE share[] = {in_r, out_w};
         SIZE_T size = 0;
         InitializeProcThreadAttributeList(NULL, 1, 0, &size);
@@ -242,7 +242,7 @@ static bool run_picker(Dialog *d, HWND owner, const Text *ask, Text *answer, DWO
     if (in_r) CloseHandle(in_r);
     if (out_w) CloseHandle(out_w);
     if (ok) {
-        // The picker goes away with this program, even if this program crashes.
+        // The picker ends with this program, even if this program crashes.
         job = CreateJobObjectW(NULL, NULL);
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION lim = {.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK};
         if (job) {
@@ -276,21 +276,21 @@ static bool run_picker(Dialog *d, HWND owner, const Text *ask, Text *answer, DWO
     return ok;
 }
 
-// Finds a file. One that is about to be saved may not be there yet, so that one is only described.
+// Finds a file. A file that the user will save can be absent, so the code only makes a description of it.
 static bool find_item(const Dialog *d, const wchar_t *path, PIDLIST_ABSOLUTE *id) {
     if (SUCCEEDED(SHParseDisplayName(path, NULL, id, 0, NULL))) return true;
     *id = d->save ? SHSimpleIDListFromPath(path) : NULL;
     return *id != NULL;
 }
 
-// Turns the picker's answer, the filter's number and then the paths, into shell items.
+// Changes the answer of the picker into shell items. The answer is the number of the filter and then the paths.
 static bool take_answer(Dialog *d, const Text *t) {
     PIDLIST_ABSOLUTE *ids = NULL;
     UINT count = 0, cap = 0;
     bool first = true, ok = true;
     for (size_t i = 0; ok && i < t->len;) {
         size_t n = strnlen(t->p + i, t->len - i);
-        if (n == t->len - i) { ok = false; break; } // cut short
+        if (n == t->len - i) { ok = false; break; } // incomplete text
         int wn = MultiByteToWideChar(CP_UTF8, 0, t->p + i, -1, NULL, 0);
         wchar_t *w = calloc((size_t)wn + 1, sizeof(wchar_t));
         if (!w) { ok = false; break; }
@@ -309,8 +309,8 @@ static bool take_answer(Dialog *d, const Text *t) {
             ok = find_item(d, w, &ids[count]);
             if (ok) count++;
             if (ok && count == 1) {
-                // Next time this program asks, it starts here. Downloads and screenshots don't count:
-                // they come from a temporary folder nobody went to.
+                // The next time that this program asks, the picker starts here. Downloads and screenshots
+                // do not count, because they come from a temporary folder that the user did not open.
                 PathRemoveFileSpecW(w);
                 if (!StrStrIW(w, L"\\VeinExplorer\\uploads")) RegSetKeyValueW(HKEY_CURRENT_USER, FOLDERS, program_name(), REG_SZ, w, (DWORD)((wcslen(w) + 1) * sizeof(wchar_t)));
             }
@@ -324,7 +324,7 @@ static bool take_answer(Dialog *d, const Text *t) {
     return ok;
 }
 
-// Lets the program refuse the choice, as it can with the real dialog.
+// Lets the program refuse the selection, as it can with the real dialog.
 static bool accepted(Dialog *d) {
     for (int i = 0; i < MAX_SINKS; i++)
         if (d->sinks[i] && IFileDialogEvents_OnFileOk(d->sinks[i], (IFileDialog *)d) == S_FALSE) return false;
@@ -350,11 +350,11 @@ static HRESULT STDMETHODCALLTYPE d_show(IFileOpenDialog *self, HWND owner) {
         free(answer.p);
         if (FAILED(d->closed)) { hr = d->closed; break; }
         if (ran && code == PICK_CANCELLED) { hr = HRESULT_FROM_WIN32(ERROR_CANCELLED); break; }
-        // Asked for by the user, or the picker failed.
+        // The user asked for the real dialog, or the picker failed.
         if (!got) { hr = IFileOpenDialog_Show(d->real, owner); break; }
         if (accepted(d)) break;
         if (d->save) {
-            // Ask again with what was chosen, so that only the problem has to be changed.
+            // Ask again and show the previous selection, so that the user changes only the incorrect part.
             PWSTR name = NULL;
             IShellItem *dir = NULL;
             if (SUCCEEDED(IFileOpenDialog_GetFileName(self, &name))) IFileOpenDialog_SetFileName(d->real, name);
@@ -370,7 +370,7 @@ static HRESULT STDMETHODCALLTYPE d_show(IFileOpenDialog *self, HWND owner) {
     return hr;
 }
 
-// ---------------------------------------------------------------- settings, kept here and passed on
+// ---------------------------------------------------------------- settings that this object keeps and gives to the real dialog
 
 static HRESULT STDMETHODCALLTYPE d_types(IFileOpenDialog *self, UINT n, const COMDLG_FILTERSPEC *f) {
     SELF;
@@ -492,7 +492,7 @@ static IFileOpenDialogVtbl g_vtbl = {
     .GetResults = d_results, .GetSelectedItems = d_selected,
 };
 
-// ---------------------------------------------------------------- what only a Save dialog has
+// ---------------------------------------------------------------- the functions that only a Save dialog has
 
 #define REAL_SAVE ((IFileSaveDialog *)((Dialog *)self)->real)
 
@@ -513,7 +513,7 @@ static HRESULT STDMETHODCALLTYPE s_collect(IFileSaveDialog *self, IPropertyDescr
 static HRESULT STDMETHODCALLTYPE s_props(IFileSaveDialog *self, IPropertyStore **p) { return IFileSaveDialog_GetProperties(REAL_SAVE, p); }
 static HRESULT STDMETHODCALLTYPE s_apply(IFileSaveDialog *self, IShellItem *it, IPropertyStore *p, HWND w, IFileOperationProgressSink *k) { return IFileSaveDialog_ApplyProperties(REAL_SAVE, it, p, w, k); }
 
-// The first part is the Open dialog's, slot for slot.
+// The first part is the table of the Open dialog, with the same slots.
 #define SHARED offsetof(IFileSaveDialogVtbl, SetSaveAsItem)
 _Static_assert(SHARED == offsetof(IFileOpenDialogVtbl, GetResults), "the two dialogs differ");
 static IFileSaveDialogVtbl g_save_vtbl = {
@@ -521,11 +521,11 @@ static IFileSaveDialogVtbl g_save_vtbl = {
     .GetProperties = s_props, .ApplyProperties = s_apply,
 };
 
-// ---------------------------------------------------------------- making one
+// ---------------------------------------------------------------- how to make a dialog
 
 typedef HRESULT(STDAPICALLTYPE *GetClassFn)(REFCLSID, REFIID, void **);
 
-// Windows' own factory, straight from its DLL. Asking COM would lead back here.
+// The Windows factory, directly from its DLL. A request to COM would come back to this code.
 static HRESULT real_factory(REFCLSID cls, IClassFactory **out) {
     static HMODULE lib;
     if (!lib) lib = LoadLibraryExW(L"comdlg32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);

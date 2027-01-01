@@ -1,22 +1,22 @@
-/// The entries of Windows inside the menu of this program, asked for only when they are wanted.
+/// The Windows entries in the menu of this program. The program asks for them only when they are necessary.
 namespace vein
 
-/// Remembers what a menu is about and adds the pinned entries and the submenu of Windows to it, just
+/// Records the files that a menu is for. Adds the pinned entries and the Windows submenu immediately
 /// above its last entry.
 fn App.add_shell(mut a: App, spot: Spot, about: str, move items: Vec<MenuItem>) -> Vec<MenuItem> needs { Nat } {
     if !a.aim_shell(spot, about) { return move items }
     let last = items.try_pop()
     if !items.is_empty() && !(items[items.len() - 1] is .Line) { items.push(.Line) }
     for p in a.shell.pins { items.push(.Do(Act { label: p.label.clone(), deed: .Shell(0), on: false, pin: p.key.clone() })) }
-    items.push(.More { label: a.t("Show more options"), glyph: .Some(.Shell), picture: 0, items: [.Do(Act { label: a.t("Loading..."), deed: .Shell(0), on: false })], native: true })
+    items.push(.More { label: a.t("Show more options"), glyph: .Some(.Shell), picture: 0, items: [.Do(Act { label: a.t("Please wait..."), deed: .Shell(0), on: false })], native: true })
     items.push(.Line)
     if last is .Some(i) { items.push(i.clone()) }
-    // The pinned ones have to know their number before they can be chosen.
+    // The pinned entries must know their number before the user can choose them.
     if !a.shell.pins.is_empty() { a.ask_shell() }
     items
 }
 
-/// Notes what Windows would be asked about. False where it has nothing to say.
+/// Records the files to ask Windows about. Returns false if Windows offers nothing for them.
 priv fn App.aim_shell(mut a: App, spot: Spot, about: str) -> bool {
     a.shell.asked = false
     a.shell.paths = []
@@ -40,7 +40,7 @@ fn App.ask_shell(mut a: App) needs { Nat } {
     Nat.shell_ask(pack_paths(a.shell.paths), if a.shell.inside { 1 } else { 0 })
 }
 
-/// The menu as Windows itself draws it, with everything it has. False where there is none.
+/// The full menu, as Windows draws it. Returns false if there is no menu.
 fn App.classic_menu(mut a: App) -> bool needs { Nat } {
     if a.shell.paths.is_empty() { return false }
     a.shell.asked = false
@@ -49,7 +49,7 @@ fn App.classic_menu(mut a: App) -> bool needs { Nat } {
     true
 }
 
-/// Windows has answered: fills in the submenu and wakes the pinned entries.
+/// Windows answered: fills in the submenu and makes the pinned entries available.
 fn App.shell_answered(mut a: App) needs { Nat } {
     let h = Nat.shell_take()
     if h == 0 || !a.shell.asked { return }
@@ -57,7 +57,7 @@ fn App.shell_answered(mut a: App) needs { Nat } {
     a.shell.fresh = .Some(move pictures)
     let known: Vec<Act> = []
     gather(items, mut known)
-    if items.is_empty() { items.push(.Do(Act { label: a.t("Nothing more here"), deed: .Shell(0), on: false })) }
+    if items.is_empty() { items.push(.Do(Act { label: a.t("No more entries"), deed: .Shell(0), on: false })) }
     items.push(.Line)
     items.push(a.entry("Classic Windows menu", .ClassicMenu))
     a.fill_shell(items, known)
@@ -76,7 +76,7 @@ priv fn gather(items: [MenuItem], mut out: Vec<Act>) {
 
 priv fn App.fill_shell(mut a: App, items: [MenuItem], known: [Act]) {
     let native = a.native_at()
-    // The submenu may already be open, saying that it loads.
+    // The submenu can already be open, with a text that it loads.
     let open = if a.menu is .Some(m) { m.cards.len() > 1 && native == .Some(a.opener(1)) } else { false }
     a.menuing() { mut m =>
         for i in 0..m.cards[0].items.len() {
@@ -98,13 +98,13 @@ priv fn App.fill_shell(mut a: App, items: [MenuItem], known: [Act]) {
     }
 }
 
-/// The entry that `pin` stands for, under the name it was pinned with.
+/// The Windows entry with the same key as `pin`.
 priv fn pinned_entry(pin: Act, known: [Act]) -> Option<MenuItem> {
     for k in known { if k.pin == pin.pin { return .Some(.Do(k.clone())) } }
     .None
 }
 
-/// Where the submenu of Windows is in the first card.
+/// The position of the Windows submenu in the first card.
 priv fn App.native_at(a: App) -> Option<u64> {
     let .Some(m) = a.menu else { return .None }
     for i in 0..m.cards[0].items.len() { if m.cards[0].items[i] is .More { native: true, .. } { return .Some(i) } }
@@ -112,19 +112,19 @@ priv fn App.native_at(a: App) -> Option<u64> {
 }
 
 fn App.run_shell(mut a: App, id: u32) needs { Nat } {
-    // It ends by itself after this.
+    // The Windows menu ends automatically after this.
     a.shell.asked = false
     Nat.shell_run(id)
 }
 
-/// Lets go of the menu of Windows once ours has closed.
+/// Releases the Windows menu after our menu closed.
 fn App.shell_sync(mut a: App) needs { Nat } {
     if !a.shell.asked || a.menu.is_some() { return }
     a.shell.asked = false
     Nat.shell_end()
 }
 
-/// Pins the entry at `at` to the main menu, or takes it off.
+/// Pins the entry at `at` to the main menu, or unpins it.
 fn App.toggle_shell_pin(mut a: App, at: MenuSpot) {
     let .Some(m) = a.menu else { return }
     let .Do(act) = m.cards[at.card].items[at.ix] else { return }

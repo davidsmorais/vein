@@ -1,4 +1,4 @@
-// Running other programs, without a shell.
+// Runs other programs, without a shell.
 #include "posix.h"
 #include <errno.h>
 #include <fcntl.h>
@@ -7,7 +7,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-// Runs argv with `input` on stdin, captures stdout into a Blob (NULL out = discard). Returns exit status or -1.
+// Runs argv with `input` on stdin and captures stdout into a Blob (NULL out = discard). Returns the exit status or -1.
 int run_capture(char *const argv[], const char *input, Blob **out) {
     int inpipe[2] = {-1, -1}, outpipe[2] = {-1, -1};
     if (input && pipe(inpipe) != 0) return -1;
@@ -43,7 +43,7 @@ int run_capture(char *const argv[], const char *input, Blob **out) {
     return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
-// Starts a program in `dir` and leaves it to itself.
+// Starts a program in `dir` and does not wait for it.
 uint32_t launch_in(const char *dir, char *const argv[]) {
     pid_t pid = fork();
     if (pid < 0) return error_code(errno);
@@ -56,8 +56,8 @@ uint32_t launch_in(const char *dir, char *const argv[]) {
     return 0;
 }
 
-// Starts a program and leaves it to itself. `command` is its name and its arguments, each followed by
-// a NUL. A pipe that closes by itself once the program runs tells whether it could be started.
+// Starts a program and does not wait for it. `command` is its name and its arguments, with a NUL after
+// each one. A pipe that closes automatically when the program runs tells if the start was successful.
 uint32_t vein_launch(const uint8_t *command, size_t n) {
     char *text = dup_range(command, n);
     size_t count = 0;
@@ -71,7 +71,7 @@ uint32_t vein_launch(const uint8_t *command, size_t n) {
         fcntl(told[1], F_SETFD, FD_CLOEXEC);
         pid_t pid = fork();
         if (pid == 0) {
-            // A second child, so that nobody has to wait for the program itself.
+            // A second child, so that no process must wait for the program itself.
             if (fork() != 0) _exit(0);
             setsid();
             close(told[0]);
@@ -94,5 +94,5 @@ uint32_t vein_launch(const uint8_t *command, size_t n) {
     return err;
 }
 
-// Only Windows has pipes that programs listen on by name.
+// Only Windows has named pipes that programs listen on.
 uint32_t vein_pipe_send(const uint8_t *pipe, size_t pn, const uint8_t *text, size_t tn) { (void)pipe; (void)pn; (void)text; (void)tn; return NOT_SUPPORTED; }

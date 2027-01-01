@@ -1,4 +1,4 @@
-/// Drawing the dialog that connects a folder of another computer.
+/// Draws the dialog that connects a folder of a different computer.
 namespace vein
 
 const CONNECT_W: f32 = 486.0
@@ -6,10 +6,10 @@ const CONNECT_W: f32 = 486.0
 const PORT_W: f32 = 84.0
 const FIELD_GAP: f32 = 8.0
 
-/// The name in front of a row of buttons.
+/// The width of the name before a row of buttons.
 const ROW_LABEL_W: f32 = 112.0
 
-/// A picture to choose from.
+/// The size of a picture that the user can select.
 const ICON_CELL: f32 = 40.0
 
 priv fn connect_dialog(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
@@ -43,16 +43,16 @@ priv fn connect_dialog(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
     connect_buttons(mut v, a, f)
 }
 
-/// The title, with the way to the earlier connections and back.
+/// The title, with the button that opens the earlier connections and goes back.
 priv fn connect_heading(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
     let title = ink(mut v, a.palette().text, face(17.0, true))
     v.row("head", ui.Box { w: px(CONNECT_W), align: .Center, justify: .SpaceBetween }) { mut v =>
-        v.text("t", a.t(if f.history { "Earlier connections" } else { "Add network location" }), title)
+        v.text("t", a.t(if f.history { "Previous connections" } else { "Add a network location" }), title)
         push_button(mut v, a, "history", if f.history { "Back" } else { "History" }, false, .Network(.History))
     }
 }
 
-/// The kinds that work here, and what the others would need.
+/// The kinds that operate on this computer, and the items that are necessary for the others.
 priv fn kind_choice(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
     let here = a.net_kinds_here()
     v.row("kinds", ui.Box { gap: 8.0, pad: ui.Insets.xy(0.0, 4.0) }) { mut v =>
@@ -66,12 +66,12 @@ priv fn kind_choice(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
     v.text_box("more", a.t(missing_kinds()), px(CONNECT_W), .Hug, text)
 }
 
-priv fn missing_kinds() -> str { if std.os.windows() { "SFTP, WebDAV and FTP show here once rclone and WinFsp, two free programs, are installed." } else { "More kinds show here once the gvfs package for them is installed." } }
+priv fn missing_kinds() -> str { if std.os.windows() { "To use SFTP, WebDAV and FTP, install rclone and WinFsp. The two programs are free." } else { "To use more types, install the gvfs package of each type." } }
 
 priv fn kind_fields(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
     if f.kind is .Share {
         v.row("place", ui.Box {}) { mut v => net_field(mut v, a, f, .Server, "Folder", if std.os.windows() { "\\\\server\\share" } else { "server/share" }, CONNECT_W) }
-        net_field(mut v, a, f, .User, if std.os.windows() { "User name (leave empty to use your Windows account)" } else { "User name" }, "name, or DOMAIN\\name", CONNECT_W)
+        net_field(mut v, a, f, .User, if std.os.windows() { "User name (empty: your Windows account)" } else { "User name" }, "name, or DOMAIN\\name", CONNECT_W)
         net_field(mut v, a, f, .Secret, "Password", "", CONNECT_W)
         return
     }
@@ -85,7 +85,7 @@ priv fn kind_fields(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
 
 priv fn secret_label(f: ConnectForm) -> str {
     if !(f.kind is .Ssh) { return "Password" }
-    if f.by_key { "Password of the key file (if it has one)" } else { "Password (leave empty to use your SSH agent)" }
+    if f.by_key { "Password of the key file (if it has one)" } else { "Password (empty: your SSH agent)" }
 }
 
 priv fn sign_in_choice(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
@@ -98,7 +98,7 @@ priv fn sign_in_choice(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
     }
 }
 
-/// The port stands beside the server, and is usually left alone.
+/// The port is adjacent to the server. Users usually do not change it.
 priv fn server_and_port(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
     v.row("place", ui.Box { gap: FIELD_GAP }) { mut v =>
         net_field(mut v, a, f, .Server, "Server", "nas.local, or a full URL", CONNECT_W - PORT_W - FIELD_GAP)
@@ -106,7 +106,7 @@ priv fn server_and_port(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
     }
 }
 
-/// One field below its name. `hint` shows while it is empty.
+/// One field below its name. The field shows `hint` when it is empty.
 priv fn net_field(mut v: ui.View<Msg>, a: App, f: ConnectForm, field: NetField, label: str, hint: str, width: f32) {
     let c = a.palette()
     let name = ink(mut v, c.muted, face(12.0, false))
@@ -122,7 +122,7 @@ priv fn net_field(mut v: ui.View<Msg>, a: App, f: ConnectForm, field: NetField, 
     }
 }
 
-/// The drive letter, one step at a time through the free ones.
+/// The drive letter. Each step goes to the next free letter.
 priv fn letter_choice(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
     let c = a.palette()
     let without = f.no_letter && f.kind is .Share
@@ -133,13 +133,13 @@ priv fn letter_choice(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
         v.text_box("now", if without { "-" } else { f.letter.clone() }, px(34.0), .Hug, now)
         push_button(mut v, a, "after", "›", false, .Network(.Letter { next: true }))
         if f.kind is .Share {
-            push_button(mut v, a, "none", "Without one", f.no_letter, .Network(.NoLetter))
+            push_button(mut v, a, "none", "No letter", f.no_letter, .Network(.NoLetter))
             v.describe_switch(f.no_letter)
         }
     }
 }
 
-priv fn remember_text() -> str { if std.os.windows() { "Remember my credentials (kept by Windows)" } else if std.os.macos() { "Remember my password in the Keychain" } else { "Remember my password (kept by the system)" } }
+priv fn remember_text() -> str { if std.os.windows() { "Save my credentials (Windows keeps them)" } else if std.os.macos() { "Save my password in the Keychain" } else { "Save my password (the system keeps it)" } }
 
 priv fn icon_cell(mut v: ui.View<Msg>, a: App, icon: DeviceIcon, now: DeviceIcon) {
     let c = a.palette()
@@ -151,7 +151,7 @@ priv fn icon_cell(mut v: ui.View<Msg>, a: App, icon: DeviceIcon, now: DeviceIcon
 }
 
 priv fn connect_buttons(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
-    let buttons: Vec<DialogButton> = [main_button(if f.busy { "Connecting..." } else { "Connect" }, .Network(.Go)), cancel_button("Cancel")]
+    let buttons: Vec<DialogButton> = [main_button(if f.busy { "Connection in progress..." } else { "Connect" }, .Network(.Go)), cancel_button("Cancel")]
     if f.kind is .Share && std.os.windows() { buttons.push(DialogButton { key: "system", label: "Use the Windows dialog...", msg: .Network(.SystemDialog) }) }
     dialog_buttons(mut v, a, move buttons)
 }
@@ -162,7 +162,7 @@ const HISTORY_H: f32 = 330.0
 priv fn connect_history(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
     if a.connections.is_empty() {
         let text = ink(mut v, a.palette().muted, face(13.0, false))
-        v.text_box("none", a.t("The servers and folders you connect will be listed here."), px(CONNECT_W), .Hug, text)
+        v.text_box("none", a.t("This list shows the servers and the folders that you connect."), px(CONNECT_W), .Hug, text)
     }
     v.scroll("list", ui.Box { w: px(CONNECT_W), max_h: HISTORY_H, gap: 4.0 }) { mut v => for i in 0..a.connections.len() { history_row(mut v, a, i, a.connections[i]) } }
     if !f.error.is_empty() {
@@ -181,29 +181,29 @@ priv fn history_row(mut v: ui.View<Msg>, a: App, i: u64, s: SavedConnection) {
             line(mut v, "n", s.address().text(), 250.0, c.text, face(13.0, true))
             line(mut v, "d", a.connection_note(s), 250.0, c.muted, face(11.5, false))
         }
-        push_button(mut v, a, "again", "Reconnect", true, .Network(.Again { ix: i }))
+        push_button(mut v, a, "again", "Connect again", true, .Network(.Again { ix: i }))
         push_button(mut v, a, "forget", "Remove", false, .Network(.Forget { ix: i }))
     }
 }
 
-/// The user, the letter and how it signs in, as far as there is something to say.
+/// The user, the letter and the sign-in method, if there is data to show.
 priv fn App.connection_note(a: App, s: SavedConnection) -> str {
     let parts: Vec<str> = [a.t(s.address().kind.name())]
     if s.address().kind is .Share && !s.user.is_empty() { parts.push(s.user.clone()) }
     if !s.letter.is_empty() { parts.push(s.letter.clone()) }
-    if s.remembered { parts.push(a.t("password remembered")) } else if s.asks_password { parts.push(a.t("asks for the password")) }
+    if s.remembered { parts.push(a.t("password saved")) } else if s.asks_password { parts.push(a.t("password necessary")) }
     std.text.join(parts, "  ·  ")
 }
 
-/// Before a server is trusted for the first time, the user compares its keys.
+/// Before the user trusts a server for the first time, they compare its keys.
 priv fn stranger_question(mut v: ui.View<Msg>, a: App, f: ConnectForm) {
     let c = a.palette()
     let title = ink(mut v, c.text, face(17.0, true))
     let text = ink(mut v, c.muted, face(13.5, false))
     let keys = ink(mut v, c.text, face(12.5, false))
     v.text("t", a.t("Is this your server?"), title)
-    v.text_box("b", a.t("You have never connected to it from this computer. If one of these keys is the one its owner gave you, go on. If not, somebody may be posing as it."), px(CONNECT_W), .Hug, text)
+    v.text_box("b", a.t("This is the first connection from this computer to this server. Compare these keys with the key that the server owner gave you. If no key is the same, do not connect. The server can be false."), px(CONNECT_W), .Hug, text)
     v.spacer("g", px(1.0), px(4.0))
     v.text_box("k", f.stranger, px(CONNECT_W), .Hug, keys)
-    dialog_buttons(mut v, a, [main_button("Trust it and connect", .Network(.Go)), cancel_button("Cancel")])
+    dialog_buttons(mut v, a, [main_button("Trust the server and connect", .Network(.Go)), cancel_button("Cancel")])
 }

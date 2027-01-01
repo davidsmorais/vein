@@ -1,5 +1,6 @@
 #!/bin/sh
-# Puts the Linux program in a folder with all it needs, ready for a tarball or for its install.sh.
+# Puts the Linux program in a folder with all the files that it uses, ready for a tarball or for its
+# install.sh.
 # Usage: tools/stage-linux.sh PROGRAM FOLDER [LIBWGPU_NATIVE]
 set -eu
 

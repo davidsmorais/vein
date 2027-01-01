@@ -1,16 +1,16 @@
-/// How large the preview of a picture is, and where it goes.
+/// The size and the position of the preview of a picture.
 namespace vein
 
-/// The part of the monitor's shorter side that a preview takes.
+/// The part of the shorter side of the monitor that a preview uses.
 const PREVIEW_SHARE: f32 = 0.46
 
-/// Smaller than this, a picture tells little.
+/// A smaller picture does not show sufficient detail.
 const PREVIEW_MIN: f32 = 280.0
 
-/// What is left free between the preview and the edges of the window.
+/// The free space between the preview and the edges of the window.
 const PREVIEW_MARGIN: f32 = 12.0
 
-/// The monitor to go by when the system does not tell, in points.
+/// The monitor size to use when the system does not give one, in points.
 const USUAL_MONITOR: f32 = 1080.0
 
 /// The side of the card on a monitor of that size, as `Nat.monitor` gives it. It always fits in the window.
@@ -21,10 +21,10 @@ fn App.preview_side(a: App, monitor: u64) -> f32 {
     std.num.min(std.num.max(shorter * PREVIEW_SHARE, PREVIEW_MIN), room)
 }
 
-/// The side of the card once its picture is known: a small picture does not get a large empty card.
+/// The side of the card when the size of its picture is known. Thus, a small picture does not get a large empty card.
 fn App.fitted_side(a: App) -> f32 { std.num.min(a.look.side, std.num.max(std.num.max(a.look.w, a.look.h), PREVIEW_MIN)) }
 
-/// Top left of the preview: beside the pointer, flipped or pushed back so it stays in the window.
+/// The top left corner of the preview, adjacent to the pointer. It moves to the other side or inward to stay in the window.
 pub fn App.look_corner(a: App) -> (f32, f32) {
     let side = a.look.side
     let x = if a.look.x + 20.0 + side <= a.w { a.look.x + 20.0 } else { a.look.x - 20.0 - side }

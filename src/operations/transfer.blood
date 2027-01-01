@@ -1,7 +1,7 @@
-/// Copy and move. Nothing is ever overwritten in place, replaced files go to the Recycle Bin or Trash, and the source of a move between drives is removed only after every byte of it has been copied.
+/// Copy and move. This code never overwrites a file directly. Replaced files go to the Recycle Bin or the Trash. In a move between drives, it deletes the source only after it copied every byte.
 namespace vein
 
-/// Copies `src` to `dst`, which must not exist. True when everything arrived.
+/// Copies `src` to `dst`, which must not exist. Returns true when it copied everything.
 priv fn copy_tree(src: str, dst: str, mut r: Report) -> bool needs { Nat } {
     if stopped(mut r) { return false }
     let k = Nat.kind(src)
@@ -19,7 +19,7 @@ priv fn copy_tree(src: str, dst: str, mut r: Report) -> bool needs { Nat } {
     r.take_failures(h) && !stopped(mut r)
 }
 
-/// The same for a folder, on systems without a faster way.
+/// The same for a folder, on systems without a faster method.
 priv fn copy_one_by_one(src: str, dst: str, mut r: Report) -> bool needs { Nat } {
     let made = Nat.mkdir(dst)
     if made != 0 {
@@ -42,7 +42,7 @@ priv fn copy_one_by_one(src: str, dst: str, mut r: Report) -> bool needs { Nat }
     }
 }
 
-/// Deletes a tree whose every file is known to exist elsewhere. Never follows links.
+/// Deletes a tree when a copy of each of its files exists in another location. It never follows links.
 priv fn remove_copied(src: str, mut r: Report) needs { Nat } {
     let h = Nat.erase(pack_paths([src.clone()]))
     if h != 0 {
@@ -54,8 +54,8 @@ priv fn remove_copied(src: str, mut r: Report) needs { Nat } {
     if code != 0 { r.fail_with(src, code) }
 }
 
-/// Copies or moves a whole selection. Files that land on free names are copied many at a time; the
-/// rest goes one by one, because each may need a choice of its own.
+/// Copies or moves a full selection. Files with free names at the destination go many at a time. The
+/// others go one at a time, because each one can have a different choice.
 priv fn transfer_all(sources: [str], dest: str, moving: bool, clash: Clash, mut r: Report) needs { Nat } {
     let pairs: Vec<str> = []
     let names: Set<str> = Set.new()
@@ -81,7 +81,7 @@ priv fn transfer_all(sources: [str], dest: str, moving: bool, clash: Clash, mut 
     for s in rest { transfer(s, dest, moving, clash, mut r) }
 }
 
-/// Puts `src` at `dst`, which must not exist. Falls back to copy and delete between drives.
+/// Moves or copies `src` to `dst`, which must not exist. Between drives, a move copies and then deletes.
 priv fn place(src: str, dst: str, moving: bool, mut r: Report) -> bool needs { Nat } {
     if !moving { return copy_tree(src, dst, mut r) }
     let code = Nat.move_path(src, dst)
@@ -108,12 +108,12 @@ priv fn put(src: str, dst: str, moving: bool, mut r: Report) needs { Nat } {
     if place(src, dst, moving, mut r) {
         note(src, dst, moving, mut r)
     } else if exists(dst) {
-        // A partial copy stays undoable; the originals were not touched.
+        // The user can undo a partial copy. The originals did not change.
         r.steps.push(.Created(dst.clone()))
     }
 }
 
-/// Lands the new version beside the old one first, so a failure at any point leaves one intact.
+/// Puts the new version adjacent to the old one first. Thus, an error at any point leaves one of them complete.
 priv fn replace(src: str, dst: str, moving: bool, mut r: Report) needs { Nat } {
     let dir = parent(dst) ?? dst
     let temp = join(dir, free_name("${base_name(dst)}.vein-part", true) { n => exists(join(dir, n)) })
@@ -146,7 +146,7 @@ priv fn transfer(src: str, dest: str, moving: bool, clash: Clash, mut r: Report)
     }
     let dir = (k & 6) == 2
     if dir && is_within(dest, src) {
-        r.failures.push("${base_name(src)}: ${say_in(r.lang, "A folder can't go inside itself.")}")
+        r.failures.push("${base_name(src)}: ${say_in(r.lang, "You cannot put a folder into the same folder.")}")
         return
     }
     let name = base_name(src)
@@ -169,7 +169,7 @@ priv fn transfer(src: str, dest: str, moving: bool, clash: Clash, mut r: Report)
                 replace(src, dst, moving, mut r)
                 return
             }
-            // Two folders merge, and the same choice applies to each file inside.
+            // Two folders merge, and the same choice applies to each file in them.
             match read_dir(src) {
                 .Err(code) => r.fail_with(src, code)
                 .Ok(children) => {
@@ -181,10 +181,10 @@ priv fn transfer(src: str, dest: str, moving: bool, clash: Clash, mut r: Report)
     }
 }
 
-/// From this many files on, reading the destination once is quicker than asking about each of them.
+/// From this number of files, it is quicker to read the destination one time than to ask about each file.
 const MANY_FILES: u64 = 200
 
-/// How many of `sources` would land on something that already exists in `dest`.
+/// The number of `sources` whose name already exists in `dest`.
 pub fn clashes(sources: [str], dest: str) -> u64 needs { Nat } {
     let landing: Vec<str> = []
     for s in sources {

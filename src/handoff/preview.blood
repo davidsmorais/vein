@@ -1,12 +1,12 @@
-/// Quick Look: showing what is selected in another program.
+/// Quick Look: shows the selected item in another program.
 namespace vein
 
 const PIPE_START: str = "pipe:"
 
-/// Stands between the message for a pipe and the program to start when nobody listens to it.
+/// The text between the message for a pipe and the program to start when nothing listens to the pipe.
 const PIPE_ELSE: str = "||"
 
-/// A program that waits for messages instead of being started for every file.
+/// A program that waits for messages. Thus, it is not necessary to start it for each file.
 pub struct PreviewPipe {
     pub name: str
     pub message: str
@@ -14,7 +14,7 @@ pub struct PreviewPipe {
     pub command: str
 }
 
-/// Reads `pipe:\\.\pipe\name message {file} || command`. Nothing when the setting is a plain command.
+/// Reads `pipe:\\.\pipe\name message {file} || command`. Returns nothing when the setting is a plain command.
 pub fn preview_pipe(text: str) -> Option<PreviewPipe> {
     if !text.starts_with(PIPE_START) { return .None }
     let rest = text[PIPE_START.len()..text.len()].trim().clone()
@@ -24,13 +24,13 @@ pub fn preview_pipe(text: str) -> Option<PreviewPipe> {
     .Some(PreviewPipe { name, message: tail[0..at].trim().clone(), command: tail[at + PIPE_ELSE.len()..tail.len()].trim().clone() })
 }
 
-/// The program of the user, or the one of macOS. Empty: this window shows the details itself.
+/// The program of the user, or the one of macOS. If it is empty, this window shows the details.
 priv fn App.preview_command(a: App) -> str {
     let own = a.option(.PreviewProgram).trim().clone()
     if own.is_empty() && std.os.macos() { "qlmanage -p {file}" } else { own }
 }
 
-/// The space bar: shows what is selected, or stops showing it.
+/// The space bar: shows the selected item, or stops the preview.
 fn App.quick_look(mut a: App, mut c: ui.Cmds<Msg>) {
     let picked = a.subject()
     if picked.is_empty() || is_archive_path(picked[0]) { return }
@@ -48,7 +48,7 @@ fn App.quick_look(mut a: App, mut c: ui.Cmds<Msg>) {
     a.reqs.push(.Launch { command: fill_template(command, [("{file}", picked)]) })
 }
 
-/// Tells an open preview that something else is selected.
+/// Tells an open preview that the selection changed.
 fn App.looking_sync(mut a: App) {
     if !a.looking { return }
     let picked = a.subject()

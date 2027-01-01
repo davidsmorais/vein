@@ -1,9 +1,9 @@
-// Connecting folders of other computers as drives, and taking them off again. Shared folders go
-// through Windows itself (share.c); SFTP, WebDAV and FTP through rclone (mount.c).
+// Connects folders of other computers as drives, and disconnects them. Shared folders use Windows
+// itself (share.c). SFTP, WebDAV and FTP use rclone (mount.c).
 #include "network.h"
 #include <stdlib.h>
 
-// The next of the texts that each end in a NUL, as far as it fits in `out`.
+// Reads the next text from a list with a NUL after each text. Cuts the text if `out` is too small.
 static void next_text(const uint8_t **at, const uint8_t *end, wchar_t *out, size_t cap) {
     size_t n = strnlen((const char *)*at, (size_t)(end - *at));
     wchar_t *w = widen(*at, n);
@@ -14,7 +14,7 @@ static void next_text(const uint8_t **at, const uint8_t *end, wchar_t *out, size
     if (*at < end) ++*at;
 }
 
-// The letters of drives that are there, and of those Windows brings back once they answer.
+// The letters of the current drives, and of the drives that Windows will connect again when they answer.
 static uint32_t letters_taken(void) {
     uint32_t taken = GetLogicalDrives();
     HKEY remembered;
@@ -28,17 +28,17 @@ static uint32_t letters_taken(void) {
     return taken;
 }
 
-// One bit for each letter from C on that a new drive can have.
+// One bit for each letter from C that a new drive can have.
 uint32_t vein_net_letters(void) { return ~letters_taken() & 0x3FFFFFCu; }
 
 bool letter_free(wchar_t letter) { return letter >= L'A' && letter <= L'Z' && (vein_net_letters() >> (letter - L'A') & 1); }
 
-// One bit for each kind of connection that works on this computer.
+// One bit for each type of connection that operates on this computer.
 uint32_t vein_net_kinds(void) {
     return NET_KEEPS_PASSWORDS | (shares_here() ? 1u << NET_SHARE : 0) | (mounts_here() ? 1u << NET_SSH | 1u << NET_DAV | 1u << NET_FTP : 0);
 }
 
-// In step with `packed` in src/workers/network_lane.blood. The caller wipes and frees it.
+// Must agree with `packed` in src/workers/network_lane.blood. The caller must wipe and free it.
 static NetAsk *read_ask(uint32_t kind, const uint8_t *request, size_t n) {
     NetAsk *ask = calloc(1, sizeof *ask);
     if (!ask) return NULL;
@@ -65,7 +65,7 @@ static void drop_ask(NetAsk *ask) {
     free(ask);
 }
 
-// Answers u32 outcome, u32 code, text NUL.
+// Returns u32 outcome, u32 code, text NUL.
 uint64_t vein_net_connect(uint32_t kind, const uint8_t *request, size_t n) {
     Blob *b = blob_new();
     NetAsk *ask = kind <= NET_FTP ? read_ask(kind, request, n) : NULL;
@@ -75,7 +75,7 @@ uint64_t vein_net_connect(uint32_t kind, const uint8_t *request, size_t n) {
         if (ask->letter && !letter_free(ask->letter)) answer->code = blood_err(ERROR_ALREADY_ASSIGNED);
         else if (kind == NET_SHARE) share_connect(ask, answer);
         else mount_connect(ask, answer);
-        // Only a password that worked is worth keeping.
+        // Keep only a password that the server accepted.
         if (answer->outcome == NET_READY && ask->remember && ask->password[0]) credential_keep(ask, ask->password);
         blob_put(b, &answer->outcome, 4);
         blob_put(b, &answer->code, 4);
@@ -92,8 +92,8 @@ void vein_net_forget(uint32_t kind, const uint8_t *request, size_t n) {
     drop_ask(ask);
 }
 
-// `path` is the root of a drive, or the address of a shared folder without one, that was connected
-// here or by Windows.
+// `path` is the root of a drive, or the address of a shared folder without a drive. VeinExplorer or
+// Windows connected it.
 uint32_t vein_net_disconnect(const uint8_t *path, size_t n) {
     if (!n) return blood_err(ERROR_INVALID_NAME);
     wchar_t name[128];

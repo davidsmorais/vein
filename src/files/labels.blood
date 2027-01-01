@@ -1,4 +1,4 @@
-/// How sizes, types, dates and counts read in the window.
+/// The text of sizes, types, dates and counts in the window.
 namespace vein
 
 pub fn type_label(e: Entry, lang: Lang = .English) -> str {
@@ -26,7 +26,7 @@ pub fn type_label(e: Entry, lang: Lang = .English) -> str {
     fill_in(lang, noun, [upper])
 }
 
-/// `1.4 MB`, in 1024 steps.
+/// `1.4 MB`, in steps of 1024.
 pub fn size_text(n: u64) -> str {
     if n < 1024 { return "$n B" }
     let units = ["KB", "MB", "GB", "TB", "PB"]
@@ -43,9 +43,9 @@ pub fn size_text(n: u64) -> str {
     "$whole.${if tenth > 9 { 9u64 } else { tenth }} $unit"
 }
 
-/// A `YYYY-MM-DD HH:MM` stamp the way people say it: `Today 14:03`, `Yesterday 09:12`,
-/// `5 Dec 13:04` earlier this year, and `22 Aug 2024` before that. `today` and `yesterday` are
-/// `YYYY-MM-DD`.
+/// A `YYYY-MM-DD HH:MM` stamp in the form that people say it: `Today 14:03` or `Yesterday 09:12`.
+/// An earlier date of this year is `5 Dec 13:04`, and an older date is `22 Aug 2024`. `today` and
+/// `yesterday` are `YYYY-MM-DD`.
 pub fn friendly_date(stamp: str, today: str, yesterday: str, lang: Lang = .English) -> str {
     if stamp.len() < 16 || today.len() < 10 { return stamp.clone() }
     let day = stamp[0..10].clone()

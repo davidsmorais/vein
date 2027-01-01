@@ -1,4 +1,4 @@
-/// Settings, File operations: copying, moving, deleting and renaming.
+/// Settings, File operations: to copy, move, delete and rename.
 namespace vein
 
 priv fn operation_groups() -> Vec<SettingGroup> {
@@ -6,23 +6,23 @@ priv fn operation_groups() -> Vec<SettingGroup> {
 }
 
 priv fn copy_rows() -> Vec<SettingRow> {
-    let rows: Vec<SettingRow> = [SettingRow { id: .DragRule, label: "Dragging files with no key held", note: if std.os.macos() { "Option always copies and Command always moves." } else { "Ctrl always copies and Shift always moves." }, glyph: .Move }]
-    // The others copy file after file whatever this says.
-    if std.os.windows() { rows.push(SettingRow { id: .FastCopy, label: "Fast copy", note: "Copy several files at a time. Off: one after another.", glyph: .Bolt }) }
-    rows.push(SettingRow { id: .OnePerDrive, label: "One job at a time per drive", note: "Jobs that share a drive wait for each other. Off: they run side by side.", glyph: .Drive })
-    rows.push(SettingRow { id: .VerifyCopy, label: "Verify after copying", note: "Read every copy back and compare it with the original. Copying takes about twice as long.", glyph: .Check })
+    let rows: Vec<SettingRow> = [SettingRow { id: .DragRule, label: "Drag files without a key", note: if std.os.macos() { "Hold Option to copy. Hold Command to move." } else { "Hold Ctrl to copy. Hold Shift to move." }, glyph: .Move }]
+    // The other systems copy one file after the other and ignore this setting.
+    if std.os.windows() { rows.push(SettingRow { id: .FastCopy, label: "Fast copy", note: "Copy more than one file at the same time. Off: copy one file at a time.", glyph: .Bolt }) }
+    rows.push(SettingRow { id: .OnePerDrive, label: "Do one job at a time on each drive", note: "A job waits for the previous job on the same drive. Off: the jobs operate at the same time.", glyph: .Drive })
+    rows.push(SettingRow { id: .VerifyCopy, label: "Compare after a copy", note: "Read each copy and compare it with the initial file. The copy time is approximately two times longer.", glyph: .Check })
     rows
 }
 
 priv fn delete_rows() -> Vec<SettingRow> {
     let rows: Vec<SettingRow> = []
-    if std.os.windows() { rows.push(SettingRow { id: .FastBin, label: "Fast Recycle Bin", note: "Off: Windows does the deleting, which is slower and can't be undone with Ctrl+Z here.", glyph: .Bolt }) }
-    rows.push(SettingRow { id: .AskBin, label: "Ask before moving to the ${bin_name()}", note: "Deleting permanently always asks.", glyph: .Trash })
-    rows.push(SettingRow { id: .WarnExtension, label: "Warn when changing a file extension", glyph: .Rename })
+    if std.os.windows() { rows.push(SettingRow { id: .FastBin, label: "Fast Recycle Bin", note: "Off: Windows deletes the files. This is slower, and you cannot undo it here with Ctrl+Z.", glyph: .Bolt }) }
+    rows.push(SettingRow { id: .AskBin, label: "Ask before a move to the ${bin_name()}", note: "The program always asks before it deletes files permanently.", glyph: .Trash })
+    rows.push(SettingRow { id: .WarnExtension, label: "Show a warning before a file extension changes", glyph: .Rename })
     rows
 }
 
-/// Tells the C side how to do the next jobs.
+/// Tells the C code how to do the next jobs.
 fn App.tell_work_rules(a: App) needs { Nat } {
     let rules: u32 = 0
     for (setting, bit) in [(Setting.FastCopy, RULE_FAST_COPY), (Setting.VerifyCopy, RULE_VERIFY), (Setting.FastBin, RULE_FAST_BIN)] { if a.is_on(setting) { rules |= bit } }

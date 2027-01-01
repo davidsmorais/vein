@@ -1,4 +1,4 @@
-/// The name of a section, and the small buttons beside it.
+/// The name of a section, and the small buttons at its side.
 namespace vein
 
 const HEAD_BUTTON: f32 = 22.0
@@ -13,7 +13,7 @@ priv fn heading_buttons(a: App, s: Section) -> Vec<(Glyph, Cmd)> {
     }
 }
 
-/// The button of a heading at `x`. The last place in the row belongs to the arrow.
+/// The button of a heading at `x`. The last place in the row is for the arrow.
 priv fn heading_button_at(a: App, s: Section, x: f32, width: f32) -> Option<Cmd> {
     let all = heading_buttons(a, s)
     let from = width - 6.0 - HEAD_BUTTON * (all.len() + 1).to_f32()

@@ -1,4 +1,4 @@
-/// Sorting and filtering a listing.
+/// Sorts and filters a listing.
 namespace vein
 
 @derive(Copy, Eq)
@@ -27,7 +27,7 @@ pub struct Sort {
 
 priv fn is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
 
-/// Case-insensitive, and digits compare as numbers, so `file2` comes before `file10`.
+/// Ignores case and compares digits as numbers. Thus, `file2` comes before `file10`.
 pub fn natural(a: str, b: str) -> Ordering {
     let i: u64 = 0
     let j: u64 = 0
@@ -62,7 +62,7 @@ pub fn natural(a: str, b: str) -> Ordering {
 
 priv fn order_u64(a: u64, b: u64) -> Ordering { if a < b { .Less } else if a > b { .Greater } else { .Equal } }
 
-/// Folders always come first; ties fall back to the name.
+/// Folders always come first. If two entries are equal, the name sets the order.
 pub fn compare(a: Entry, b: Entry, s: Sort) -> Ordering {
     if a.is_dir() != b.is_dir() { return if a.is_dir() { .Less } else { .Greater } }
     let first: Ordering = match s.by {
@@ -77,7 +77,7 @@ pub fn compare(a: Entry, b: Entry, s: Sort) -> Ordering {
     if turned is .Equal { natural(a.name, b.name) } else { turned }
 }
 
-/// Indices into `entries` in display order, keeping only names that contain `needle`.
+/// Indices into `entries` in the order of the window. Includes only the names that contain `needle`.
 pub fn arrange(entries: [Entry], needle: str, show_hidden: bool, s: Sort) -> Vec<u64> {
     let out: Vec<u64> = []
     let want = std.text.lower(needle.trim().clone())

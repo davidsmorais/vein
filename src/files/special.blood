@@ -1,25 +1,25 @@
-/// Places that are not folders on a disk: the Home page, the Recycle Bin and the shelf.
+/// Places that are not folders on a drive: the Home page, the Recycle Bin and the shelf.
 namespace vein
 
 pub const BIN_PATH: str = "bin:"
 
-/// The page a new tab starts with.
+/// The page that a new tab shows first.
 pub const HOME_PATH: str = "home:"
 
-/// Where files land that are dropped on the shelf. Nothing ever opens it.
+/// The destination of files that the user drops on the shelf. Nothing ever opens it.
 pub const SHELF_PATH: str = "shelf:"
 
 pub fn is_bin(path: str) -> bool { path == BIN_PATH }
 
 pub fn is_home(path: str) -> bool { path == HOME_PATH }
 
-/// Whether `path` is one of these places or a tag, so that nothing can be created or put in it.
+/// True if `path` is one of these places or a tag. The user cannot create or put items in them.
 pub fn is_special(path: str) -> bool { is_bin(path) || is_home(path) || is_tag(path) }
 
-/// Whether the tab shows the Home page. A search from there shows a list instead.
+/// True if the tab shows the Home page. A search from that page shows a list instead.
 pub fn Tab.at_home(t: Tab) -> bool { is_home(t.path) && !t.searching() }
 
-/// What a tab or a drop target is called.
+/// The name of a tab or of a drop target.
 pub fn App.place_name(a: App, path: str) -> str {
     if tag_of_place(path) is .Some(t) { a.t(t.name()) } else if is_bin(path) { a.t(bin_name()) } else if is_home(path) { a.t("Home") } else if path == SHELF_PATH { a.t(Section.Shelf.name()) } else { base_name(path) }
 }
@@ -30,5 +30,5 @@ fn App.tab_icon(a: App, t: Tab) -> ui.ImageId {
     if is_tag(t.path) { a.glyph(.Tag) } else if is_bin(t.path) { a.glyph(.Trash) } else if is_home(t.path) { a.glyph(.Home) } else { if is_root(t.path) { a.drive_icon(t.path) } else { a.folder_icon(t.path) } }
 }
 
-/// The name an entry of `t` is shown under. In the Recycle Bin the file itself has another one.
+/// The name that the window shows for an entry of `t`. In the Recycle Bin, the file has a different name.
 fn App.name_in(a: App, t: Tab, path: str) -> str { if t.index_of(path) is .Some(ix) { t.at(ix).name.clone() } else { base_name(path) } }

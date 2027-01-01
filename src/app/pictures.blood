@@ -1,12 +1,13 @@
-/// Drawing the small pictures and handing them to the graphics card. Handing one over takes about a
-/// millisecond, so what shows first goes first and the rest follows a few at a time.
+/// Draws the small pictures and sends them to the graphics card. To send one picture takes
+/// approximately one millisecond. Thus, the pictures that show first go first, and the others follow in
+/// small groups.
 namespace vein
 
-/// How many pictures follow in each turn.
+/// The number of pictures that follow in each turn.
 const PER_TURN: u64 = 10
 
-/// Brings the pictures in line with the theme and the scale. Answers whether
-/// the frame has to be drawn again: the few that follow show with the next one, unless they are the last.
+/// Makes the pictures agree with the theme and the scale. Returns true if the window must draw the frame
+/// again. The pictures that follow show with the next frame, unless they are the last ones.
 priv fn hang_pictures(mut a: App, mut sh: ui.Window, scale: f32) -> bool needs { ui.WindowHost } {
     let tint = a.icon_tint()
     let stroke = a.palette().stroke()
@@ -30,7 +31,7 @@ priv fn hang_pictures(mut a: App, mut sh: ui.Window, scale: f32) -> bool needs {
     first || a.pictures.due.is_empty()
 }
 
-/// Puts every picture on the list, and answers how many of them the first frame needs.
+/// Puts all pictures on the list. Returns the number of pictures that the first frame uses.
 priv fn App.order_pictures(mut a: App) -> u64 {
     if !a.pictures.ready() {
         let none = ui.ImageId.none()
@@ -54,7 +55,7 @@ priv fn App.order_pictures(mut a: App) -> u64 {
     for i in 0..DEVICE_ICONS { due.push((.DeviceTile, i)) }
     for i in 0..a.pictures.symbols.len() {
         if !first.contains((PictureSet.Glyph, i)) { due.push((.Glyph, i)) }
-        // The chosen entry of a menu of macOS is white, whatever its symbol.
+        // The selected entry of a macOS menu is white, for all symbols.
         if a.is_native() && !first.contains((PictureSet.Mark, i)) { due.push((.Mark, i)) }
     }
     for i in 0..DEVICE_ICONS { if !first.contains((PictureSet.Device, i)) { due.push((.Device, i)) } }
@@ -63,15 +64,15 @@ priv fn App.order_pictures(mut a: App) -> u64 {
     first.len()
 }
 
-/// What a window shows as soon as it opens.
+/// The pictures that a window shows immediately after it opens.
 priv fn App.first_pictures(a: App) -> Vec<(PictureSet, u64)> {
     let first: Vec<(PictureSet, u64)> = [(PictureSet.Icon, i) for i in 0..KINDS]
-    // Every computer has one; the icons of other drives come right after.
+    // Each computer has one. The icons of other drives come immediately after it.
     first.push((.Device, DeviceIcon.Disk.index()))
     let shown: Vec<Glyph> = [.Search, .Trash, .More, .Close]
     for t in a.toolbar().tools { shown.push(t.glyph) }
     let marked: Vec<Glyph> = place_glyphs()
-    // The cross on the small pictures of the settings, and the tick of a ticked box.
+    // The cross on the small pictures of the settings, and the check mark of a selected check box.
     marked.push(.Close)
     marked.push(.Check)
     for i in 0..a.pictures.symbols.len() {
@@ -83,7 +84,7 @@ priv fn App.first_pictures(a: App) -> Vec<(PictureSet, u64)> {
     first
 }
 
-/// The pixels of one picture and how many there are to a side.
+/// The pixels of one picture, and the number of pixels on each side.
 priv fn picture(set: PictureSet, ix: u64, scale: f32, stroke: str, accent: str, tint: u32) -> (Vec<u8>, u64) {
     let size: f32 = match set { .Icon | .Device => 20.0, .DeviceTile => 32.0, .Tile => 56.0, .Poster => 104.0, .Glyph | .Mark | .Hue => 18.0 }
     let px = (size * scale).to_u64()

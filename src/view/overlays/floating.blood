@@ -1,4 +1,4 @@
-/// What floats over the lists: a name being edited, a preview, dragged files and notices.
+/// The items that float on top of the lists: the field to edit a name, a preview, dragged files and notices.
 namespace vein
 
 priv fn rename_field(mut v: ui.View<Msg>, a: App) {
@@ -12,7 +12,7 @@ priv fn rename_field(mut v: ui.View<Msg>, a: App) {
     let (m, k, s): (f32, f32, f32) = if t.columned() { (0.0, 0.0, 14.0) } else { column_widths(l.w) }
     let (x, y, w): (f32, f32, f32) = if t.tiled() { (6.0 + (ix % t.columns(l.w)).to_f32() * t.tile_size().0, row + 20.0 + t.tile_picture(), t.tile_size().0) } else { (36.0, row + 1.0, std.num.max(l.w - m - k - s - 52.0, 60.0)) }
     let style = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(rgb(c.surface)), color: .Some(rgb(c.text)), border_w: 1.0, border: .Some(rgb(c.accent)), radius: 4.0, pad: ui.Insets.xy(5.0, 5.0), font: face(13.0, false) })
-    // The field is a direct child of the root so that focus can find it; margins place it.
+    // The field is a direct child of the root so that the focus can find it. Margins set its position.
     let hold = v.style(ui.Style { blocks_input: false })
     v.col("rename", ui.Box { style: hold, w: .Fill, h: .Fill, pad: ui.Insets { left: l.x + x, top: l.y + y } }) { mut v =>
         v.text_field("field", a.t("New name"), r.field, ui.FieldSpec { w: px(w), h: px(28.0), style }) { move ch => Msg.RenameText { change: move ch } }
@@ -52,7 +52,7 @@ priv fn drag_badge(mut v: ui.View<Msg>, a: App) {
     v.col("badge", ui.Box { style: hold, w: .Fill, h: .Fill, pad: ui.Insets { left: std.num.max(x + 14.0, 0.0), top: std.num.max(y + 14.0, 0.0) } }) { mut v => v.text("t", short, card) }
 }
 
-/// Progress of the running job, or the last thing that happened.
+/// The progress of the current job, or the last event.
 priv fn notice(mut v: ui.View<Msg>, a: App) {
     let c = a.palette()
     if a.jobs == 0 && a.toast.is_empty() { return }

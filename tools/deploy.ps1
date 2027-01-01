@@ -1,21 +1,21 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-Publishes VeinExplorer to a tagged GitHub release.
+Publishes VeinExplorer to the GitHub release of a tag.
 
 .DESCRIPTION
-Starts the Release workflow on GitHub Actions and waits for it. The workflow builds
-VeinExplorer.exe, its installer and the macOS package from the tag and attaches them to that tag's release with
-SHA256SUMS.txt and CHANGELOG.md. The tag's changelog entry becomes the release notes.
-The changelog is read from main. Running this again replaces the files.
+Starts the Release workflow on GitHub Actions and waits for its end. The workflow builds
+VeinExplorer.exe, its installer and the macOS package from the tag. Then it adds them to the release of
+that tag, with SHA256SUMS.txt and CHANGELOG.md. The changelog entry of the tag becomes the release notes.
+The workflow reads the changelog from main. If you run this script again, it replaces the files.
 
-Nothing is built on your machine. Needs the GitHub CLI (gh), signed in.
+This script does not build on your computer. Install the GitHub CLI (gh) and sign in first.
 
 .PARAMETER Tag
-The tag to release. It must already be on GitHub. Defaults to v and the version in package.blood.
+The tag to release. GitHub must have this tag. The default is v and the version in package.blood.
 
 .PARAMETER DryRun
-Run the checks and stop before starting the workflow.
+Does the checks, but does not start the workflow.
 
 .EXAMPLE
 ./tools/deploy.ps1
@@ -35,7 +35,7 @@ $archWorkflow = 'arch.yml'
 
 function Invoke-Gh {
     $output = gh @args
-    if ($LASTEXITCODE) { throw "gh $args failed." }
+    if ($LASTEXITCODE) { throw "gh $args was not successful." }
     $output
 }
 
@@ -51,18 +51,18 @@ if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
 
 if (-not $Tag) {
     $manifest = Get-Content (Join-Path $PSScriptRoot '..' 'package.blood') -Raw
-    if ($manifest -notmatch 'version:\s*"([^"]+)"') { throw 'package.blood has no version. Pass -Tag.' }
+    if ($manifest -notmatch 'version:\s*"([^"]+)"') { throw 'package.blood does not contain a version. Use -Tag.' }
     $Tag = "v$($Matches[1])"
 }
 
-# The runner only sees what is on GitHub, so check there rather than in this checkout.
+# The runner sees only the contents of GitHub. Thus, do the check there and not in this checkout.
 gh api "repos/$repo/git/ref/tags/$Tag" --silent
-if ($LASTEXITCODE) { throw "Tag $Tag was not found on GitHub. Push it first: git push origin $Tag" }
+if ($LASTEXITCODE) { throw "GitHub does not have the tag $Tag. Push the tag first: git push origin $Tag" }
 
 $version = $Tag -replace '^v'
 $changelog = Invoke-Gh api "repos/$repo/contents/CHANGELOG.md?ref=main" -H 'Accept: application/vnd.github.raw+json'
 if (-not ($changelog -match "^## \[$([regex]::Escape($version))\]")) {
-    throw "CHANGELOG.md on main has no [$version] entry. Add it, commit and push, then run this again."
+    throw "CHANGELOG.md on main does not contain a [$version] entry. Add the entry, commit and push. Then run this script again."
 }
 
 if ($DryRun) {
@@ -70,7 +70,7 @@ if ($DryRun) {
     return
 }
 
-# Run ids only increase, so ours are the matching runs newer than the latest ones before we started.
+# Run ids only increase. Thus, our runs are the matching runs that are newer than the latest ones before the start.
 $previous = [long](Get-DispatchedRun $workflow | Measure-Object databaseId -Maximum).Maximum
 $archPrevious = [long](Get-DispatchedRun $archWorkflow | Measure-Object databaseId -Maximum).Maximum
 Invoke-Gh workflow run $workflow --repo $repo --ref main -f "tag=$Tag"
@@ -84,19 +84,19 @@ function Find-Run([string]$ForWorkflow, [string]$Title, [long]$After) {
             Select-Object -First 1
         if ($found) { return $found }
     }
-    throw "The $ForWorkflow run did not show up. Check https://github.com/$repo/actions"
+    throw "The $ForWorkflow run did not start. Go to https://github.com/$repo/actions"
 }
 
 $run = Find-Run $workflow "Release $Tag" $previous
 gh run watch $run.databaseId --repo $repo --exit-status --interval 15
 if ($LASTEXITCODE) {
-    throw "The release failed. See the log: gh run view $($run.databaseId) --repo $repo --log-failed"
+    throw "The release was not successful. Read the log: gh run view $($run.databaseId) --repo $repo --log-failed"
 }
 
 $archRun = Find-Run $archWorkflow "Deploy Arch Linux $Tag" $archPrevious
 gh run watch $archRun.databaseId --repo $repo --exit-status --interval 15
 if ($LASTEXITCODE) {
-    throw "The Arch Linux deploy failed. See the log: gh run view $($archRun.databaseId) --repo $repo --log-failed"
+    throw "The Arch Linux deploy was not successful. Read the log: gh run view $($archRun.databaseId) --repo $repo --log-failed"
 }
 
 Invoke-Gh release view $Tag --repo $repo --json url --jq '.url'

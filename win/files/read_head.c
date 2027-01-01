@@ -1,4 +1,4 @@
-// The first bytes of a file, for a look inside.
+// The first bytes of a file, for a look at its contents.
 #include "../core/vein_win.h"
 #include <stdlib.h>
 
@@ -6,7 +6,7 @@
 #define FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS 0x00400000
 #endif
 
-// Empty for a file that is only online: reading it would download it.
+// Empty for a file that is only online, because a read would download the file.
 uint64_t vein_read_head(const uint8_t *path, size_t n, uint32_t most) {
     Blob *b = blob_new();
     wchar_t *w = widen_path(path, n);

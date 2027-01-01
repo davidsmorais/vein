@@ -1,7 +1,7 @@
-/// Filling and emptying the shelf.
+/// To fill and empty the shelf.
 namespace vein
 
-/// Puts files on the shelf, leaving out those that are already there.
+/// Puts files on the shelf, but not those that are already there.
 fn App.shelve(mut a: App, paths: [str]) needs { Nat } {
     for q in paths {
         if has_path(a.shelf, q) || is_archive_path(q) || is_bin(q) { continue }
@@ -19,7 +19,7 @@ fn App.unshelve(mut a: App, path: str) {
     a.fix_scroll()
 }
 
-/// Copies or moves everything on the shelf to the folder on show. Moving also clears the shelf.
+/// Copies or moves everything on the shelf to the current folder. A move also clears the shelf.
 fn App.empty_shelf_here(mut a: App, moving: bool, mut c: ui.Cmds<Msg>) needs { Nat } {
     let here = a.tab(a.focus).path.clone()
     let there: Vec<str> = []
@@ -39,7 +39,7 @@ fn App.clear_shelf(mut a: App) {
     a.fix_scroll()
 }
 
-/// A press on something that is on the shelf. A drag takes the whole shelf along.
+/// A press on an item of the shelf. A drag moves all the items of the shelf together.
 fn App.press_kept(mut a: App, path: str, on_close: bool, spot: Spot, x: f32, y: f32, press: Press, shift: bool) needs { Nat } {
     match press {
         .Left => if on_close { a.unshelve(path) } else {

@@ -17,7 +17,7 @@ fn App.act_on_collections(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>)
     true
 }
 
-/// Puts the selection back where it was, or the whole bin when nothing is selected.
+/// Restores the selection to its original folders, or restores the full Recycle Bin when nothing is selected.
 priv fn App.restore_picked(mut a: App, mut c: ui.Cmds<Msg>) {
     let t = a.tab(a.focus)
     if !is_bin(t.path) { return }
@@ -29,14 +29,14 @@ priv fn App.restore_picked(mut a: App, mut c: ui.Cmds<Msg>) {
         pairs.push(e.from.clone())
     }
     if pairs.is_empty() { return }
-    let label = a.f("Restoring {}", [a.items(pairs.len() / 2)])
+    let label = a.f("Restoration in progress: {}", [a.items(pairs.len() / 2)])
     a.run(.Restore { pairs: move pairs }, label, mut c)
 }
 
-/// Yes to deleting for good. No paths means everything in the Recycle Bin.
+/// The user accepted the permanent delete. An empty list of paths means all the contents of the Recycle Bin.
 fn App.erase_agreed(mut a: App, mut c: ui.Cmds<Msg>) {
     let .Erase { paths } = std.mem.replace(mut a.ask, .Nothing) else { return }
-    let label = if paths.is_empty() { a.t("Emptying the ${bin_name()}") } else { a.f("Deleting {}", [a.items(paths.len())]) }
+    let label = if paths.is_empty() { a.t("Deletion of the ${bin_name()} contents in progress") } else { a.f("Deletion in progress: {}", [a.items(paths.len())]) }
     let list = paths.clone()
     a.run(if list.is_empty() || is_bin(a.tab(a.focus).path) { .Purge { paths: move list } } else { .Erase { paths: move list } }, label, mut c)
 }

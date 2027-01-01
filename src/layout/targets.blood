@@ -1,4 +1,4 @@
-/// What is under a point, and what dropping files there would do.
+/// The item under a point, and the effect of files that the user drops there.
 namespace vein
 
 /// The spot under a point in window coordinates.
@@ -29,7 +29,7 @@ pub fn App.spot_at(a: App, x: f32, y: f32) -> Spot {
     .Nowhere
 }
 
-/// The folder that would receive `paths` at a point. A folder never receives itself.
+/// The folder that receives `paths` at a point. A folder never receives itself.
 pub fn App.target_at(a: App, x: f32, y: f32, paths: [str]) -> Target {
     let spot = a.spot_at(x, y)
     let dest = match spot {
@@ -57,14 +57,15 @@ pub const DRAG_BY_DRIVE: str = "by-drive"
 pub const DRAG_MOVES: str = "move"
 pub const DRAG_COPIES: str = "copy"
 
-/// Whether files dragged with no key held move, by the rule in the settings.
+/// True if a drag without a key moves the files. The rule in the settings controls this.
 pub fn App.drag_moves(a: App, sources: [str], dest: str) -> bool {
     let rule = a.option(.DragRule)
     if rule == DRAG_BY_DRIVE { moves_by_default(sources, dest) } else { rule == DRAG_MOVES }
 }
 
-/// The usual desktop default: moving within one drive, or on Linux one top-level tree (`/home`, `/mnt`, ...), copying across trees.
-/// The native layer still falls back to copy+delete across devices, so a wrong guess here only changes the gesture.
+/// The usual rule of desktops: move in one drive, and copy between drives. On Linux, a top-level tree (`/home`, `/mnt`, ...) is the
+/// same as a drive.
+/// The native layer copies and deletes when a move crosses devices. Thus, an incorrect result here changes only the gesture.
 pub fn moves_by_default(sources: [str], dest: str) -> bool {
     if sources.is_empty() { return false }
     if is_drive_path(dest) {

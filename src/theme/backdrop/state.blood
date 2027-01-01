@@ -4,36 +4,36 @@ namespace vein
 pub struct Backdrop {
     pub on: bool = true
     pub drawing: Drawing = .Drop
-    /// The chosen picture; empty for the drawing.
+    /// The path of the selected picture. It is empty for the drawing.
     pub path: str = ""
-    /// The chosen picture, decoded.
+    /// The selected picture, decoded.
     pub pixels: Option<Pixels> = .None
-    /// Pictures chosen before, newest first, and small copies of them.
+    /// The pictures that the user selected before, with the newest first, and their small copies.
     pub kept: Vec<str> = []
     pub shots: Gallery = Gallery {}
-    /// The ones a small copy was asked for.
+    /// The pictures for which the window already asked for a small copy.
     pub asked: Vec<str> = []
-    /// Whether the drawing moves.
+    /// True if the drawing moves.
     pub animate: bool = false
-    /// The frame of the movement on show.
+    /// The frame of the movement that the window shows.
     pub phase: u64 = 0
-    /// The chosen picture can't be shown, and with `missing` because its file is gone.
+    /// True if Vein cannot show the selected picture. `missing` is also true if the file does not exist.
     pub failed: bool = false
     pub missing: bool = false
     pub image: ui.ImageId = ui.ImageId.none()
-    /// Size on screen, in points.
+    /// The size on the screen, in points.
     pub w: f32 = 0.0
     pub h: f32 = 0.0
-    /// What `image` was made for, so that it is only made again when that changes.
+    /// The values from which Vein made `image`. Vein makes it again only when they change.
     pub made: str = ""
 }
 
-/// Asks for the chosen picture unless it is already here. A drawing needs no loading.
+/// Asks for the selected picture if the window does not have it. For a drawing, there is nothing to load.
 pub fn App.load_backdrop(mut a: App) {
     if a.backdrop.on && !a.backdrop.path.is_empty() && a.backdrop.pixels.is_none() { a.reqs.push(.Backdrop { path: a.backdrop.path.clone() }) }
 }
 
-/// Whether a drawing is on show and set to move. It also stands in for a picture that can't be shown.
+/// True if the window shows a drawing and the drawing moves. The window also shows a drawing when it cannot show the picture.
 pub fn App.beating(a: App) -> bool { a.backdrop.on && a.backdrop.animate && a.draws_backdrop() }
 
 pub fn App.draws_backdrop(a: App) -> bool { a.backdrop.path.is_empty() || a.backdrop.failed }
@@ -44,7 +44,7 @@ fn App.use_drawing(mut a: App, drawing: Drawing) {
     a.aim_backdrop("")
 }
 
-/// Puts a picture behind the lists and remembers it for later.
+/// Puts a picture behind the lists and adds it to the saved pictures.
 fn App.use_picture(mut a: App, path: str) {
     a.keep_picture(path)
     a.backdrop.on = true
@@ -52,7 +52,7 @@ fn App.use_picture(mut a: App, path: str) {
     a.load_backdrop()
 }
 
-/// Forgets what was on show before.
+/// Sets the new path and clears the data of the previous picture.
 priv fn App.aim_backdrop(mut a: App, path: str) {
     a.backdrop.path = path.clone()
     a.backdrop.pixels = .None
@@ -61,15 +61,15 @@ priv fn App.aim_backdrop(mut a: App, path: str) {
     a.dirty = true
 }
 
-/// The chosen picture, or nothing when it can't be shown, as the worker answered.
+/// The answer of the worker: the selected picture, or nothing if Vein cannot show it.
 fn App.backdrop_loaded(mut a: App, path: str, move image: Option<Pixels>, mut c: ui.Cmds<Msg>) {
     if a.backdrop.path != path { return }
     a.backdrop.failed = image.is_none()
-    if a.backdrop.failed { a.say(a.f("Can't open the background image {}", [base_name(path)]), true, mut c) }
+    if a.backdrop.failed { a.say(a.f("Cannot open the background image {}", [base_name(path)]), true, mut c) }
     a.backdrop.pixels = move image
 }
 
-/// The file of the chosen picture is not there any more.
+/// The file of the selected picture does not exist now.
 fn App.backdrop_gone(mut a: App, path: str, mut c: ui.Cmds<Msg>) {
     if a.backdrop.path != path { return }
     a.backdrop.failed = true

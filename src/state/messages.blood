@@ -4,7 +4,7 @@ namespace vein
 @derive(Copy, Eq)
 pub enum Press { Left, Right, Middle }
 
-/// What a chosen colour is for.
+/// The part that a chosen color is for.
 @derive(Copy, Eq)
 pub enum Part { Accent, Background, Icons }
 
@@ -20,9 +20,9 @@ pub enum Msg {
     DragOff
     Leave
     Wheel { x: f32, y: f32, dy: f32 }
-    /// One notch of a mouse wheel, which glides to where it leads.
+    /// One step of a mouse wheel. The list moves smoothly to the new position.
     Notch { x: f32, y: f32, dy: f32 }
-    /// Time for the next step of that.
+    /// The time for the next step of that smooth movement.
     Glide
     Tick
     Text { text: str, ns: u64 }
@@ -30,12 +30,12 @@ pub enum Msg {
     Go { path: str }
     SortBy { pane: u64, by: SortBy }
     MenuOver { at: Option<MenuSpot> }
-    /// The pointer has rested on an entry.
+    /// The pointer stayed on an entry for a short time.
     MenuRest { seq: u64 }
     MenuChoose { at: MenuSpot }
     MenuStep { way: Way }
     MenuEnter
-    /// Pins an entry of the menu of Windows, or unpins it.
+    /// Pins an entry of the Windows menu, or unpins it.
     MenuPin { at: MenuSpot }
     MenuWheel { x: f32, y: f32, dy: f32 }
     Needle { text: str }
@@ -51,7 +51,7 @@ pub enum Msg {
     RenameGo
     ExtractText { change: ui.FieldChange }
     ExtractGo
-    /// Something in the dialog for network drives.
+    /// An event in the dialog for network drives.
     Network(NetMsg)
     Answer { clash: Clash }
     Paint { theme: Theme }
@@ -60,18 +60,18 @@ pub enum Msg {
     Fade { window: bool, percent: u64 }
     EraseYes
     TrashYes
-    /// Yes to a name that makes another kind of file.
+    /// The user agreed to a name that changes the kind of the file.
     RenameYes
-    /// Yes to writing over the file a Save dialog named.
+    /// The user agreed to replace the file that a Save dialog named.
     OverYes
     ToastEnd { seq: u64 }
     ShowSettings { tab: SettingsTab }
     Option(OptionMsg)
-    /// The pointer has been at the edge of the window for a while, or away from it.
+    /// The pointer stayed at the edge of the window, or away from it, for the full delay.
     SidePeek { seq: u64 }
-    /// Time for the next frame of the drawing behind the lists.
+    /// The time for the next frame of the drawing behind the lists.
     Beat
-    /// A picture the user chose before: puts it behind the lists, or takes it off the list.
+    /// A picture that the user chose before: puts it behind the lists, or removes it from the list.
     UsePicture { path: str }
     ForgetPicture { path: str }
     FocusList

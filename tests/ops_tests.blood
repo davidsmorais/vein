@@ -1,4 +1,4 @@
-/// These run against the real filesystem, inside a fresh temporary folder each time.
+/// These tests use the real file system, in a new temporary folder each time.
 namespace vein.ops_tests
 
 priv struct Box2 { root: str, a: str, b: str }

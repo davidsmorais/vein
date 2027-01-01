@@ -1,4 +1,4 @@
-/// Drawing the shelf.
+/// To draw the shelf.
 namespace vein
 
 priv fn kept_row(mut v: ui.View<Msg>, a: App, r: SideRow, ix: u64, icon: Kind) {

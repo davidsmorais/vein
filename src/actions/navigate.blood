@@ -1,19 +1,19 @@
-/// Walking through folders.
+/// Moves from folder to folder.
 namespace vein
 
-/// Where Up leads from `path`: the folder around it, and from the top of a drive to the Home page.
+/// The folder that Up opens from `path`: the folder that contains it. From the top of a drive, it is the Home page.
 pub fn App.above(a: App, path: str) -> Option<str> {
     if parent(path) is .Some(up) { return .Some(up) }
     if is_home(path) || a.pick.is_some() || !a.is_on(.Home) { .None } else { .Some(HOME_PATH) }
 }
 
-/// What a tab shows when nothing else was asked for.
+/// The page that a tab shows when there is no other request.
 pub fn App.first_place(a: App) -> str { if a.is_on(.Home) || a.own_folder.is_empty() { HOME_PATH.clone() } else { a.own_folder.clone() } }
 
-/// Changes one tab in place.
+/// Changes one tab directly in its pane.
 fn App.edit(mut a: App, p: u64, ix: u64, change: |mut Tab| -> ()) { change(mut a.panes[p].tabs[ix]) }
 
-/// Asks for a fresh listing of a pane's active tab.
+/// Asks for a new listing of the active tab of a pane.
 pub fn App.reload(mut a: App, p: u64) {
     let seq = a.id()
     a.panes[p].tabs[a.panes[p].active].seq = seq
@@ -30,7 +30,7 @@ fn App.enter(mut a: App, p: u64, path: str) {
     let at = a.panes[p].active
     a.edit(p, at) { mut t =>
         t.path = path.clone()
-        // The folder around it stays in sight. Going deeper keeps the columns where they are.
+        // The folder that contains this one stays visible. When the user opens a folder below, the columns do not move.
         t.first_column = std.num.min(t.first_column, std.num.max(crumbs(path).len(), 2) - 2)
         t.entries = []
         t.own = 0
@@ -52,7 +52,7 @@ fn App.enter(mut a: App, p: u64, path: str) {
     a.follow_folder()
 }
 
-/// Opens `path` in pane `p`, remembering where it came from.
+/// Opens `path` in pane `p`, and remembers the previous folder.
 pub fn App.go(mut a: App, p: u64, path: str) {
     if same_path(a.tab(p).path, path) {
         a.reload(p)
@@ -61,13 +61,13 @@ pub fn App.go(mut a: App, p: u64, path: str) {
     let from = a.tab(p).path.clone()
     a.enter(p, path)
     let ix = a.panes[p].active
-    // Coming back up selects the folder just left.
+    // When the user goes up, selects the folder that the user left.
     if is_within(from, path) && parent(from) is .Some(up) && same_path(up, path) { a.panes[p].tabs[ix].expect = [from.clone()] }
     a.panes[p].tabs[ix].back.push(move from)
     a.panes[p].tabs[ix].fwd = []
 }
 
-/// Opens the folder that holds `path` and selects it there.
+/// Opens the folder that contains `path` and selects `path` there.
 fn App.reveal(mut a: App, path: str) {
     let .Some(dir) = parent(path) else { return }
     a.go(a.focus, dir)
@@ -84,9 +84,9 @@ fn App.travel(mut a: App, p: u64, back: bool) {
     if back { a.panes[p].tabs[ix].fwd.push(move here) } else { a.panes[p].tabs[ix].back.push(move here) }
 }
 
-/// Moves a folder that opened to the front of the recent ones.
+/// Moves a folder that opened to the start of the recent folders.
 pub fn App.visited(mut a: App, path: str) {
-    // Looking for a file to upload says little about where someone works.
+    // When the user looks for a file to upload, the folder does not show where the user usually works.
     if a.pick.is_some() { return }
     if is_special(path) { return }
     if !a.recent.is_empty() && same_path(a.recent[0], path) { return }

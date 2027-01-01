@@ -1,4 +1,4 @@
-/// The changelog the program carries. Goes with CHANGELOG.md: a release adds its entry to both, newest first.
+/// The changelog that the program contains. It must agree with CHANGELOG.md: a release adds its entry to both, newest first.
 namespace vein
 
 pub struct Release {
@@ -15,121 +15,121 @@ pub fn releases() -> Vec<Release> {
             version: "0.5.0-alpha.3"
             date: "2026-12-31"
             added: [
-                "VeinExplorer on macOS, with the colours, icons and menus of the Mac."
-                "Installers for Windows, macOS and Linux that also add the vein command."
-                "Settings in twelve pages, with a box that finds a setting and a button to put a page back."
-                "Mix any colour with red, green and blue, and keep your favourites."
-                "Network connections are remembered, and can keep their passwords in the safe store of the system."
-                "Copies can be checked against the original, and jobs on the same drive take turns."
+                "VeinExplorer operates on macOS, with the colors, the icons and the menus of the Mac."
+                "There are installers for Windows, macOS and Linux. They also add the `vein` command."
+                "The settings have twelve pages, a search box and a button to reset each page."
+                "You can make a color from red, green and blue, and keep your favorite colors."
+                "VeinExplorer keeps the list of network connections. It can keep their passwords in the secure storage of the system."
+                "VeinExplorer can compare each copy with the initial file. Jobs on the same drive wait for the previous job."
             ]
             changed: [
-                "A hidden sidebar can come out when the pointer rests at the edge."
+                "A hidden sidebar can open when the pointer is at the edge of the window."
             ]
             fixed: [
-                "The space bar opens the preview of the selected file again."
-                "Copying or moving thousands of files at once no longer freezes the window."
+                "The space bar opens the preview of the selected file."
+                "The window continues to operate when you copy or move thousands of files."
             ]
         }
         Release {
             version: "0.5.0-alpha.2"
             date: "2026-12-31"
             added: [
-                "Network drives: connect shared folders, SSH and FTP with the + beside Devices."
-                "Colour tags for files and folders, each colour with its own page in the sidebar."
-                "Drives split into internal, external and network, with icons to choose from."
-                "Files show the icon of their program, on Windows. Settings, Appearance brings the droplets back."
-                "A beating heart and the circulatory system as backgrounds, and a star to mark bookmarks."
+                "To connect shared folders, SSH servers and FTP servers, click the + adjacent to Devices."
+                "You can add color tags to files and folders. Each color has a page in the sidebar."
+                "The sidebar shows internal, external and network drives in different groups. You can select their icons."
+                "On Windows, files show the icon of their program. To use the blood drops again, go to Settings, Appearance."
+                "The background can be a heart or the circulatory system. A star can be the symbol of the bookmarks."
             ]
             changed: [
-                "The preview of a picture is as large as the monitor allows."
+                "The size of a picture preview agrees with the size of the monitor."
             ]
             fixed: [
-                "Deleting from a drive without a Recycle Bin asks first."
-                "The list of drives refreshes by itself, on Windows."
+                "VeinExplorer asks before it deletes files from a drive that has no Recycle Bin."
+                "On Windows, the list of drives refreshes automatically."
             ]
         }
         Release {
             version: "0.5.0-alpha.1"
             date: "2026-12-31"
             added: [
-                "Home page, details panel, columns view and a search of the whole computer."
-                "Sidebar with quick access tiles, a folder tree, the Recycle Bin, a shelf and vertical tabs."
-                "Menus with icons and submenus, and on Windows the entries other programs add. Pin the ones you use."
-                "Folder sizes, on Windows, and redo with Ctrl+Y."
-                "The window in Spanish. Settings, Appearance has the language."
+                "There is a Home page, a details panel, a columns view and a search of the full computer."
+                "The sidebar has quick access tiles, a folder tree, the Recycle Bin, a shelf and vertical tabs."
+                "The menus have icons and submenus. On Windows, they also show the entries of other programs. You can pin entries."
+                "On Windows, the lists show the folder sizes. Use Ctrl+Y to redo."
+                "The window can be in Spanish. To change the language, go to Settings, Appearance."
             ]
             changed: [
                 "On Windows, the toolbar is also the title bar."
-                "Copying many files and sending folders to the Recycle Bin are faster on Windows."
+                "On Windows, it is faster to copy many files and to move folders to the Recycle Bin."
             ]
             fixed: [
-                "A drive that is asleep or gone no longer keeps folders loading for ever."
+                "A drive that does not answer does not prevent access to the other folders."
             ]
         }
         Release {
             version: "0.4.1"
             date: "2026-12-29"
             added: [
-                "Make default button in settings, on Windows: folders, file dialogs and the `vein` command in a terminal, all at once."
+                "On Windows, the Make default button sets folders, file dialogs and the `vein` command together."
             ]
             fixed: [
-                "On Windows, `vein --help` gives Windows usage instead of the Omarchy text."
+                "On Windows, `vein --help` shows the help for Windows, not the help for Omarchy."
             ]
         }
         Release {
             version: "0.4.0"
             date: "2026-12-29"
             added: [
-                "Compressed folders (zip, 7z, rar, tarballs and more) open and browse like folders. Extract all of one, or a selection, here or to a folder you pick. Nothing is replaced or written back."
+                "You can open compressed folders (zip, 7z, rar, tar and others) as folders. You can extract all the files or only the selected files. The extraction does not replace files."
             ]
         }
         Release {
             version: "0.3.0"
             date: "2026-12-28"
             added: [
-                "About page in settings, with the version and a link to GitHub."
-                "Updates: a newer version is looked for on opening. On Windows it installs itself and offers to restart; on Linux your package manager installs it."
-                "Changelog page in settings, and this window the first time a new version runs."
+                "The settings have an About page, with the version and a link to GitHub."
+                "VeinExplorer finds updates when it starts. On Windows, it installs the update and asks you to restart. On Linux, your package manager installs the update."
+                "The settings have a Changelog page. This window opens when you start a new version for the first time."
             ]
         }
         Release {
             version: "0.2.1"
             date: "2026-12-28"
-            added: ["Save dialogs on Windows, under Use for file dialogs."]
+            added: ["On Windows, the Use for file dialogs setting also includes the Save dialogs."]
         }
         Release {
             version: "0.2.0"
             date: "2026-12-28"
             added: [
-                "Accent, background and icon colours."
-                "Window and background opacity, on Windows."
-                "Resizable sidebar, and settings split into pages."
-                "The dithered blood drop can be animated."
-                "Toolbar tooltips with keyboard shortcuts."
-                "Default for folders and Open dialogs, on Windows."
+                "You can change the accent color, the background color and the icon color."
+                "On Windows, you can change the opacity of the window and of the background."
+                "You can change the width of the sidebar. The settings have pages."
+                "The blood drop drawing can have an animation."
+                "The toolbar tooltips show the keyboard shortcuts."
+                "On Windows, VeinExplorer can open folders and show the Open dialogs of other programs."
             ]
-            changed: ["The Modified column reads Today, Yesterday or a short date."]
+            changed: ["The Modified column shows Today, Yesterday or a short date."]
             fixed: [
-                "On Windows, settings, tabs and bookmarks load and save again."
-                "On Windows, paths use backslashes, refused names are caught and drives show their letter."
+                "On Windows, VeinExplorer loads and saves the settings, the tabs and the bookmarks correctly."
+                "On Windows, paths use backslashes and drives show their letter. VeinExplorer finds incorrect names before it changes them."
             ]
         }
         Release {
             version: "0.1.1"
             date: "2026-12-28"
             added: [
-                "Omavein, the Linux (Omarchy/Arch) version."
-                "The Omarchy theme follows the system theme as it changes."
-                "Trash, user folders, devices, folder watching and the file clipboard on Linux."
+                "Omavein is the version for Linux (Omarchy/Arch)."
+                "The Omarchy theme changes when the system theme changes."
+                "On Linux, there are the Trash, the user folders, the devices, automatic refresh and the file clipboard."
             ]
         }
         Release {
             version: "0.1.0"
             date: "2026-12-28"
             added: [
-                "A blood-themed file explorer for Windows."
-                "Tabs, two panes, search, image previews, multi-select, undo and bookmarks."
-                "Taskbar menu, three themes, a background image, and drag and drop."
+                "VeinExplorer is a file explorer for Windows with a blood theme."
+                "It has tabs, two panes, search, image previews, multiple selection, undo and bookmarks."
+                "It has a taskbar menu, three themes, a background image, and drag and drop."
             ]
         }
     ]

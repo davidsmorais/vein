@@ -1,4 +1,4 @@
-/// Drawing the sidebar: each kind of row is drawn beside the code that lists it.
+/// To draw the sidebar. The code that draws each kind of row is near the code that lists it.
 namespace vein
 
 priv fn sidebar(mut v: ui.View<Msg>, a: App) {
@@ -36,7 +36,7 @@ priv fn side_row(mut v: ui.View<Msg>, a: App, r: SideRow, ix: u64) {
     }
 }
 
-/// The rounded row that lights up under the pointer, with `body` in it. `body` also gets its width.
+/// The round row that becomes brighter when the pointer is on it, with `body` in it. `body` also gets its width.
 priv fn plain_row(mut v: ui.View<Msg>, a: App, r: SideRow, ix: u64, left: f32, body: |mut ui.View<Msg>, f32| -> ()) {
     let style = v.style(ui.Style { bg: .Some(side_fill(a, r, ix)), radius: 6.0 })
     v.row("h", ui.Box { h: .Fill, pad: ui.Insets.xy(8.0, 1.0) }) { mut v =>
@@ -44,7 +44,7 @@ priv fn plain_row(mut v: ui.View<Msg>, a: App, r: SideRow, ix: u64, left: f32, b
     }
 }
 
-/// The background of a row: a drop target, the folder on show, or the one under the pointer.
+/// The background of a row: a drop target, the current folder, or the row that the pointer is on.
 priv fn side_fill(a: App, r: SideRow, ix: u64) -> ui.Color {
     let c = a.palette()
     let spot: Spot = .Side { ix }

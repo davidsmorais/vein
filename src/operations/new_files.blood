@@ -1,9 +1,9 @@
-/// The kinds of file that New › offers.
+/// The kinds of files that New › shows.
 namespace vein
 
 pub struct NewKind {
     pub label: str
-    /// The name it starts with; its extension decides what goes in it.
+    /// The initial name. Its extension sets the contents of the file.
     pub name: str
 }
 
@@ -19,7 +19,7 @@ pub fn new_file_at(i: u64) -> NewKind {
     all[i].clone()
 }
 
-/// Creates an empty file and answers its path, or why it could not.
+/// Creates an empty file and returns its path, or the reason why this failed.
 pub fn new_file(dir: str, kind: u64, lang: Lang = .English) -> Result<str, str> needs { Nat } {
     let path = join(dir, free_name(say_in(lang, new_file_at(kind).name), false) { n => exists(join(dir, n)) })
     let code = Nat.new_file(path)

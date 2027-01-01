@@ -4,8 +4,8 @@ namespace vein
 priv fn browsing_groups() -> Vec<SettingGroup> {
     [SettingGroup { rows: [
         SettingRow { id: .HiddenFiles, label: "Show hidden files", glyph: .Eye }
-        SettingRow { id: .FolderSizes, label: "Show folder sizes", note: "Work out how much each folder holds.", glyph: .Folder }
-        SettingRow { id: .HoverPreviews, label: "Preview images on hover", glyph: .Picture }
-        SettingRow { id: .Details, label: "Show the details panel", note: "What is selected, at the right of the window.", glyph: .Inspector }
+        SettingRow { id: .FolderSizes, label: "Show the folder sizes", note: "Calculate the size of the contents of each folder.", glyph: .Folder }
+        SettingRow { id: .HoverPreviews, label: "Show a preview when the pointer is on an image", glyph: .Picture }
+        SettingRow { id: .Details, label: "Show the details panel", note: "The panel shows data about the selected items, at the right of the window.", glyph: .Inspector }
     ] }]
 }

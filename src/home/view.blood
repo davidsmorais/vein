@@ -1,4 +1,4 @@
-/// Drawing the Home page.
+/// Draws the Home page.
 namespace vein
 
 priv fn home_page(mut v: ui.View<Msg>, a: App, p: u64, r: ui.Rect) {

@@ -1,4 +1,4 @@
-// Files on the clipboard, and dragging them out of the window.
+// Files on the clipboard, and the drag of files out of the window.
 #include "../core/vein_win.h"
 #include <ole2.h>
 #include <shellapi.h>
@@ -8,8 +8,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-// The name Windows gives to a file. Files of one folder mostly come together, so the folder found for
-// the last one is kept: asking for 20,000 of them takes a fifth of the time.
+// The name that Windows gives to a file. Files of one folder are usually together, thus the code keeps
+// the folder of
+// the last file. With this, 20,000 names take a fifth of the time.
 typedef struct { wchar_t *path; PIDLIST_ABSOLUTE id; IShellFolder *folder; } LastFolder;
 
 static void forget_folder(LastFolder *last) {
@@ -21,13 +22,13 @@ static void forget_folder(LastFolder *last) {
 
 static PIDLIST_ABSOLUTE id_of(LastFolder *last, wchar_t *path) {
     wchar_t *name = wcsrchr(path, L'\\');
-    // A drive has no folder above it to ask.
+    // A drive has no parent folder to ask.
     if (!name || !name[1]) return ILCreateFromPathW(path);
     *name++ = 0;
     if (!last->path || wcscmp(last->path, path)) {
         forget_folder(last);
         last->path = _wcsdup(path);
-        // With its backslash, because C: alone is not the root of the drive.
+        // Add the backslash, because C: alone is not the root of the drive.
         name[-1] = L'\\';
         wchar_t first = *name;
         *name = 0;
@@ -77,11 +78,11 @@ IDataObject *data_object(const uint8_t *list, size_t n) {
 
 static CLIPFORMAT drop_effect_format(void) { return (CLIPFORMAT)RegisterClipboardFormatW(CFSTR_PREFERREDDROPEFFECT); }
 
-// The list of files as every program takes it: a header and then the paths, with an empty one to end.
+// The list of files in the format that all programs accept: a header and then the paths, with an empty path at the end.
 static HGLOBAL drop_files(const uint8_t *list, size_t n) {
     int chars = MultiByteToWideChar(CP_UTF8, 0, (const char *)list, (int)n, NULL, 0);
     if (chars <= 0) return NULL;
-    // Zeroed, which ends the last path and the list.
+    // The memory is zero, which ends the last path and the list.
     HGLOBAL memory = GlobalAlloc(GHND, sizeof(DROPFILES) + ((size_t)chars + 2) * sizeof(wchar_t));
     DROPFILES *drop = memory ? GlobalLock(memory) : NULL;
     if (!drop) return NULL;
@@ -101,7 +102,7 @@ static HGLOBAL drop_effect(DWORD effect) {
     return memory;
 }
 
-// Another program may be reading the clipboard at this moment, so it is asked for a few times.
+// A different program can use the clipboard at this moment, thus the code tries again a few times.
 static bool open_clipboard(void) {
     enum { TRIES = 10, PAUSE_MS = 10 };
     for (int i = 0; i < TRIES; i++) {
@@ -111,15 +112,15 @@ static bool open_clipboard(void) {
     return false;
 }
 
-// The clipboard owns what it takes. What it refuses is still ours to free.
+// The clipboard owns the data that it accepts. If it refuses the data, this code must free it.
 static bool hand_over(UINT format, HGLOBAL memory) {
     if (memory && SetClipboardData(format, memory)) return true;
     if (memory) GlobalFree(memory);
     return false;
 }
 
-// Only the list of files and whether they move. The data object of Windows would also make every
-// other format at once, which holds the window for 11 seconds with 20,000 files.
+// Only the list of files, and if they move. The data object of Windows also makes all
+// other formats immediately, which blocks the window for 11 seconds with 20,000 files.
 uint32_t vein_clip_set(const uint8_t *list, size_t n, uint32_t cut) {
     if (!open_clipboard()) return 1;
     EmptyClipboard();
@@ -129,8 +130,8 @@ uint32_t vein_clip_set(const uint8_t *list, size_t n, uint32_t cut) {
     return set ? 0 : 1;
 }
 
-// DragQueryFile walks the list from its start for every file, which takes 4 seconds with 20,000 of
-// them, so the usual kind of list is read here in one go.
+// DragQueryFile reads the list from its start for each file, which takes 4 seconds with 20,000 files.
+// Thus, this code reads the usual kind of list in one pass.
 static bool put_wide_list(Blob *b, HANDLE handle) {
     const DROPFILES *drop = GlobalLock(handle);
     if (!drop) return false;
@@ -139,7 +140,7 @@ static bool put_wide_list(Blob *b, HANDLE handle) {
     const wchar_t *end = (const wchar_t *)((const uint8_t *)drop + GlobalSize(handle));
     while (wide && path < end && *path) {
         size_t len = wcsnlen(path, (size_t)(end - path));
-        if (path + len == end) break; // cut short: no end for this one
+        if (path + len == end) break; // incomplete data: this path has no end
         blob_put_wide(b, path);
         path += len + 1;
     }
@@ -159,7 +160,7 @@ void put_hdrop(Blob *b, HANDLE handle) {
     }
 }
 
-// u8 cut, then the paths. 0 when the clipboard holds no files.
+// u8 cut, then the paths. 0 when the clipboard contains no files.
 uint64_t vein_clip_get(void) {
     if (!IsClipboardFormatAvailable(CF_HDROP) || !OpenClipboard(g_hwnd)) return 0;
     Blob *b = blob_new();
@@ -179,10 +180,11 @@ uint64_t vein_clip_get(void) {
 
 void vein_clip_clear(void) { OleSetClipboard(NULL); }
 
-// Runs the modal OLE drag. The pointer must already be down on the UI thread's window. Answers 0
-// when the files were dropped or the drag was cancelled, else the error.
+// Runs the modal OLE drag. The pointer must already be down on the window of the UI thread. Returns
+// 0
+// if the user dropped the files or canceled the drag. If not, returns the error.
 uint32_t vein_drag_out(const uint8_t *list, size_t n) {
-    // OLE counts these calls per thread, so asking again is harmless and covers a failed start.
+    // OLE counts these calls for each thread. Thus, a second call causes no problem, and it corrects a failed start.
     HRESULT init = OleInitialize(NULL);
     if (FAILED(init)) return (uint32_t)init;
     HRESULT hr = E_FAIL;
@@ -192,7 +194,7 @@ uint32_t vein_drag_out(const uint8_t *list, size_t n) {
         DWORD effect = 0;
         hr = SHDoDragDrop(g_hwnd, d, NULL, DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK, &effect);
         IDataObject_Release(d);
-        // The drag swallowed the button release, so hand the window one it can match to its press.
+        // The drag removed the button release. Thus, send the window a release that matches its press.
         if (g_hwnd) PostMessageW(g_hwnd, WM_LBUTTONUP, 0, MAKELPARAM(-1, -1));
     }
     OleUninitialize();
@@ -201,14 +203,16 @@ uint32_t vein_drag_out(const uint8_t *list, size_t n) {
 
 static bool held(int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; }
 
-// Whether a drag is leaving this window: 0 no, 1 yes, 2 the button was let go somewhere else.
-// Alt and the Windows key count as leaving, because once another window is in front Windows no
-// longer lets this one start a drag.
+// Tells if a drag leaves this window: 0 no, 1 yes, 2 the user released the button in a different
+// place.
+// Alt and the Windows key also count as a drag that leaves. When a different window is in front,
+// Windows does not
+// let this window start a drag.
 uint32_t vein_drag_leaving(void) {
     POINT p;
     if (!g_hwnd || !GetCursorPos(&p)) return 0;
     HWND w = WindowFromPoint(p);
-    // Another program's window counts even where it overlaps ours.
+    // The window of a different program counts also where it is on top of ours.
     bool outside = !w || GetAncestor(w, GA_ROOT) != GetAncestor(g_hwnd, GA_ROOT);
     bool switching = held(VK_MENU) || held(VK_LWIN) || held(VK_RWIN);
     if (!outside && !switching) return 0;

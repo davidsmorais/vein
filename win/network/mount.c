@@ -1,5 +1,6 @@
-// SFTP, WebDAV and FTP servers as drives, by way of rclone and WinFsp, two free programs that the user
-// installs. One rclone runs for each drive and stays when the window closes; a small file says which.
+// SFTP, WebDAV and FTP servers as drives, through rclone and WinFsp, two free programs that the user
+// installs. Each drive has its own rclone, which continues after the window closes. A small file records
+// which rclone it is.
 #include "network.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,7 +16,7 @@ static bool is_file(const wchar_t *path) {
 
 static bool find_rclone(wchar_t out[MAX_PATH]) {
     if (SearchPathW(NULL, L"rclone.exe", NULL, MAX_PATH, out, NULL)) return true;
-    // Where winget puts it, which a program started before the installation doesn't have on its path.
+    // The folder where winget installs it. A program that started before the installation does not have this folder on its PATH.
     wchar_t local[MAX_PATH];
     if (!GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH)) return false;
     swprintf(out, MAX_PATH, L"%ls\\Microsoft\\WinGet\\Links\\rclone.exe", local);
@@ -34,7 +35,7 @@ bool mounts_here(void) {
     return find_rclone(rclone) && winfsp_here() && key_tools_here();
 }
 
-// ---- the file that says which program holds a drive
+// ---- the file that records the program of a drive
 
 static bool note_path(wchar_t letter, const wchar_t *ending, wchar_t out[MAX_PATH]) {
     wchar_t local[MAX_PATH];
@@ -48,7 +49,7 @@ static bool note_path(wchar_t letter, const wchar_t *ending, wchar_t out[MAX_PAT
     return true;
 }
 
-// A number is used again for another program one day; with the time it began it is one of a kind.
+// Windows can use a process number again for a different program. The number together with the start time is unique.
 static uint64_t began_at(HANDLE program) {
     FILETIME began = {0}, x, y, z;
     GetProcessTimes(program, &began, &x, &y, &z);
@@ -63,7 +64,7 @@ static void write_note(wchar_t letter, DWORD pid, HANDLE program, const wchar_t 
     fclose(f);
 }
 
-// The program that holds the drive, if VeinExplorer started it and it still runs.
+// The program that supplies the drive, if VeinExplorer started it and it still operates.
 static HANDLE open_note(wchar_t letter, wchar_t *name, size_t cap) {
     wchar_t path[MAX_PATH];
     FILE *f = NULL;
@@ -78,14 +79,14 @@ static HANDLE open_note(wchar_t letter, wchar_t *name, size_t cap) {
     return NULL;
 }
 
-// What a drive connected here is called. False for any other drive.
+// Gives the name of a drive that VeinExplorer connected. Returns false for other drives.
 bool mount_name(wchar_t letter, wchar_t *name, size_t cap) {
     HANDLE program = open_note(letter, name, cap);
     if (program) CloseHandle(program);
     return program != NULL;
 }
 
-// Every file is sent before the program that writes it gets to close it, so nothing is lost here.
+// rclone sends each file before the program that writes it can close it, so this loses no data.
 uint32_t mount_end(wchar_t letter) {
     wchar_t name[256], path[MAX_PATH];
     HANDLE program = open_note(letter, name, 256);
@@ -98,10 +99,10 @@ uint32_t mount_end(wchar_t letter) {
     return err;
 }
 
-// ---- starting it
+// ---- how to start it
 
-// The variables of a new program: those of this one and a few more. Options go here and not on the
-// command line, which every program of the computer can read.
+// The environment variables of a new program: the variables of this program and some more. Options go
+// here and not on the command line, because all programs on the computer can read a command line.
 typedef struct Variables { wchar_t *text; size_t len; } Variables;
 
 static void set(Variables *v, const wchar_t *name, const wchar_t *value) {
@@ -129,7 +130,7 @@ static void drop_variables(Variables *v) {
     free(v->text);
 }
 
-// rclone only takes a password in a form of its own, which it makes itself.
+// rclone accepts a password only in its own format, and rclone itself makes that format.
 static bool veil(const wchar_t *rclone, const wchar_t *password, wchar_t *out, size_t cap) {
     char plain[1024] = {0}, veiled[2048] = {0};
     wchar_t command[MAX_PATH + 16];
@@ -142,8 +143,8 @@ static bool veil(const wchar_t *rclone, const wchar_t *password, wchar_t *out, s
     return ok && out[0];
 }
 
-// The user's own key, for a server that asks for no password. The agent is asked first, as a key
-// with a password of its own is of no use without it.
+// The user's own key, for a server that does not ask for a password. The agent is first, because a
+// key with its own password cannot be used without the agent.
 static void set_key(Variables *v) {
     wchar_t command[MAX_PATH + 32], home[MAX_PATH] = {0}, key[MAX_PATH];
     char out[64];
@@ -159,7 +160,7 @@ static void set_key(Variables *v) {
     }
 }
 
-// What rclone calls each kind, in the order of `NET_`. A shared folder never gets here.
+// The rclone name of each type, in the order of `NET_`. A shared folder never gets here.
 static const wchar_t *const BACKENDS[] = {L"", L"sftp", L"webdav", L"ftp"};
 static const unsigned PORTS[] = {0, 22, 443, 21};
 
@@ -186,7 +187,7 @@ static void set_ssh(Variables *v, const NetAsk *ask, const wchar_t *veiled, cons
     swprintf(hosts, MAX_PATH, L"%ls\\.ssh\\known_hosts", home);
     set_option(v, L"SFTP", L"KNOWN_HOSTS_FILE", hosts);
     set_option(v, L"SFTP", L"HOST_KEY_ALGORITHMS", algorithms);
-    set_option(v, L"SFTP", L"SHELL_TYPE", L"none"); // nothing is run on the server, only files are asked for
+    set_option(v, L"SFTP", L"SHELL_TYPE", L"none"); // runs no commands on the server, only asks for files
 }
 
 static void set_webdav(Variables *v, const NetAsk *ask, const wchar_t *veiled) {
@@ -203,13 +204,13 @@ static void set_ftp(Variables *v, const NetAsk *ask, const wchar_t *veiled) {
     swprintf(port, 8, L"%u", port_of(ask));
     set_option(v, L"FTP", L"HOST", ask->host);
     set_option(v, L"FTP", L"PORT", port);
-    // Without one rclone would send the name of the Windows account.
+    // Without a user name, rclone would send the name of the Windows account.
     set_option(v, L"FTP", L"USER", ask->user[0] ? ask->user : L"anonymous");
     set_option(v, L"FTP", L"PASS", veiled);
 }
 
 static void set_mount(Variables *v, const wchar_t *log) {
-    set(v, L"RCLONE_CONFIG", L"NUL"); // the connections the user keeps in rclone are not ours
+    set(v, L"RCLONE_CONFIG", L"NUL"); // do not use the connections that the user keeps in rclone
     set(v, L"RCLONE_ASK_PASSWORD", L"false");
     set(v, L"RCLONE_LOG_FILE", log);
     set(v, L"RCLONE_CONTIMEOUT", L"10s");
@@ -217,10 +218,10 @@ static void set_mount(Variables *v, const wchar_t *log) {
     set(v, L"RCLONE_NETWORK_MODE", L"true");
     set(v, L"RCLONE_DIR_CACHE_TIME", L"10s");
     set(v, L"RCLONE_VFS_CACHE_MODE", L"writes");
-    set(v, L"RCLONE_VFS_WRITE_BACK", L"0s"); // a copy is done when the server has it, not before
+    set(v, L"RCLONE_VFS_WRITE_BACK", L"0s"); // a copy is done only after the server has it
 }
 
-// The last thing rclone said, which is why it gave up.
+// The last message of rclone, which tells why it stopped.
 static void last_words(const wchar_t *log, wchar_t *out, size_t cap) {
     char text[LOG_BYTES + 1] = {0};
     HANDLE h = CreateFileW(log, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
@@ -239,7 +240,7 @@ static void last_words(const wchar_t *log, wchar_t *out, size_t cap) {
     out[cap - 1] = 0;
 }
 
-// Waits for the drive to appear, and no longer than the program lives.
+// Waits until the drive appears or the program ends.
 static bool drive_appears(HANDLE program, wchar_t letter) {
     for (int waited = 0; waited < PATIENCE_MS; waited += STEP_MS) {
         if (GetLogicalDrives() >> (letter - L'A') & 1) return true;
@@ -268,7 +269,7 @@ static void start_mount(const NetAsk *ask, const wchar_t *rclone, Variables *v, 
     CloseHandle(program);
 }
 
-// The password typed, or the one Windows keeps for this server, in the form rclone takes.
+// The password that the user typed, or the password that Windows keeps for this server, in the rclone format.
 static bool ready_password(const NetAsk *ask, const wchar_t *rclone, wchar_t *veiled, size_t cap) {
     wchar_t password[512];
     wcscpy_s(password, 512, ask->password);

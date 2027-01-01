@@ -1,4 +1,4 @@
-// How much a folder holds.
+// The size of the contents of a folder.
 #include "../../posix/posix.h"
 #include <fts.h>
 #include <stdatomic.h>
@@ -7,16 +7,16 @@
 #include <sys/mount.h>
 #include <sys/stat.h>
 
-// In step with src/workers/size_lane.blood.
+// Must agree with src/workers/size_lane.blood.
 #define SIZE_UNKNOWN UINT64_MAX
 #define SIZE_STOPPED (UINT64_MAX - 1)
 
 static atomic_uint_least32_t g_turn;
 
-// The turn to hand to `vein_folder_size`. Ask for it before looking at what there is to do.
+// The turn to give to `vein_folder_size`. Get it before you examine the work to do.
 uint32_t vein_size_turn(void) { return atomic_load(&g_turn); }
 
-// Ends the size being worked out, and any other of this turn.
+// Stops the current size calculation, and all others of this turn.
 void vein_size_stop(void) { atomic_fetch_add(&g_turn, 1); }
 
 static bool is_within(const char *path, const char *folder) {
@@ -24,8 +24,9 @@ static bool is_within(const char *path, const char *folder) {
     return !strncmp(path, folder, n) && (path[n] == '/' || !path[n] || (n && folder[n - 1] == '/'));
 }
 
-// macOS asks the user before a program looks into these. That question should come from opening
-// one, not from a size in a list.
+// macOS asks the user before a program reads these folders. That question must come when the user
+// opens
+// a folder, not because of a size in a list.
 static bool is_guarded(const char *path) {
     static const char *const NAMES[] = {"Desktop", "Documents", "Downloads", "Library", "Movies", "Music", "Pictures"};
     char *home = home_dir();
@@ -54,7 +55,7 @@ static uint64_t tree_size(char *path, uint32_t mine) {
     return bytes;
 }
 
-// Bytes in the files below `path`. Folders on the network are left alone: walking them is slow for everyone.
+// The number of bytes in the files below `path`. Ignores folders on the network, because to read them is slow for all users.
 uint64_t vein_folder_size(const uint8_t *path, size_t n, uint32_t mine) {
     char *p = dup_range(path, n);
     struct stat st;

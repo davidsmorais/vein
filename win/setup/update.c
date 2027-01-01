@@ -1,8 +1,8 @@
-// Looks for a newer release on GitHub, and swaps this program for it.
+// Looks for a newer release on GitHub, and replaces this program with it.
 //
-// A running exe can't be written over, but it can be renamed. The new one is downloaded beside it,
-// checked against the release's SHA256SUMS.txt, and moved into its place. The next start deletes
-// the renamed one.
+// Windows cannot overwrite an exe that is in use, but can rename it. The code downloads the new exe
+// to the same folder, compares it with the SHA256SUMS.txt of the release, and moves it into position.
+// The next start deletes the renamed exe.
 #include "../core/vein_win.h"
 #include <bcrypt.h>
 #include <ctype.h>
@@ -14,7 +14,7 @@
 #define RELEASES L"https://github.com/davidsmorais/vein/releases"
 #define DOWNLOAD_MAX (128u << 20)
 
-// 'F' and a result, or 'E' and why there is none, as `read_brought` takes them.
+// 'F' and a result, or 'E' and the reason why there is none, in the format that `read_brought` reads.
 static uint64_t reply(char kind, const wchar_t *text) {
     Blob *b = blob_new();
     if (!b) return 0;
@@ -23,8 +23,8 @@ static uint64_t reply(char kind, const wchar_t *text) {
     return (uint64_t)(uintptr_t)b;
 }
 
-// Asks for `url`, following redirects. `body` may be NULL to ask for the headers alone, and `landed`
-// gets the address the redirects ended at.
+// Asks for `url`, and follows redirects. `body` can be NULL to ask for the headers only. `landed` gets
+// the last address of the redirects.
 static bool get(const wchar_t *url, Blob *body, wchar_t *landed, DWORD landed_cap) {
     wchar_t host[256], path[2048];
     URL_COMPONENTSW u = {.dwStructSize = sizeof u, .lpszHostName = host, .dwHostNameLength = 256, .lpszUrlPath = path, .dwUrlPathLength = 2048};
@@ -55,12 +55,12 @@ static bool get(const wchar_t *url, Blob *body, wchar_t *landed, DWORD landed_ca
     return ok;
 }
 
-// The newest release's tag, read from where `releases/latest` redirects to.
+// The tag of the newest release, from the address that `releases/latest` redirects to.
 uint64_t vein_update_check(void) {
     wchar_t at[1024] = L"";
-    if (!get(RELEASES L"/latest", NULL, at, 1024)) return reply('E', L"GitHub could not be reached.");
+    if (!get(RELEASES L"/latest", NULL, at, 1024)) return reply('E', L"Cannot connect to GitHub.");
     const wchar_t *tag = wcsstr(at, L"/releases/tag/");
-    if (!tag) return reply('E', L"No release was found.");
+    if (!tag) return reply('E', L"There are no releases.");
     return reply('F', tag + wcslen(L"/releases/tag/"));
 }
 
@@ -108,10 +108,10 @@ static bool write_file(const wchar_t *path, const Blob *b) {
 
 static uint64_t swap_in(const Blob *file) {
     wchar_t exe[MAX_PATH], fresh[MAX_PATH + 40], old[MAX_PATH + 40];
-    if (!own_exe(exe)) return reply('E', L"VeinExplorer's own path is too long to update.");
+    if (!own_exe(exe)) return reply('E', L"The path of VeinExplorer is too long for an update.");
     swprintf_s(fresh, MAX_PATH + 40, L"%ls.new", exe);
     swprintf_s(old, MAX_PATH + 40, L"%ls.old-%llu", exe, (unsigned long long)GetTickCount64());
-    const wchar_t *stuck = L"VeinExplorer can't write to its folder. Get the new version from GitHub.";
+    const wchar_t *stuck = L"VeinExplorer cannot write to its folder. Download the new version from GitHub.";
     if (!write_file(fresh, file)) return reply('E', stuck);
     if (!MoveFileExW(exe, old, 0)) {
         DeleteFileW(fresh);
@@ -125,10 +125,10 @@ static uint64_t swap_in(const Blob *file) {
     return reply('F', exe);
 }
 
-// Downloads release `version` and puts it where this program is.
+// Downloads release `version` and puts it in the location of this program.
 uint64_t vein_update_install(const uint8_t *version, size_t n) {
-    // It goes into an address, so only what a tag like `v1.2.3-alpha.1` is made of gets through.
-    const wchar_t *unknown = L"That version number is not one VeinExplorer knows.";
+    // The tag becomes part of an address, so the code accepts only the characters of a tag such as `v1.2.3-alpha.1`.
+    const wchar_t *unknown = L"VeinExplorer does not know that version number.";
     wchar_t tag[33] = L"";
     if (!n || n >= 33 || !isalnum(version[0])) return reply('E', unknown);
     for (size_t i = 0; i < n; i++) {
@@ -141,9 +141,9 @@ uint64_t vein_update_install(const uint8_t *version, size_t n) {
     Blob *sums = blob_new(), *file = blob_new();
     char want[65];
     uint64_t out;
-    if (!sums || !file) out = reply('E', L"There is not enough memory.");
-    else if (!get(sums_url, sums, NULL, 0) || !get(exe_url, file, NULL, 0)) out = reply('E', L"The download failed.");
-    else if (!listed_hash(sums, want) || !matches(file, want)) out = reply('E', L"The download does not match its checksum.");
+    if (!sums || !file) out = reply('E', L"There is not sufficient memory.");
+    else if (!get(sums_url, sums, NULL, 0) || !get(exe_url, file, NULL, 0)) out = reply('E', L"The download was not successful.");
+    else if (!listed_hash(sums, want) || !matches(file, want)) out = reply('E', L"The checksum of the download is not correct.");
     else out = swap_in(file);
     blob_drop(sums);
     blob_drop(file);
@@ -152,8 +152,8 @@ uint64_t vein_update_install(const uint8_t *version, size_t n) {
 
 uint32_t vein_update_can(void) { return 1; }
 
-// Starts the program that is now at this path, and closes this window. The new one waits for this
-// process to end, so that it comes up as the first window with the same tabs.
+// Starts the program that is now at this path, and closes this window. The new program waits until
+// this process ends, so that it opens as the first window with the same tabs.
 uint32_t vein_update_restart(void) {
     wchar_t exe[MAX_PATH], line[MAX_PATH + 48];
     if (!own_exe(exe) || !g_hwnd) return 1;
@@ -168,7 +168,7 @@ uint32_t vein_update_restart(void) {
     return 0;
 }
 
-// Called before anything else: waits for the version being replaced, then clears it away.
+// The program calls this before all other code. It waits until the old version ends, and then deletes it.
 void vein_update_settle(void) {
     const wchar_t *after = wcsstr(GetCommandLineW(), L" --after=");
     if (after) {
@@ -187,7 +187,7 @@ void vein_update_settle(void) {
     wchar_t *slash = wcsrchr(exe, L'\\');
     if (slash) {
         slash[1] = 0;
-        // One still in use by another window stays until a later start.
+        // An old version that a different window still uses stays until a later start.
         do {
             swprintf_s(find, MAX_PATH + 16, L"%ls%ls", exe, d.cFileName);
             DeleteFileW(find);

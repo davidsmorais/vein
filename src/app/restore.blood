@@ -1,7 +1,7 @@
-/// Putting back the last session, and saving this one.
+/// Restores the last session, and saves the current session.
 namespace vein
 
-/// Puts back the tabs of the last session, or opens the user's own folder.
+/// Restores the tabs of the last session, or opens the home folder of the user.
 priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
     a.synced = s.clone()
     a.favourites = s.favourites.clone()
@@ -10,7 +10,7 @@ priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
     a.connections = s.connections.clone()
     a.recent = s.recent.clone()
     a.unlisted = s.unlisted.clone()
-    // Saved on the first save, which also refreshes the sidebar lists.
+    // The first save writes this state to the drive. That save also updates the lists of the sidebar.
     a.dirty = true
     a.hidden = s.hidden
     a.auto_update = s.auto_update
@@ -26,7 +26,7 @@ priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
     a.system_look = system_palette()
     a.window_opacity = std.num.clamp(s.window_opacity, WINDOW_OPACITY_MIN, 100u64)
     a.bg_opacity = std.num.clamp(s.bg_opacity, BG_OPACITY_MIN, 100u64)
-    // Not every system can show these, see `appearance_settings`.
+    // Some systems cannot show these opacities, see `appearance_groups`.
     if std.os.linux() { a.window_opacity = 100 }
     if !std.os.windows() { a.bg_opacity = 100 }
     a.side_w = std.num.clamp(s.side_w.to_f32(), SIDE_MIN, SIDE_MAX)
@@ -51,7 +51,7 @@ priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
     a.load_backdrop()
     let home = home_dir()
     a.own_folder = home.clone()
-    // A picker starts in the folder the other program asked for, with a single tab.
+    // A picker starts in the folder that the other program asked for, with one tab.
     if a.pick is .Some(k) {
         let start = tidy_path(k.start)
         if k.hidden { a.hidden = true }
@@ -74,7 +74,7 @@ priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
         made.active = std.num.min(sp.active, made.tabs.len() - 1)
         a.panes.push(move made)
     }
-    // Every folder given on the command line (`vein ~/Downloads /tmp`) opens in a tab of its own.
+    // Each folder on the command line (`vein ~/Downloads /tmp`) opens in its own tab.
     let i: u64 = 0
     loop {
         let .Some(given) = std.sys.Env.arg(i) else { break }
@@ -111,7 +111,7 @@ priv fn snapshot(a: App) -> Saved {
     s
 }
 
-/// Saves this window and picks up the bookmarks and recent folders of any other.
+/// Saves this window, and gets the bookmarks and the recent folders of the other windows.
 priv fn save(mut a: App) needs { std.sys.Env, std.sys.Fs } {
     let s = snapshot(a)
     if load_session() is .Some(disk) { s = blended(move s, a.synced, disk, a.second) }
@@ -121,7 +121,7 @@ priv fn save(mut a: App) needs { std.sys.Env, std.sys.Fs } {
     if a.tags.marks != s.tags { a.set_tags(s.tags.clone()) }
     a.connections = s.connections.clone()
     a.backdrop.kept = s.backdrop_images.clone()
-    // Losing the saved tabs is not worth interrupting anyone for.
+    // The loss of the saved tabs is not sufficient reason to interrupt the user.
     store_session(s) catch { _ => {} }
     a.synced = move s
 }

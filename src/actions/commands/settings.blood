@@ -1,4 +1,4 @@
-/// Commands from the settings, and the ones about updates.
+/// Commands from the settings, and the commands for updates.
 namespace vein
 
 fn App.act_on_settings(mut a: App, cmd: Cmd, mut c: ui.Cmds<Msg>) -> bool needs { Nat } {
@@ -15,7 +15,7 @@ fn App.act_on_settings(mut a: App, cmd: Cmd, mut c: ui.Cmds<Msg>) -> bool needs 
         }
         .ProgramIcons { on } => a.programs.on = on
         .PinMark { mark } => a.pin_mark = mark
-        .PickBackdrop => a.reqs.push(.Pick { words: [a.t("Choose a background image"), a.t("Images")] })
+        .PickBackdrop => a.reqs.push(.Pick { words: [a.t("Select a background image"), a.t("Images")] })
         .Animate => {
             a.backdrop.animate = !a.backdrop.animate
             a.backdrop.phase = 0
@@ -41,8 +41,8 @@ priv fn App.act_on_updates(mut a: App, cmd: Cmd, mut c: ui.Cmds<Msg>) -> bool ne
             let v = version.clone()
             a.install(move v)
         }
-        .RestartUpdate => if a.jobs > 0 { a.say(a.t("Wait for the files to finish first"), true, mut c) } else if Nat.update_restart() != 0 {
-            a.say(a.t("Couldn't restart. The update is used the next time you open VeinExplorer."), true, mut c)
+        .RestartUpdate => if a.jobs > 0 { a.say(a.t("Wait until the file operations are completed"), true, mut c) } else if Nat.update_restart() != 0 {
+            a.say(a.t("Cannot restart. VeinExplorer uses the update when you open it again."), true, mut c)
         }
         .ShowChangelog => {
             a.show_settings(.About)

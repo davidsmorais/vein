@@ -1,7 +1,7 @@
-/// The drives, and the tree of folders that opens below each.
+/// The drives, and the tree of folders that opens below each drive.
 namespace vein
 
-/// Far more folders than anyone scrolls through; the list on the right shows them all.
+/// Much more than a user scrolls through. The list on the right shows all the folders.
 const BRANCH_MAX: u64 = 400
 
 priv fn device_rows(a: App, mut s: SideRows) {
@@ -31,10 +31,10 @@ priv fn branch_rows(a: App, path: str, depth: u64, mut s: SideRows) {
     }
 }
 
-/// Where the arrow of a folder that deep in the tree starts.
+/// Where the arrow of a folder at this depth of the tree starts.
 pub fn branch_left(depth: u64) -> f32 { 10.0 + std.num.min(depth, 12u64).to_f32() * 12.0 }
 
-/// Opens a folder of the tree in place, or closes it and all below it.
+/// Opens a folder of the tree in its place, or closes it and all the folders below it.
 fn App.toggle_branch(mut a: App, path: str) {
     if has_path(a.branches, path) { a.branches = [b.clone() for b in a.branches if !is_within(b, path)] } else {
         a.branches.push(path.clone())

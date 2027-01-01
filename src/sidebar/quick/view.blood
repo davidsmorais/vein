@@ -1,4 +1,4 @@
-/// Drawing a tile of quick access.
+/// To draw a tile of quick access.
 namespace vein
 
 priv fn quick_tile(mut v: ui.View<Msg>, a: App, r: SideRow, ix: u64, glyph: Glyph, color: u32) {

@@ -1,8 +1,9 @@
-// The menu Windows itself has for files: what Git, archivers, editors and so on add to it.
+// The menu that Windows itself has for files, with the entries that Git, archivers, editors and other
+// programs add to it.
 //
-// Every menu lives on a thread of its own, because the programs behind the entries can be slow, can
-// hang, and need a thread that keeps answering messages while their entry does its work. Only the
-// newest menu counts; an older one is told to end, and one that hangs is left behind.
+// Each menu has its own thread, because the programs behind the entries can be slow or can hang. They
+// must also have a thread that continues to answer messages when their entry does its work. Only the
+// newest menu counts. The code tells an older menu to end, and does not wait for a menu that hangs.
 #include "../core/vein_win.h"
 #include <ole2.h>
 #include <shellapi.h>
@@ -21,13 +22,13 @@
 
 typedef struct Ask {
     LONG turn;
-    uint8_t *list; // NUL separated paths
+    uint8_t *list; // paths with a NUL between them
     size_t len;
     bool inside;  // the menu of the folder's background, not of the folder
-    bool classic; // let Windows show it, instead of handing over its entries
+    bool classic; // let Windows show the menu, and do not give its entries
 } Ask;
 
-// What the window procedure needs, one per thread.
+// The data for the window procedure, one per thread.
 typedef struct Shown {
     IContextMenu *menu;
     IContextMenu2 *menu2;
@@ -38,12 +39,12 @@ typedef struct Shown {
 
 static SRWLOCK g_lock = SRWLOCK_INIT;
 static volatile LONG g_turn;
-static HWND g_owner;   // of the newest menu, once it is there
-static Blob *g_answer; // its entries, until they are taken
+static HWND g_owner;   // of the newest menu, after it exists
+static Blob *g_answer; // its entries, until the window takes them
 
-// ---------------------------------------------------------------- reading a menu
+// ---------------------------------------------------------------- how to read a menu
 
-// Submenus and pictures are often only made when a window asks for them. This asks.
+// Programs frequently make submenus and pictures only when a window asks for them. This function asks.
 static LRESULT forward(Shown *s, UINT msg, WPARAM w, LPARAM l) {
     LRESULT r = 0;
     if (s->menu3) IContextMenu3_HandleMenuMsg2(s->menu3, msg, w, l, &r);
@@ -56,7 +57,7 @@ static HBITMAP canvas(int w, int h, uint32_t **bits) {
     return CreateDIBSection(NULL, &info, DIB_RGB_COLORS, (void **)bits, NULL, 0);
 }
 
-// The picture of an entry that draws it itself.
+// The picture of an entry that draws its picture itself.
 static HBITMAP drawn_picture(Shown *s, const MENUITEMINFOW *item) {
     int side = GetSystemMetrics(SM_CXSMICON);
     uint32_t *bits = NULL;
@@ -75,13 +76,13 @@ static HBITMAP drawn_picture(Shown *s, const MENUITEMINFOW *item) {
     return bmp;
 }
 
-// u32 width, u32 height and that many RGBA pixels; two zeros when there is no picture.
+// u32 width, u32 height and that many RGBA pixels. Two zeros when there is no picture.
 static void put_picture(Blob *b, Shown *s, const MENUITEMINFOW *item) {
     HBITMAP bmp = item->hbmpItem ? item->hbmpItem : item->hbmpUnchecked, own = NULL;
     if (bmp == HBMMENU_CALLBACK) bmp = own = drawn_picture(s, item);
     BITMAP is = {0};
     uint32_t size[2] = {0, 0}, *bits = NULL;
-    // The small numbers stand for pictures of Windows, such as the close button.
+    // The small numbers are for pictures of Windows, such as the close button.
     if ((uintptr_t)bmp > 16 && GetObjectW(bmp, sizeof is, &is) && is.bmWidth > 0 && is.bmHeight > 0 && is.bmWidth <= ICON_MAX && is.bmHeight <= ICON_MAX) bits = calloc((size_t)is.bmWidth * is.bmHeight, 4);
     if (bits) {
         BITMAPINFO info = {.bmiHeader = {.biSize = sizeof(BITMAPINFOHEADER), .biWidth = is.bmWidth, .biHeight = -is.bmHeight, .biPlanes = 1, .biBitCount = 32}};
@@ -90,11 +91,11 @@ static void put_picture(Blob *b, Shown *s, const MENUITEMINFOW *item) {
         ReleaseDC(NULL, dc);
     }
     size_t n = (size_t)size[0] * size[1];
-    bool see = false; // whether it has an alpha channel at all
+    bool see = false; // true if it has an alpha channel
     for (size_t i = 0; i < n; i++) see |= bits[i] >> 24 != 0;
     for (size_t i = 0; i < n; i++) {
         uint32_t a = see ? bits[i] >> 24 : own ? (bits[i] ? 255 : 0) : 255, out = a << 24;
-        // From BGRA with the alpha multiplied in, to plain RGBA.
+        // From BGRA with premultiplied alpha to plain RGBA.
         for (int c = 0; c < 3 && a; c++) {
             uint32_t v = (bits[i] >> (16 - 8 * c) & 255) * 255 / a;
             out |= (v > 255 ? 255 : v) << (8 * c);
@@ -120,7 +121,7 @@ static void plain_label(wchar_t *w) {
 enum { IS_LINE = 1, IS_OPEN = 2, IS_CLOSE = 4, IS_OFF = 8, IS_TICKED = 16 };
 
 // One record: u8 flags, u32 id, the picture, label NUL, verb NUL. The entries of a submenu come after
-// it (`IS_OPEN`), up to a record that only says `IS_CLOSE`.
+// the record (`IS_OPEN`), up to a record that contains only `IS_CLOSE`.
 static void put_record(Blob *b, Shown *s, uint8_t flags, const MENUITEMINFOW *item, const wchar_t *label, const wchar_t *verb) {
     static const MENUITEMINFOW nothing;
     uint32_t id = item ? item->wID : 0;
@@ -165,7 +166,7 @@ static LRESULT CALLBACK owner_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
 static HWND make_owner(Shown *s) {
     static const wchar_t name[] = L"VeinShellMenu";
     WNDCLASSW kind = {.lpfnWndProc = owner_proc, .hInstance = GetModuleHandleW(NULL), .lpszClassName = name};
-    RegisterClassW(&kind); // fails when it is there already
+    RegisterClassW(&kind); // fails when the class already exists
     HWND h = CreateWindowExW(WS_EX_TOOLWINDOW, name, L"", WS_POPUP, 0, 0, 0, 0, NULL, NULL, kind.hInstance, NULL);
     if (h) SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)s);
     return h;
@@ -216,19 +217,19 @@ static void run_entry(Shown *s, UINT id) {
     IContextMenu_InvokeCommand(s->menu, (CMINVOKECOMMANDINFO *)&go);
 }
 
-// The menu as Windows draws it. Answers the entry that was chosen, or 0.
+// The menu as Windows draws it. Returns the entry that the user selected, or 0.
 static UINT show_classic(Shown *s) {
-    // Letting go of the button that asked for the menu must not choose from it.
+    // When the user releases the button that opened the menu, that must not select an entry.
     for (int i = 0; i < 100 && GetAsyncKeyState(VK_RBUTTON) < 0; i++) Sleep(10);
     POINT at;
     GetCursorPos(&at);
-    SetForegroundWindow(s->owner); // or a click elsewhere would not close it
+    SetForegroundWindow(s->owner); // if not, a click in a different place would not close it
     UINT id = (UINT)TrackPopupMenuEx(s->handle, TPM_RETURNCMD | TPM_RIGHTBUTTON, at.x, at.y, s->owner, NULL);
     SetForegroundWindow(g_hwnd);
     return id;
 }
 
-// Makes the entries known, and waits for one to be chosen. Answers it, or 0.
+// Publishes the entries, and waits until the user selects one. Returns that entry, or 0.
 static UINT hand_over(Shown *s, LONG turn) {
     Blob *b = blob_new();
     if (b) put_entries(b, s, s->handle, 1);
@@ -280,7 +281,7 @@ static DWORD WINAPI menu_main(LPVOID arg) {
     LONG busy = 0;
     IUnknown *here = NULL;
     HRESULT init = OleInitialize(NULL);
-    // Entries that go on working in the background keep hold of this, and so of the thread.
+    // Entries that continue to work in the background keep a reference to this, and thus to the thread.
     if (SUCCEEDED(SHCreateThreadRef(&busy, &here))) SHSetThreadRef(here);
     serve(ask);
     SHSetThreadRef(NULL);
@@ -296,7 +297,7 @@ static DWORD WINAPI menu_main(LPVOID arg) {
     return 0;
 }
 
-// ---------------------------------------------------------------- what the window asks for
+// ---------------------------------------------------------------- the requests of the window
 
 static void end_menu(void) {
     InterlockedIncrement(&g_turn);
@@ -306,8 +307,9 @@ static void end_menu(void) {
     g_answer = NULL;
 }
 
-// Asks for the menu of the files in `list`, or with `how` & 1 of the background of the folder in it.
-// `WATCH_SHELL` tells when `vein_shell_take` has the entries. With `how` & 2 Windows shows the menu.
+// Asks for the menu of the files in `list`. With `how` & 1, asks for the menu of the background of the
+// folder in `list`. `WATCH_SHELL` tells when `vein_shell_take` has the entries. With `how` & 2, Windows
+// shows the menu.
 void vein_shell_ask(const uint8_t *list, size_t n, uint32_t how) {
     Ask *ask = calloc(1, sizeof *ask);
     uint8_t *copy = malloc(n ? n : 1);
@@ -330,7 +332,7 @@ uint64_t vein_shell_take(void) {
     return (uint64_t)(uintptr_t)b;
 }
 
-// Does what an entry of the newest menu says, which ends that menu.
+// Runs an entry of the newest menu, and that ends the menu.
 void vein_shell_run(uint32_t id) {
     AcquireSRWLockExclusive(&g_lock);
     if (g_owner) PostMessageW(g_owner, SAY_RUN, id, 0);
@@ -338,7 +340,7 @@ void vein_shell_run(uint32_t id) {
     ReleaseSRWLockExclusive(&g_lock);
 }
 
-// The menu closed without a choice.
+// The menu closed and the user selected no entry.
 void vein_shell_end(void) {
     AcquireSRWLockExclusive(&g_lock);
     end_menu();

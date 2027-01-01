@@ -1,6 +1,7 @@
 #!/bin/sh
-# Wraps the macOS program into an installer: the app in /Applications, and the folder of its `vein`
-# command in the PATH of every new terminal.
+# Puts the macOS program into an installer. The app goes in /Applications, and the folder of its
+# `vein`
+# command goes in the PATH of each new terminal.
 # Usage: tools/build-pkg.sh PROGRAM DESTINATION_FOLDER
 set -eu
 
@@ -14,10 +15,10 @@ trap 'rm -rf "$work"' EXIT
 
 mkdir -p "$work/files/Applications" "$work/files/private/etc/paths.d"
 "$root/tools/build-app.sh" "$1" "$work/files/Applications" > /dev/null
-# Not in /usr/local/bin: the installer would take that folder from Homebrew, which owns it on some Macs.
+# Do not use /usr/local/bin. The installer changes the owner of that folder, which belongs to Homebrew on some Macs.
 echo "/Applications/VeinExplorer.app/Contents/Resources/bin" > "$work/files/private/etc/paths.d/VeinExplorer"
 
-# Without this, the installer would write over another copy of the app wherever it finds one.
+# Without this, the installer replaces a different copy of the app if it finds one.
 pkgbuild --analyze --root "$work/files" "$work/parts.plist" > /dev/null
 plutil -replace 0.BundleIsRelocatable -bool NO "$work/parts.plist"
 

@@ -1,4 +1,4 @@
-/// The themes and their colours.
+/// The themes and their colors.
 namespace vein
 
 @derive(Copy, Eq)
@@ -6,13 +6,13 @@ pub enum Theme {
     Dark
     Darker
     Light
-    /// As the system looks, light or dark. Only macOS says enough about itself.
+    /// The same look as the system, light or dark. Only macOS gives sufficient data about its look.
     System
-    /// As an Omarchy desktop, which is a Linux one.
+    /// The same look as an Omarchy desktop, which operates on Linux.
     Omarchy
 }
 
-/// The ones to offer.
+/// The themes that the user can select.
 priv fn offered_themes() -> Vec<Theme> {
     if std.os.macos() { return [.System, .Dark, .Darker, .Light] }
     if std.os.linux() { return [.Dark, .Darker, .Light, .Omarchy] }
@@ -23,7 +23,7 @@ pub fn themes() -> u64 { offered_themes().len() }
 
 pub fn theme_at(i: u64) -> Theme { offered_themes()[i] }
 
-/// The name shown in settings, and the one saved.
+/// The name that the settings show, and the name that Vein saves.
 pub fn Theme.name(t: Theme) -> str {
     match t {
         .Dark => "Dark"
@@ -34,10 +34,10 @@ pub fn Theme.name(t: Theme) -> str {
     }
 }
 
-/// An unknown name, such as one from a newer version, means the usual theme.
+/// An unknown name, for example from a newer version, gives the usual theme.
 pub fn theme_named(name: str) -> Theme {
     for i in 0..themes() { if theme_at(i).name() == name { return theme_at(i) } }
-    // Nothing was chosen yet, or it is not for this system.
+    // The user did not select a theme, or the theme is not for this system.
     if !name.is_empty() || std.os.windows() { .Dark } else if std.os.macos() { .System } else { .Omarchy }
 }
 
@@ -54,34 +54,35 @@ pub struct Palette {
     pub picked: u32
     pub edge: u32
     pub hover: u32
-    /// The dithered drop behind the list. Close to `bg`, so names stay easy to read over it.
+    /// The dithered drop behind the list. Its color is near `bg`, thus the names on top of it stay easy to read.
     pub drop: u32
-    /// Text on top of `accent`.
+    /// The color of text on top of `accent`.
     pub on_accent: u32 = 0xffffff
-    /// Behind the selected rows, with `on_accent` over it. Without one they are `picked`.
+    /// The color behind the selected rows, with `on_accent` on top of it. If there is none, the rows use `picked`.
     pub row: Option<u32> = .None
-    /// Behind every second row.
+    /// The color behind each second row.
     pub stripe: Option<u32> = .None
 }
 
 pub fn Theme.palette(t: Theme) -> Palette {
     match t {
-        // Without an Omarchy theme file to sync from, that theme is just Dark.
+        // If there is no Omarchy theme file, that theme is the same as Dark.
         .Dark | .Omarchy => Palette { bg: 0x140a0c, surface: 0x1d0f12, raised: 0x2a1418, line: 0x3b1a20, text: 0xf3e3e1, muted: 0xa98a88, accent: 0xd4213d, accent_hover: 0xec3a55, picked: 0x5a1420, edge: 0x8c2434, hover: 0x2c1519, drop: 0x38101a }
         .Darker => Palette { bg: 0x040102, surface: 0x090304, raised: 0x140709, line: 0x2a1015, text: 0xeadad8, muted: 0x967b7b, accent: 0xc01a35, accent_hover: 0xdc3049, picked: 0x450d18, edge: 0x7a1c2b, hover: 0x1a090c, drop: 0x26070e }
         .Light => Palette { bg: 0xfffaf9, surface: 0xf8e9e7, raised: 0xffffff, line: 0xe6cbc9, text: 0x2a0d12, muted: 0x7a5658, accent: 0xc2152f, accent_hover: 0xa50f26, picked: 0xf5c3c8, edge: 0xd8707d, hover: 0xfbe4e3, drop: 0xf6d5d5 }
-        // Until the system says its own.
+        // These values apply until the system gives its colors.
         .System => Palette { bg: 0x1e1e1e, surface: 0x282828, raised: 0x2c2c2c, line: 0x3d3d3d, text: 0xf2f2f2, muted: 0xa6a6a6, accent: 0x0a84ff, accent_hover: 0x2a94ff, picked: 0x464646, edge: 0x464646, hover: 0x343434, drop: 0x2a2f36 }
     }
 }
 
 pub fn Palette.is_light(p: Palette) -> bool { luminance(p.bg) > 0.55 }
 
-/// The stroke colour that reads on this palette.
+/// The stroke color that is easy to see on this palette.
 pub fn Palette.stroke(p: Palette) -> str { if p.row.is_some() { hex_text(mix(p.text, p.bg, 15)) } else if p.is_light() { "#54262d" } else { "#e9cfcb" } }
 
-/// The colours to draw with: the synced Omarchy palette when that theme is
-/// chosen and one was loaded, otherwise the theme's own palette. Chosen colours go on top of either.
+/// The colors that the window draws with. If the user selected the Omarchy theme and Vein loaded its
+/// palette, they are
+/// that palette. If not, they are the palette of the theme. Selected colors go on top of the two.
 pub fn App.palette(a: App) -> Palette {
     if a.is_native() { return a.native_palette() }
     let ground = a.ground ?? a.accent

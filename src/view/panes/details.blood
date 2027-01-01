@@ -22,7 +22,7 @@ priv fn head_cell(mut v: ui.View<Msg>, a: App, sort: Sort, label: str, by: SortB
     v.button_box(label, text, px(width), .Hug, style, Msg.SortBy { pane: p, by })
 }
 
-/// A time in the local zone, written as `format` says.
+/// A time in the local time zone, in the format of `format`.
 priv fn stamp(ns: i64, format: str) -> str needs { std.sys.Clock } {
     let t = std.time.Timestamp { ns }
     let d = std.time.local(t) catch { _ => std.time.utc(t) }
@@ -35,7 +35,7 @@ priv fn when_text(ns: i64, lang: Lang) -> str needs { std.sys.Clock } {
     friendly_date(stamp(ns, "%Y-%m-%d %H:%M"), stamp(now, "%Y-%m-%d"), stamp(now - 86_400_000_000_000, "%Y-%m-%d"), lang)
 }
 
-/// The colours of an entry of pane `p`, selected or not.
+/// The colors of an entry of pane `p`, selected or not.
 fn App.entry_look(a: App, p: u64, ix: u64) -> RowLook {
     let t = a.tab(p)
     if t.picked.contains(t.at(ix).path) { a.picked_look(p == a.focus) } else if t.tiled() { a.plain_look(0) } else { a.plain_look(ix) }
@@ -47,7 +47,7 @@ priv fn row_style(a: App, p: u64, ix: u64) -> ui.Style {
     let e = t.at(ix)
     let spot: Spot = .Row { pane: p, ix }
     let picked = t.picked.contains(e.path)
-    // macOS lights up nothing under the pointer in its lists.
+    // macOS does not highlight the item below the pointer in its lists.
     let over = a.hover == spot && a.drag is .Idle && !picked && !a.is_native()
     ui.Style {
         bg: .Some(if over { rgb(c.hover) } else { a.entry_look(p, ix).back })

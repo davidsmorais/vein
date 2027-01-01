@@ -1,23 +1,23 @@
-/// Drawing one setting: its symbol, its name, what it does and the control that changes it.
+/// To draw one setting: its symbol, its name, its description and the control that changes it.
 namespace vein
 
 const MARK_W: f32 = 3.0
 const SYMBOL: f32 = 18.0
 const OPTION_GAP: f32 = 12.0
 
-/// The room for the name when the control stands beside it, and when it stands below.
+/// The width for the name when the control is at its side, and when the control is below it.
 const LABEL_W: f32 = 430.0
 
-/// The same for a setting that its page draws, whose buttons need more of it.
+/// The same width for a setting that its page draws, because its buttons use more space.
 const OWN_LABEL_W: f32 = 210.0
 
-/// And for one with several values, whose words stand beside it.
+/// The same width for a setting with a number of values, because their words are at the side of the name.
 const CHOICE_LABEL_W: f32 = 340.0
 const CHOICE_W: f32 = 260.0
 
 const WIDE_LABEL_W: f32 = CARD_TEXT_W - MARK_W - SYMBOL - 3.0 * OPTION_GAP
 
-/// Where the rows below a setting start, in line with its name.
+/// Where the rows below a setting start, aligned with its name.
 const OPTION_INDENT: f32 = MARK_W + SYMBOL + 2.0 * OPTION_GAP
 
 const TOGGLE_W: f32 = 36.0
@@ -33,7 +33,7 @@ priv fn option_row(mut v: ui.View<Msg>, a: App, r: SettingRow) {
     }
 }
 
-/// The left part that every setting shares, with `control` at the right end.
+/// The left part, which is the same for every setting, with `control` at the right end.
 priv fn option_line(mut v: ui.View<Msg>, a: App, r: SettingRow, label_w: f32, control: |mut ui.View<Msg>| -> ()) {
     let c = a.palette()
     let mark = fill(mut v, if a.is_changed(r.id) { c.accent } else { c.raised }, MARK_W / 2.0)
@@ -65,7 +65,7 @@ priv fn toggle(mut v: ui.View<Msg>, a: App, on: bool) {
     v.row("toggle", ui.Box { style: track, w: px(TOGGLE_W), h: px(TOGGLE_H), align: .Center, justify: if on { .End } else { .Start }, pad: ui.Insets.xy(3.0, 0.0) }) { mut v => v.rect("knob", ui.Box { style: knob, w: px(KNOB), h: px(KNOB) }) }
 }
 
-/// The value in use, which opens the others below it.
+/// The current value, which opens the other values below it.
 priv fn choice_row(mut v: ui.View<Msg>, a: App, r: SettingRow, all: [(str, str)]) {
     let now = a.option(r.id)
     let open = a.panel.open == .Some(r.id)
@@ -94,7 +94,7 @@ priv fn text_row(mut v: ui.View<Msg>, a: App, r: SettingRow, hint: str) {
     v.row("type", ui.Box { pad: ui.Insets { left: OPTION_INDENT, bottom: 6.0 } }) { mut v => option_field(mut v, a, "text", hint, a.option(id), WIDE_LABEL_W) { move s => .Set { id, value: move s } } }
 }
 
-/// A field of the panel. `hint` shows while it is empty.
+/// A field of the panel. `hint` shows when the field is empty.
 priv fn option_field(mut v: ui.View<Msg>, a: App, key: str, hint: str, value: str, width: f32, send: |move str| -> OptionMsg) {
     let c = a.palette()
     let style = v.style(ui.Style { bg: .Some(rgb(c.bg)), color: .Some(rgb(if value.is_empty() { c.muted } else { c.text })), caret_ink: .Some(rgb(c.text)), border_w: 1.0, border: .Some(rgb(c.line)), pressed_border: .Some(rgb(c.accent)), radius: 7.0, pad: ui.Insets.xy(10.0, 5.0), font: face(13.0, false) })
@@ -102,7 +102,7 @@ priv fn option_field(mut v: ui.View<Msg>, a: App, key: str, hint: str, value: st
     v.on_key(.Escape, ui.Mods {}, .Do(.Escape))
 }
 
-/// A setting whose page draws the control: beside the name, or below it when it needs the room.
+/// A setting whose page draws the control: at the side of the name, or below it when the control uses more space.
 priv fn own_row(mut v: ui.View<Msg>, a: App, r: SettingRow) {
     if !r.id.is_wide() {
         option_line(mut v, a, r, OWN_LABEL_W) { mut v => own_control(mut v, a, r.id) }

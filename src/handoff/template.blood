@@ -1,7 +1,7 @@
-/// Commands for other programs, as they are typed in the settings: `program.exe {file}`.
+/// Commands for other programs, in the form that the user types in the settings: `program.exe {file}`.
 namespace vein
 
-/// The words of a template. Double quotes keep spaces together.
+/// The words of a template. Double quotes keep spaces in one word.
 pub fn template_words(text: str) -> Vec<str> {
     let out: Vec<str> = []
     let (word, quoted, begun) = ("", false, false)
@@ -23,8 +23,9 @@ pub fn template_words(text: str) -> Vec<str> {
     out
 }
 
-/// The program and its arguments. Each name in braces gives way to its values: inside a word to the
-/// first of them, and as a word of its own to all. Paths are never split or read as anything else.
+/// The program and its arguments. The values replace each name in braces. In a longer word, the first
+/// value replaces it. If the name is the full word, all values replace it. The function never divides
+/// or interprets paths.
 pub fn fill_template(text: str, values: [(str, Vec<str>)]) -> Vec<str> {
     let out: Vec<str> = []
     for word in template_words(text) {

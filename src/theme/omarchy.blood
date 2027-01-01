@@ -1,7 +1,7 @@
-/// Following the colours of the Omarchy theme in use.
+/// Uses the colors of the current Omarchy theme.
 namespace vein
 
-/// The `key = "#rrggbb"` lines of a colours file. Only hex values are kept.
+/// The `key = "#rrggbb"` lines of a colors file. Vein keeps only hex values.
 pub fn parse_colors(text: str) -> Map<str, u32> {
     let out: Map<str, u32> = Map.new()
     for line in text.lines() {
@@ -21,8 +21,10 @@ priv fn pick(m: Map<str, u32>, keys: [str], fallback: u32) -> u32 {
     fallback
 }
 
-/// A palette derived from an Omarchy theme's colours, filling what the theme
-/// does not name (staged themes often carry only background/foreground/accent).
+/// A palette made from the colors of an Omarchy theme. It also fills the colors that the
+/// theme
+/// does not name, because staged themes frequently contain only
+/// background/foreground/accent.
 pub fn palette_from_colors(m: Map<str, u32>) -> Option<Palette> {
     let .Some(bg) = m.lookup("background") else { return .None }
     let fg = pick(m, ["foreground"], 0xf3e3e1)
@@ -50,32 +52,32 @@ pub fn palette_from_colors(m: Map<str, u32>) -> Option<Palette> {
     })
 }
 
-/// Where the current Omarchy theme keeps its colours, if it can be found.
+/// The path of the colors file of the current Omarchy theme, if Vein can find it.
 pub fn omarchy_colors_path() -> Option<str> needs { std.sys.Env } {
     let state = std.sys.Env.var("XDG_STATE_HOME") ?? join(std.sys.Env.var("HOME") ?? "/home", ".local/state")
     let staged = join(join(join(join(state, "omarchy"), "current"), "theme"), "colors.toml")
     .Some(staged)
 }
 
-/// The folder holding the current theme, watched so a theme switch repaints live.
+/// The folder that contains the current theme. Vein watches it, thus the window shows a new theme immediately.
 pub fn omarchy_theme_dir() -> Option<str> needs { std.sys.Env } {
     let .Some(p) = omarchy_colors_path() else { return .None }
     parent(p)
 }
 
-/// The palette of the theme Omarchy is currently wearing, if one can be read.
+/// The palette of the current Omarchy theme, if Vein can read it.
 pub fn omarchy_palette() -> Option<Palette> needs { std.sys.Env, std.sys.Fs } {
     let .Some(path) = omarchy_colors_path() else { return .None }
     let text = std.sys.Fs.read_text(path) catch { _ => return .None }
     palette_from_colors(parse_colors(text))
 }
 
-/// Re-reads the Omarchy theme colours after `omarchy theme set` changed them under us.
+/// Reads the Omarchy theme colors again after `omarchy theme set` changes them.
 pub fn App.reload_omarchy(mut a: App) needs { std.sys.Env, std.sys.Fs } {
     let fresh = omarchy_palette()
     if fresh == a.omarchy { return }
     a.omarchy = fresh
-    // The backdrop picture depends on the palette; make it again next frame.
+    // The backdrop picture uses the palette. Make the picture again in the next frame.
     a.backdrop.made = ""
     a.dirty = true
 }

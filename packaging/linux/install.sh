@@ -1,6 +1,8 @@
 #!/bin/sh
-# Installs Omavein for one user from the folder this file is in: the `omavein` command (and `vein`),
-# its entry in the launcher, and the PATH if it needs it. It never asks for sudo.
+# Installs Omavein for one user from the folder that contains this file. It installs the `omavein`
+# command
+# (and `vein`) and its entry in the launcher, and it changes the PATH if necessary. It never asks for
+# sudo.
 #
 # Usage: ./install.sh [--set-default] [--uninstall] [PREFIX]          default: ~/.local
 set -eu
@@ -23,7 +25,7 @@ launcher="$prefix/share/applications/omavein.desktop"
 icon="$prefix/share/icons/hicolor/256x256/apps/omavein.png"
 path_mark="# added by Omavein"
 
-# The file that the user's shell reads when a terminal opens.
+# The file that the shell of the user reads when a terminal opens.
 shell_file() {
   case "${SHELL:-}" in
     */zsh) echo "${ZDOTDIR:-$HOME}/.zshrc" ;;
@@ -42,10 +44,10 @@ add_to_path() {
     *) line="export PATH=\"$prefix/bin:\$PATH\"" ;;
   esac
   printf '\n%s %s\n' "$line" "$path_mark" >> "$file"
-  echo "Added $prefix/bin to the PATH in $file. Open a new terminal to use it."
+  echo "The PATH in $file now contains $prefix/bin. Open a new terminal to use it."
 }
 
-# The file may be a link to the user's own dotfiles, so it is written through and not replaced.
+# The file can be a link to the dotfiles of the user. Thus the script writes through the link and does not replace it.
 leave_path() {
   file=$(shell_file)
   if [ ! -f "$file" ] || ! grep -qF "$path_mark" "$file"; then return; fi
@@ -65,12 +67,12 @@ if [ "$uninstall" = yes ]; then
   rm -rf "$program"
   leave_path
   tell_desktop
-  echo "Omavein is gone. Your settings are still in ${XDG_CONFIG_HOME:-$HOME/.config}/omavein."
+  echo "Omavein is not installed now. Your settings stay in ${XDG_CONFIG_HOME:-$HOME/.config}/omavein."
   exit 0
 fi
 
 mkdir -p "$program" "$prefix/bin"
-# Beside it first: a program that is running can't be written over, but it can be replaced.
+# Write the new file next to the old one first. A program in operation cannot be overwritten, but it can be replaced.
 install -m 755 "$here/omavein" "$program/omavein.new"
 mv -f "$program/omavein.new" "$program/omavein"
 if [ -d "$here/lib" ]; then install -Dm755 "$here/lib/libwgpu_native.so" "$program/lib/libwgpu_native.so"; fi
@@ -78,23 +80,23 @@ ln -sf "$program/omavein" "$prefix/bin/omavein"
 ln -sf "$program/omavein" "$prefix/bin/vein"
 install -Dm644 "$here/share/icons/hicolor/256x256/apps/omavein.png" "$icon"
 install -Dm644 "$here/share/applications/omavein.desktop" "$launcher"
-# The launcher may not have the same PATH as a terminal.
+# The PATH of the launcher can be different from the PATH of a terminal.
 sed -i "s|^Exec=omavein|Exec=\"$prefix/bin/omavein\"|" "$launcher"
-# The names it had before 0.5.
+# The names that the program had before 0.5.
 rm -f "$prefix/share/applications/vein.desktop" "$prefix/share/icons/hicolor/256x256/apps/vein.png"
 tell_desktop
 
 if [ "$set_default" = yes ]; then
   xdg-mime default omavein.desktop inode/directory
   if command -v gio > /dev/null; then gio mime inode/directory omavein.desktop > /dev/null || true; fi
-  echo "Folders open in Omavein now."
+  echo "Omavein now opens the folders."
 fi
 
 missing=$(ldd "$program/omavein" | sed -n 's/ => not found//p' | tr -d '\t' | tr '\n' ' ')
-if [ -n "$missing" ]; then echo "warning: this system lacks $missing- install them with your package manager." >&2; fi
+if [ -n "$missing" ]; then echo "warning: install these libraries with your package manager: $missing" >&2; fi
 for tool in wl-copy zenity xdg-open; do
-  command -v "$tool" > /dev/null || echo "warning: $tool was not found. Copying files, choosing pictures or opening files may not work without it." >&2
+  command -v "$tool" > /dev/null || echo "warning: cannot find $tool. Without it, it is possible that you cannot copy files, select pictures or open files." >&2
 done
 
-echo "Installed $prefix/bin/omavein (and vein)."
+echo "Installed: $prefix/bin/omavein and $prefix/bin/vein."
 add_to_path

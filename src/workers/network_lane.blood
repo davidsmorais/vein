@@ -1,29 +1,29 @@
-/// Connecting folders of other computers, which can take as long as the other side wants.
+/// Connects folders of other computers. The time for this depends on the other computer.
 namespace vein
 
-/// Everything needed to connect, and what comes back with the answer.
+/// All data that is necessary to connect. The answer also contains it.
 pub struct NetAsk {
     pub address: NetAddress
-    /// The drive letter to use, or none for a shared folder without one.
+    /// The drive letter to use, or none for a shared folder without a letter.
     pub letter: str = ""
-    /// The password, or the one of the key file. Empty for the one the system keeps, if it does.
+    /// The password of the user or of the key file. It is empty if the system must use its saved password.
     pub secret: str = ""
     pub key_file: str = ""
-    /// Whether the system should keep the password.
+    /// True if the system must save the password.
     pub remember: bool = false
-    /// The keys of the server the user has agreed to.
+    /// The keys of the server that the user accepted.
     pub trusted: str = ""
     pub icon: DeviceIcon = .Network
 }
 
 pub enum NetAnswer {
-    /// The drive is there.
+    /// The drive is ready.
     Ready { path: str }
-    /// The user gave up.
+    /// The user canceled.
     Stopped
-    /// Nobody has seen this server before.
+    /// The server is unknown to this computer.
     Stranger { keys: str }
-    /// A code of the system, or what the connecting program said.
+    /// An error code of the system, or the message of the program that connects.
     Refused { code: u32, detail: str }
 }
 
@@ -48,7 +48,7 @@ pub fn network_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) n
 
 const LETTERS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
-/// Every free drive letter, the last one first, as the first ones belong to disks that come and go.
+/// All free drive letters, with the last one first, because removable drives use the first letters.
 priv fn free_letters() -> Vec<str> needs { Nat } {
     let bits = Nat.net_letters()
     let out: Vec<str> = []
@@ -59,20 +59,20 @@ priv fn free_letters() -> Vec<str> needs { Nat } {
     out
 }
 
-/// Lets the user connect a drive with the dialog of Windows, and answers the folder it is at.
+/// Lets the user connect a drive with the Windows dialog, and gives the folder of that drive.
 priv fn system_connect() -> str needs { Nat } {
     let paths = unpack_paths(take_blob(Nat.net_dialog()), 0)
     if paths.is_empty() { "" } else { paths[0].clone() }
 }
 
-/// What the C side is asked, in step with `read_ask` in win/network/connect.c and its like.
+/// The request to the C code. It must agree with `read_ask` in win/network/connect.c and in the equivalent files.
 priv fn packed(ask: NetAsk) -> Vec<u8> {
     let at = ask.address
     let port = if at.port == 0 { "" } else { "${at.port}" }
     pack_paths([at.host.clone(), port, at.user.clone(), at.path.clone(), ask.trusted.clone(), ask.letter.clone(), ask.secret.clone(), ask.key_file.clone(), if ask.remember { "1" } else { "" }])
 }
 
-/// The answer is in step with `vein_net_connect`.
+/// The answer must agree with `vein_net_connect`.
 priv fn net_connect(ask: NetAsk) -> NetAnswer needs { Nat } {
     let raw = take_blob(Nat.net_connect(ask.address.kind.index().to_u32(), packed(ask)))
     if raw.len() < 9 { return .Refused { code: ERR_NOT_SUPPORTED, detail: "" } }

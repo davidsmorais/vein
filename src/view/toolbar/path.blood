@@ -1,10 +1,10 @@
-/// The path box: steps to click, or a field to type in.
+/// The path box: steps that the user clicks, or a field for text.
 namespace vein
 
-/// The arrow between two steps, and the space it takes.
+/// The arrow between two steps, and its width.
 const ARROW_ROOM: f32 = 18.0
 
-/// What a step takes besides its text.
+/// The width of a step without its text.
 const STEP_PAD: f32 = 14.0
 
 priv fn path_bar(mut v: ui.View<Msg>, a: App, left: f32, width: f32) {
@@ -19,10 +19,10 @@ priv fn path_bar(mut v: ui.View<Msg>, a: App, left: f32, width: f32) {
     let font = face(13.5, false)
     let here = a.tab(a.focus).path.clone()
     let steps: Vec<(str, str)> = if is_special(here) { [(a.place_name(here), here.clone())] } else { crumbs(here) }
-    // The Home page comes before the first step. A picker has none, and a narrow box no room for it.
+    // The Home page comes before the first step. A picker has no Home page, and a narrow box has no space for it.
     let lead: f32 = if a.pick.is_none() && a.is_on(.Home) && width > 180.0 { 28.0 + ARROW_ROOM } else { 0.0 }
     let room = width - lead
-    // Keep the innermost folders when there is no room for them all.
+    // Keep the innermost folders when there is no space for all of them.
     let first = steps.len() - 1
     let used = std.num.min(v.measure_text(steps[first].0, font) + STEP_PAD + ARROW_ROOM, room - 40.0)
     while first > 0 {
@@ -31,7 +31,7 @@ priv fn path_bar(mut v: ui.View<Msg>, a: App, left: f32, width: f32) {
         used += w
         first -= 1
     }
-    // On a Mac the path stands on the bar itself, where other programs have their title.
+    // On a Mac, the path is directly on the bar, where other programs have their title.
     let plain = a.is_native()
     let style = v.style(ui.Style { bg: .Some(if plain { ui.Color.clear() } else { rgb(c.bg) }), hover_border: .Some(rgb(c.picked)), border_w: 1.0, border: .Some(if plain { ui.Color.clear() } else { rgb(c.line) }), radius: 7.0 })
     let step = v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(rgb(c.text)), hover_bg: .Some(rgb(c.line)), radius: 5.0, font, pad: ui.Insets.xy(7.0, 4.0) })

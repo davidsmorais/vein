@@ -1,8 +1,8 @@
-/// The worker threads' inboxes: which lane does what, and handing queued work to it.
+/// The inboxes of the worker threads: the work of each lane, and the code that sends queued work to it.
 namespace vein
 
 pub linear struct Lanes {
-    /// Each pane lists and searches on lanes of its own.
+    /// Each pane lists and searches on its own lanes.
     list0: std.sync.Channel<Req>
     list1: std.sync.Channel<Req>
     find0: std.sync.Channel<Req>
@@ -13,13 +13,13 @@ pub linear struct Lanes {
     inspect: std.sync.Channel<Req>
     jobs: std.sync.Channel<Req>
     updates: std.sync.Channel<Req>
-    /// Asking the drives, opening files.
+    /// Questions to the drives, and files to open.
     errands: std.sync.Channel<Req>
-    /// What the folders on show hold.
+    /// The size of the folders that show.
     sizes: std.sync.Channel<Req>
     /// The icons of files.
     icons: std.sync.Channel<Req>
-    /// Connecting network drives.
+    /// The connection of network drives.
     network: std.sync.Channel<Req>
     notes: std.sync.Channel<Note>
 }
@@ -43,7 +43,7 @@ fn Lanes.open() -> Lanes {
     }
 }
 
-/// Lets every lane finish what it has and stop.
+/// Lets each lane complete its work and then stops it.
 fn Lanes.close(l: Lanes) {
     l.list0.close()
     l.list1.close()
@@ -79,12 +79,12 @@ fn Lanes.release(move l: Lanes) {
     std.sync.Channel.release(move notes)
 }
 
-/// Hands queued work to the lane that does it.
+/// Sends queued work to the lane that does it.
 priv fn post(mut a: App, l: Lanes) needs { Nat } {
     for r in std.mem.take(mut a.reqs) {
-        // The jobs that end before others begin leave nothing to count on.
+        // If all earlier jobs ended before this one starts, the progress counters start at zero.
         if r is .Run(_) && std.mem.replace(mut a.queue.fresh, false) { Nat.progress_reset() }
-        // A send only fails once the window is closing, when nobody needs the answer.
+        // A send fails only while the window closes. Then nothing uses the answer.
         let _ = match r {
             .List { pane, .. } => if pane == 0 { l.list0.send(r.clone()) } else { l.list1.send(r.clone()) }
             .ListThese { pane, .. } => if pane == 0 { l.list0.send(r.clone()) } else { l.list1.send(r.clone()) }
@@ -99,7 +99,7 @@ priv fn post(mut a: App, l: Lanes) needs { Nat } {
             .NetKinds | .Connect(_) | .ConnectBySystem | .ForgetPassword(_) | .Disconnect { .. } => l.network.send(r.clone())
             .Check | .Install { .. } => l.updates.send(r.clone())
         }
-        // The folder being worked on may be one that nobody looks at any more.
+        // The lane possibly measures a folder that no pane shows now.
         if r is .Sizes { anew: true, .. } { Nat.size_stop() }
     }
 }

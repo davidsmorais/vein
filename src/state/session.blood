@@ -1,10 +1,10 @@
-/// The tabs, favourites and view settings that come back the next time the window opens.
+/// The tabs, favorites and view settings that the program restores the next time that the window opens.
 namespace vein
 
 @derive(std.Json)
 pub struct SavedTab {
     pub path: str
-    /// Icons or not, as sessions before 0.5 had it.
+    /// Icons or a list, as sessions before 0.5 saved it.
     pub grid: bool = false
     pub view: str = ""
     pub sort: str = ""
@@ -28,11 +28,11 @@ pub struct Saved {
     pub device_icons: Vec<str> = []
     pub connections: Vec<SavedConnection> = []
     pub hidden: bool = false
-    /// Empty means the one that fits this system, see `theme_named`.
+    /// Empty means the theme that fits this system, see `theme_named`.
     pub theme: str = ""
-    /// Empty means the usual one of this system.
+    /// Empty means the usual accent of this system.
     pub accent: str = ""
-    /// Empty means the accent.
+    /// Empty means the accent color.
     pub background: str = ""
     pub icon_color: str = ""
     pub pin_mark: str = ""
@@ -44,7 +44,7 @@ pub struct Saved {
     pub inspector: bool = false
     pub folded: Vec<str> = []
     pub shelf: Vec<str> = []
-    /// Entries of the menu of Windows that the main menu shows too.
+    /// Entries of the Windows menu that the main menu also shows.
     pub shell_pins: Vec<ShellPin> = []
     pub lang: str = ""
     pub previews: bool = true
@@ -52,35 +52,37 @@ pub struct Saved {
     pub program_icons: bool = true
     pub backdrop: bool = true
     pub backdrop_path: str = ""
-    /// Which drawing it is when there is no picture, and the pictures chosen before.
+    /// The drawing that shows when there is no picture, and the pictures that the user chose before.
     pub drawing: str = ""
     pub backdrop_images: Vec<str> = []
     pub animate: bool = false
-    /// Folders opened lately, newest first.
+    /// Folders that the user opened recently, newest first.
     pub recent: Vec<str> = []
-    /// Favourites removed from the jump list (kept for compatibility).
+    /// Favorites that the user removed from the jump list.
     pub unlisted: Vec<str> = []
     pub auto_update: bool = true
-    /// The settings that are not as usual and have no place of their own here.
+    /// The settings that do not have their usual value and do not have their own place here.
     pub options: Vec<SavedOption> = []
-    /// The last version whose news was shown.
+    /// The last version whose news the user saw.
     pub seen_version: str = ""
 }
 
-/// What a new user starts with. A Mac has no drawing behind, as its own programs don't.
+/// The initial session of a new user. macOS has no drawing behind the lists, because its own programs have none.
 fn first_session() -> Saved { Saved { backdrop: !std.os.macos() } }
 
 pub const MAX_RECENT: u64 = 20
 
-/// This window's list with what other windows added or removed since `base`, the list both last saw.
+/// The list of this window, with the items that other windows added or removed after `base`. `base` is the list that both last saw.
 pub fn shared(mine: [str], base: [str], disk: [str]) -> Vec<str> {
     let out = [m.clone() for m in mine if has_path(disk, m) || !has_path(base, m)]
     for d in disk { if !has_path(mine, d) && !has_path(base, d) { out.push(d.clone()) } }
     out
 }
 
-/// What to save: `mine`, without losing changes that another window saved in the meantime.
-/// Only the first window's tabs come back next time, so a second one keeps those on disk.
+/// The session to save: `mine`, without the loss of changes that a different window saved
+/// after the last load.
+/// Only the tabs of the first window open the next time, thus a second window keeps the tabs
+/// on disk.
 pub fn blended(move mine: Saved, base: Saved, disk: Saved, second: bool) -> Saved {
     let s = move mine
     s.favourites = shared(s.favourites, base.favourites, disk.favourites)
@@ -116,13 +118,13 @@ priv fn session_dir() -> Option<str> needs { std.sys.Env } {
     .Some(join(base, "omavein"))
 }
 
-/// Read fallback for sessions saved as `vein` before the rename.
+/// The location of sessions saved as `vein` before the new name. The program reads it only if it cannot read the current session file.
 priv fn legacy_session_path() -> Option<str> needs { std.sys.Env } {
     let .Some(base) = config_dir() else { return .None }
     .Some(join(join(base, "vein"), "session.json"))
 }
 
-/// Nothing when the file is missing or damaged, which simply means a fresh start.
+/// Nothing if the file is missing or damaged, which only means an initial start.
 pub fn load_session() -> Option<Saved> needs { std.sys.Env, std.sys.Fs } {
     let .Some(dir) = session_dir() else { return .None }
     let path = join(dir, "session.json")

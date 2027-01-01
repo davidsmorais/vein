@@ -1,5 +1,5 @@
-/// Reading and changing settings. Only what differs from the usual is saved; a few older settings have
-/// a place of their own in `App`.
+/// To read and change settings. The session saves only the values that are not the usual ones. Some older
+/// settings have their own place in `App`.
 namespace vein
 
 @derive(std.Json)
@@ -8,13 +8,13 @@ pub struct SavedOption {
     pub value: str
 }
 
-/// The value saved under `key`, if it is not the usual one.
+/// The value saved with `key`, if it is not the usual value.
 fn App.kept_option(a: App, key: str) -> Option<str> {
     for o in a.options { if o.key == key { return .Some(o.value.clone()) } }
     .None
 }
 
-/// Saves `value` under `key`. An unusual value is kept, the usual one forgotten.
+/// Saves `value` with `key`. The list keeps an unusual value and removes a usual one.
 fn App.keep_option(mut a: App, key: str, usual: str, value: str) {
     a.options = [o.clone() for o in a.options if o.key != key]
     if value != usual { a.options.push(SavedOption { key: key.clone(), value: value.clone() }) }
@@ -27,7 +27,7 @@ priv fn on_off(on: bool) -> str { if on { ON.clone() } else { OFF.clone() } }
 pub fn App.option(a: App, s: Setting) -> str {
     let (key, usual) = s.saved_as()
     match s {
-        // No language is more usual than another.
+        // No language is more usual than the others.
         .Language => ""
         .AutoUpdate => on_off(a.auto_update)
         .Theme => a.theme.name()
@@ -66,7 +66,7 @@ pub fn App.set_option(mut a: App, s: Setting, value: str, mut c: ui.Cmds<Msg>) n
         .IconColor => a.icon_color = accent_choice(value)
         .PinMark => a.pin_mark = pin_mark_named(value)
         .FileIcons => a.programs.on = value == ON
-        // These two are only ever set back; a slider changes them otherwise.
+        // This code only sets these two back to the usual value. A slider does all other changes.
         .WindowOpacity => a.window_opacity = 100
         .GroundOpacity => a.bg_opacity = 100
         .AutoUpdate => a.auto_update = value == ON
@@ -89,7 +89,7 @@ pub fn App.set_option(mut a: App, s: Setting, value: str, mut c: ui.Cmds<Msg>) n
     a.option_took_effect(s)
 }
 
-/// What has to happen at once when a setting changed.
+/// The work that is necessary immediately after a setting changed.
 priv fn App.option_took_effect(mut a: App, s: Setting) needs { Nat } {
     match s {
         .FastCopy | .VerifyCopy | .FastBin => a.tell_work_rules()
@@ -100,7 +100,7 @@ priv fn App.option_took_effect(mut a: App, s: Setting) needs { Nat } {
     a.fix_scroll()
 }
 
-/// Puts the settings of a page back to what they usually are.
+/// Gives the settings of a page their usual values again.
 fn App.reset_page(mut a: App, page: SettingsTab, mut c: ui.Cmds<Msg>) needs { Nat } { for r in page.rows() { if a.is_changed(r.id) { a.set_option(r.id, r.id.saved_as().1, mut c) } } }
 
 pub fn App.changed_on(a: App, page: SettingsTab) -> u64 {

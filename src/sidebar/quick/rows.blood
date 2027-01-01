@@ -1,10 +1,10 @@
-/// Quick access: the user's own folders and the bookmarked ones, as a grid of coloured tiles.
+/// Quick access: the personal folders of the user and the bookmarked folders, as a grid of color tiles.
 namespace vein
 
 const TILE_ROW: f32 = 40.0
 const TILE_GAP: f32 = 6.0
 
-/// Narrower than this, tiles go one below the other.
+/// If the sidebar is narrower than this, each tile goes below the last one.
 const TILE_ROOM: f32 = 200.0
 
 priv fn quick_rows(a: App, mut s: SideRows) {
@@ -29,7 +29,7 @@ priv fn quick_tiles(a: App) -> Vec<SideRow> {
     if a.pick.is_none() && a.is_on(.Home) { out.push(SideRow { kind: .Tile { glyph: .Home, color: 0xd4213d }, label: a.t("Home"), path: HOME_PATH.clone() }) }
     for p in a.places {
         let (glyph, color) = place_look(p.name)
-        // The user's own folder goes by its name, as Home is the page.
+        // The home folder of the user shows its own name, because Home is the page.
         let label = if p.name == "Home" { base_name(p.path) } else { a.t(p.name) }
         out.push(SideRow { kind: .Tile { glyph, color }, label, path: p.path.clone(), pinned: a.is_pinned(p.path) })
     }
@@ -45,7 +45,7 @@ fn App.is_place(a: App, path: str) -> bool {
     false
 }
 
-/// The symbol and the colour of a folder that every user has, by its English name.
+/// The symbol and the color of a folder that every user has, by its English name.
 priv fn place_look(name: str) -> (Glyph, u32) {
     match name {
         "Home" => (.Person, 0x7a8a35)
@@ -59,10 +59,10 @@ priv fn place_look(name: str) -> (Glyph, u32) {
     }
 }
 
-/// Every symbol `place_look` may give.
+/// Every symbol that `place_look` can give.
 pub fn place_glyphs() -> Vec<Glyph> { [.Home, .Person, .Large, .Download, .Document, .Picture, .Music, .Video, .Folder] }
 
-/// A colour for any other folder, always the same one for the same folder.
+/// A color for any other folder. The same folder always gets the same color.
 priv fn color_of(path: str) -> u32 {
     let colors: [u32; 8] = [0x3b82c4, 0x2f9e6e, 0xc98a1b, 0x8b5cc7, 0xd1497f, 0xd2622a, 0x2a9aa8, 0x7a8a35]
     let sum: u64 = 7

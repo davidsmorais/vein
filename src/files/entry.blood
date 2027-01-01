@@ -1,4 +1,4 @@
-/// What a folder holds: entries and the kinds of file they are.
+/// The contents of a folder: entries, and the kinds of files.
 namespace vein
 
 @derive(Copy, Eq)
@@ -49,22 +49,22 @@ pub struct Entry {
     pub path: str
     pub kind: Kind
     pub size: u64 = 0
-    /// The size of a folder has been worked out.
+    /// True when the size of a folder is known.
     pub sized: bool = false
     pub modified: i64 = 0
     pub hidden: bool = false
     pub link: bool = false
-    /// Where something in the Recycle Bin was before.
+    /// The initial location of an item in the Recycle Bin.
     pub from: str = ""
 }
 
 pub fn Entry.is_dir(e: Entry) -> bool { e.kind is .Folder }
 
-/// Whether its size is that of the files inside. A program of macOS is a folder that people know as
+/// True if its size is the size of the files in it. A program of macOS is a folder that users see as
 /// one file, see posix/listing.c.
 pub fn Entry.holds_files(e: Entry) -> bool { e.is_dir() || (std.os.macos() && e.kind is .App && std.text.lower(e.name).ends_with(".app")) }
 
-/// Whether an extension marks a file that can be browsed as a folder.
+/// True if the extension is of a file that the user can browse as a folder.
 pub fn is_archive_ext(ext: str) -> bool {
     match ext {
         "zip" | "7z" | "rar" | "tar" | "gz" | "tgz" | "bz2" | "tbz2" | "tbz" | "xz" | "txz" | "zst" | "tzst" | "lz4" | "iso" | "cab" | "jar" | "war" | "ear" | "apk" | "deb" | "rpm" | "br" | "dmg" | "arj" | "lzh" | "ace" | "zoo" => true
@@ -93,7 +93,7 @@ pub fn kind_of(name: str) -> Kind {
     }
 }
 
-/// The formats the hover preview can decode.
+/// The formats that the hover preview can decode.
 pub fn can_preview(name: str) -> bool {
     match extension(name) {
         "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg" | "qoi" | "ppm" | "tga" | "tif" | "tiff" => true

@@ -1,18 +1,18 @@
-/// The small window other programs get in place of the Windows Open and Save dialogs.
+/// The small window that other programs get in place of the Windows Open and Save dialogs.
 namespace vein
 
-/// How the picker ends, in step with `win/dialog/vein_dialog.c`.
+/// How the picker ends. These values must be the same as in `win/dialog/vein_dialog.c`.
 pub const PICK_DONE: u32 = 0
 
 pub const PICK_CANCELLED: u32 = 1
 
-/// The user would rather have the Windows dialog.
+/// The user prefers the Windows dialog.
 pub const PICK_WINDOWS: u32 = 2
 
-/// The picker was started without a request it can read.
+/// The picker started without a request that it can read.
 pub const PICK_FAILED: u32 = 3
 
-/// Height of the strip along the bottom with the name, the file types and the buttons.
+/// The height of the strip at the bottom, with the name, the file types and the buttons.
 pub const PICK_H: f32 = 98.0
 
 /// How the picker ended: the code and the chosen paths.
@@ -22,16 +22,16 @@ pub struct Picked {
 }
 
 pub struct Pick {
-    /// The window of the program that asked.
+    /// The window of the program that made the request.
     pub owner: u64 = 0
     pub folders: bool = false
-    /// It names a file to write, which need not exist yet.
+    /// The dialog gives a name for a file to write. It is not necessary that the file exists.
     pub save: bool = false
-    /// Ask before writing over a file.
+    /// Ask before the program replaces a file.
     pub careful: bool = false
-    /// Added to a name without one when the file type does not say, without its dot. Empty adds nothing.
+    /// The extension, without its dot, for a name that has none when the file type gives none. Empty adds nothing.
     pub ext: str = ""
-    /// The name the program came up with.
+    /// The name that the program offered.
     pub offered: str = ""
     pub many: bool = false
     pub hidden: bool = false
@@ -40,24 +40,24 @@ pub struct Pick {
     pub start: str = ""
     pub filters: Vec<Filter> = []
     pub filter: u64 = 0
-    /// The name box. It follows the selection until the user types in it.
+    /// The name box. It shows the names of the selection until the user types in it.
     pub field: ui.TextField = ui.TextField {}
     pub typed: bool = false
-    /// The selection `field` was last filled from.
+    /// The selection that `field` last got its text from.
     pub seen: str = ""
-    /// What is being waited for, or empty.
+    /// The operation that the picker waits for, or empty.
     pub busy: str = ""
-    /// The name box has had the keyboard once.
+    /// The name box already got the keyboard one time.
     pub begun: bool = false
-    /// The window has been put over its owner and can be shown.
+    /// The window is in front of its owner, and the program can show it.
     pub placed: bool = false
     pub end: Option<Picked> = .None
 }
 
-/// The space the picker's strip takes from the lists.
+/// The height that the strip of the picker uses below the lists.
 pub fn App.floor(a: App) -> f32 { if a.pick.is_some() { PICK_H } else { 0.0 } }
 
-/// Changes the picker, if this window is one.
+/// Changes the picker, if this window is a picker.
 fn App.picking(mut a: App, change: |mut Pick| -> ()) {
     let .Some(k) = std.mem.replace(mut a.pick, .None) else { return }
     change(mut k)

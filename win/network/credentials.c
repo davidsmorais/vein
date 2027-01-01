@@ -1,14 +1,14 @@
-// The passwords Windows keeps for servers, when the user asks for it. Nothing else here stores them.
+// The passwords that Windows keeps for servers, when the user asks for it. No other code here stores them.
 #include "network.h"
 #include <wincred.h>
 #include <stdio.h>
 
 #define TARGET 512
 
-// Marks those saved here, so that one saved by the user in another way is never taken off.
+// Marks the passwords that VeinExplorer saved. Thus, the code never removes a password that the user saved in a different way.
 static wchar_t g_comment[] = L"VeinExplorer";
 
-// Windows looks for the one of a shared folder by itself, under the name of the server.
+// Windows itself finds the password of a shared folder, with the name of the server.
 static DWORD target_of(const NetAsk *ask, wchar_t out[TARGET]) {
     static const wchar_t *const SCHEMES[] = {L"smb", L"sftp", L"https", L"ftp"};
     if (ask->kind == NET_SHARE) { wcscpy_s(out, TARGET, ask->host); return CRED_TYPE_DOMAIN_PASSWORD; }

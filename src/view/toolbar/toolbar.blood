@@ -15,7 +15,7 @@ priv fn bar(mut v: ui.View<Msg>, a: App) {
     }
 }
 
-/// A toolbar button. A disabled one is drawn faint and does nothing.
+/// A toolbar button. A disabled button looks faint and does nothing.
 priv fn tool(mut v: ui.View<Msg>, a: App, t: Tool) {
     let c = a.palette()
     let style = v.style(ui.Style {
@@ -31,7 +31,7 @@ priv fn tool(mut v: ui.View<Msg>, a: App, t: Tool) {
     v.on_click(if t.on { Msg.Do(t.cmd) } else { Msg.Nothing })
 }
 
-/// Names the toolbar button under the pointer, with its keys.
+/// Shows the name and the keys of the toolbar button below the pointer.
 priv fn tooltip(mut v: ui.View<Msg>, a: App) {
     if a.menu.is_some() || !(a.ask is .Nothing) || !(a.drag is .Idle) { return }
     for t in a.toolbar().tools {
@@ -40,7 +40,7 @@ priv fn tooltip(mut v: ui.View<Msg>, a: App) {
     }
 }
 
-/// A small card with `text` under the bar, centred on `x` as far as the window allows.
+/// A small card with `text` below the bar. Its center is at `x` if the window has sufficient space.
 priv fn tip_card(mut v: ui.View<Msg>, a: App, text: str, x: f32) {
     let c = a.palette()
     let font = face(12.0, false)

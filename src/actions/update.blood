@@ -1,4 +1,4 @@
-/// Where every message goes. Slow work is queued in `App.reqs`, never done here.
+/// The function that receives every message. Slow work goes to the queue in `App.reqs`, and this code never does it.
 namespace vein
 
 pub fn update(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys.Env, std.sys.Fs, std.sys.Clock } {
@@ -10,10 +10,10 @@ pub fn update(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
     a.measure_home()
     a.columns_sync()
     a.looking_sync()
-    // Whatever just happened may have set the drawing moving.
+    // The last message possibly started the movement of the drawing.
     if a.beating() && !a.beat_queued {
         a.beat_queued = true
-        // Out of focus there is nothing to move, only the return to look out for.
+        // When the window has no focus, the drawing does not move. The program only waits for the focus to return.
         c.after(std.time.millis(if a.focused { FRAME_MS.to_i64() } else { 500 }), .Beat)
     }
 }
@@ -52,7 +52,7 @@ priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
         .Notch { x, y, dy } => a.notch(x, y, dy, mut c)
         .Glide => a.glide_on(mut c)
         .Tick => a.tick(mut c)
-        // A space that is not part of a name being typed.
+        // A space that is not part of a name that the user types.
         .Text { text, ns } => if text == " " && !a.still_typing(ns) { a.quick_look(mut c) } else { a.jump(text, ns) }
         .Step { way, shift, ctrl } => a.step(way, shift, ctrl)
         .Go { path } => {
@@ -81,7 +81,7 @@ priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
             a.reqs.push(.Look { path: a.look.path.clone(), px: (a.look.side * a.scale).to_u64() })
         }
         .Spring { seq } => if a.target_seq == seq && a.target.spot is .Tab { pane, ix } {
-            // Not `show_tab`: that would end the drag.
+            // Do not use `show_tab`, because it ends the drag.
             a.panes[pane].active = ix
             a.reload(pane)
         }
@@ -92,7 +92,7 @@ priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
             let path = if archive_split(path.clone()) is .Some((file, inner)) { archive_join(file, inner.replace("\\", "/")) } else { path }
             let kind = if path.is_empty() { 0 } else { Nat.kind(path) }
             c.focus(focus_area())
-            if is_archive_path(path.clone()) { a.go(a.focus, path) } else if is_archive_name(path.clone()) && kind != 0 { a.go(a.focus, archive_root(path)) } else if kind == 0 { a.say(a.f("Can't find {}", [typed]), true, mut c) } else if (kind & 2) != 0 { a.go(a.focus, path) } else { a.reveal(path) }
+            if is_archive_path(path.clone()) { a.go(a.focus, path) } else if is_archive_name(path.clone()) && kind != 0 { a.go(a.focus, archive_root(path)) } else if kind == 0 { a.say(a.f("Cannot find {}", [typed]), true, mut c) } else if (kind & 2) != 0 { a.go(a.focus, path) } else { a.reveal(path) }
         }
         .Steps { path, x } => a.open_steps(path, x)
         .RenameText { change } => if std.mem.replace(mut a.renaming, .None) is .Some(r) {
@@ -103,7 +103,7 @@ priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
         .PickText { change } => if std.mem.replace(mut a.pick, .None) is .Some(k) {
             let before = k.field.value.clone()
             let _ = k.field.apply_change(change)
-            // Moving the caret is not typing.
+            // A move of the caret is not text input.
             if k.field.value != before { k.typed = true }
             a.pick = .Some(move k)
         }
@@ -124,7 +124,7 @@ priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
         .Speak { lang } => {
             a.lang = lang
             a.dirty = true
-            // The names Windows gives no label for are made up here.
+            // The program makes names here for the drives that have no label in Windows.
             a.reqs.push(.Drives)
         }
         .Paint { theme } => {

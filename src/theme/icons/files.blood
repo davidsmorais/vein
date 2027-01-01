@@ -1,4 +1,4 @@
-/// The droplet icon set. Every icon is an SVG drawn here and rasterised at startup, so the same art serves list rows, grid tiles and the drag badge.
+/// The droplet icon set. Each icon is an SVG drawing that Vein rasterizes at startup. Thus, list rows, grid tiles and the drag badge use the same art.
 namespace vein
 
 priv fn ink_of(k: Kind) -> (str, str) {
@@ -22,7 +22,7 @@ priv fn ink_of(k: Kind) -> (str, str) {
     }
 }
 
-/// The symbol inside the drop, drawn around (32, 41) in a box about 26 wide.
+/// The symbol in the drop. Its center is (32, 41) and its box is approximately 26 wide.
 priv fn symbol(k: Kind) -> str {
     let line = "fill=\"none\" stroke=\"#ffe8e4\" stroke-width=\"3.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\""
     let solid = "fill=\"#ffe8e4\""
@@ -44,12 +44,12 @@ priv fn symbol(k: Kind) -> str {
     }
 }
 
-/// The start of every icon: the ink of its body from `hi` to `lo`, and its shine.
+/// The start of each icon: the ink of its body from `hi` to `lo`, and its shine.
 fn icon_defs(hi: str, lo: str) -> str {
     "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><defs><linearGradient id=\"b\" x1=\"0\" y1=\"0\" x2=\"0.35\" y2=\"1\"><stop offset=\"0\" stop-color=\"$hi\"/><stop offset=\"1\" stop-color=\"$lo\"/></linearGradient><linearGradient id=\"g\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\" stop-opacity=\"0.6\"/><stop offset=\"1\" stop-color=\"#ffffff\" stop-opacity=\"0\"/></linearGradient></defs>"
 }
 
-/// A folder whose front edge is melting into drips, or a drop carrying the kind's symbol.
+/// A folder with a front edge that melts into drips, or a drop with the symbol of the file kind.
 pub fn icon_svg(k: Kind) -> str {
     let (hi, lo) = ink_of(k)
     let defs = icon_defs(hi, lo)
@@ -60,7 +60,7 @@ pub fn icon_svg(k: Kind) -> str {
     }
 }
 
-/// Straight RGBA pixels for one icon, `px` on each side.
+/// Straight RGBA pixels for one icon, with `px` on each side.
 pub fn icon_pixels(k: Kind, px: u64) -> Vec<u8> { svg_pixels(icon_svg(k), px) }
 
 fn svg_pixels(art: str, px: u64) -> Vec<u8> {

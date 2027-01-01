@@ -1,4 +1,4 @@
-/// The colours in use, each leading to everything that has it.
+/// The colors that files have. Each one opens the list of everything that has that color.
 namespace vein
 
 priv fn tag_rows(a: App, mut s: SideRows) {

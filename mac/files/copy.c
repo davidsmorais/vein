@@ -1,4 +1,4 @@
-// Copying and deleting for good. Nothing here ever writes over a file, and links are never followed.
+// Copies files and deletes them permanently. This code never overwrites a file and never follows links.
 #include "../../posix/posix.h"
 #include <copyfile.h>
 #include <dirent.h>
@@ -8,21 +8,21 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-// Problems go in records: a u32 code and the path, NUL terminated.
+// The problems go in records: a u32 code, and the path with a NUL at its end.
 void fail_put(Blob *failures, const char *path, uint32_t code) {
     blob_put(failures, &code, 4);
     blob_puts(failures, path);
 }
 
 typedef struct CopyWatch {
-    uint64_t seen;    // Bytes of this file told as done
-    int write_error;  // errno of a write that failed, since stopping the copy replaces it
+    uint64_t seen;    // Bytes of this file already added to the progress
+    int write_error;  // errno of a write that failed, because the stop of the copy replaces it
 } CopyWatch;
 
 static int on_progress(int what, int stage, copyfile_state_t state, const char *from, const char *to, void *ctx) {
     (void)from; (void)to;
     CopyWatch *watch = ctx;
-    // Carrying on after a failed write means trying it again, for ever when the drive is full.
+    // If the copy continues after a failed write, it tries the write again. When the drive is full, this never ends.
     if (what == COPYFILE_COPY_DATA && stage == COPYFILE_ERR) {
         watch->write_error = errno;
         return COPYFILE_QUIT;
@@ -35,8 +35,9 @@ static int on_progress(int what, int stage, copyfile_state_t state, const char *
     return vein_cancelled() ? COPYFILE_QUIT : COPYFILE_CONTINUE;
 }
 
-// On the same drive the copy shares its data with the original and is ready at once. A cancelled
-// or failed copy leaves no partial file behind.
+// On the same drive, the copy shares its data with the original and is ready immediately. A
+// canceled
+// or failed copy does not leave a partial file.
 static uint32_t copy_one(const char *from, const char *to) {
     struct stat st;
     if (lstat(from, &st) != 0) return error_code(errno);
@@ -64,7 +65,7 @@ uint32_t vein_copy_file(const uint8_t *from, size_t fn, const uint8_t *to, size_
 
 static bool is_folder(const char *path) { struct stat st; return lstat(path, &st) == 0 && S_ISDIR(st.st_mode); }
 
-// Calls `each` with every child of a folder. Answers errno.
+// Calls `each` with every child of a folder. Returns errno.
 static int for_children(const char *dir, void (*each)(const char *child, const char *name, void *ctx), void *ctx) {
     DIR *d = opendir(dir);
     if (!d) return errno;
@@ -93,7 +94,7 @@ static void copy_child(const char *child, const char *name, void *ctx) {
 }
 
 static void copy_folder(const char *from, const char *to, Blob *failures) {
-    // Its own permissions come last, since they may not let anything be written into it.
+    // Set the permissions of the folder last, because they can prevent writes into it.
     if (mkdir(to, 0700) != 0) { fail_put(failures, from, error_code(errno)); return; }
     CopyInto into = {.to = to, .failures = failures};
     int error = for_children(from, copy_child, &into);
@@ -101,7 +102,7 @@ static void copy_folder(const char *from, const char *to, Blob *failures) {
     copyfile(from, to, NULL, COPYFILE_METADATA | COPYFILE_NOFOLLOW);
 }
 
-// Copies a folder and all below it to `to`, which must not exist. Answers with the problems.
+// Copies a folder and all its contents to `to`, which must not exist. Returns the problems.
 uint64_t vein_copy_tree(const uint8_t *from, size_t fn, const uint8_t *to, size_t tn) {
     char *f = dup_range(from, fn), *t = dup_range(to, tn);
     Blob *failures = blob_new();
@@ -110,7 +111,8 @@ uint64_t vein_copy_tree(const uint8_t *from, size_t fn, const uint8_t *to, size_
     return (uint64_t)(uintptr_t)failures;
 }
 
-// Copies files in pairs, source and destination in turn, each followed by a NUL. Answers with a
+// Copies files in pairs. Each source comes before its destination, and a NUL follows each path.
+// Returns a
 // u32 code for each pair.
 uint64_t vein_copy_files(const uint8_t *pairs, size_t n) {
     char *all = dup_range(pairs, n);
@@ -134,12 +136,12 @@ static void erase_one(const char *path, const char *name, void *failures) {
         int error = for_children(path, erase_one, failures);
         if (error) fail_put(failures, path, error_code(error));
     }
-    // A folder that something is left in has been told about already.
+    // If something stays in a folder, the list of problems already contains the cause.
     if (vein_cancelled() || ((Blob *)failures)->len != before) return;
     if ((folder ? rmdir(path) : unlink(path)) != 0) fail_put(failures, path, error_code(errno));
 }
 
-// Deletes a NUL separated list for good. Answers with the problems.
+// Deletes a NUL separated list permanently. Returns the problems.
 uint64_t vein_erase(const uint8_t *list, size_t n) {
     char *all = dup_range(list, n);
     Blob *failures = blob_new();

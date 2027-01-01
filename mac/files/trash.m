@@ -1,4 +1,4 @@
-// Deleting to the Trash, and bringing back what was just deleted.
+// Deletes files to the Trash, and restores the files that it deleted most recently.
 #import "../core/vein_mac.h"
 #include <errno.h>
 
@@ -9,8 +9,9 @@ static NSURL *to_trash(NSURL *file, NSError **error) {
     return [NSFileManager.defaultManager trashItemAtURL:file resultingItemURL:&kept error:error] ? kept : nil;
 }
 
-// Returns, for each path of a NUL separated list that went, where it was and where it lies now.
-// The rest is still there for `vein_delete`.
+// Moves a NUL separated list of paths to the Trash. For each path that moved, returns the old path
+// and the new path.
+// The other files are still in their folders for `vein_delete`.
 uint64_t vein_bin_put(const uint8_t *list, size_t n) {
     @autoreleasepool {
         Blob *out = blob_new();
@@ -24,7 +25,7 @@ uint64_t vein_bin_put(const uint8_t *list, size_t n) {
     }
 }
 
-// Puts `kept`, a path from `vein_bin_put`, at `to`, which must not exist.
+// Moves `kept`, a path from `vein_bin_put`, to `to`, which must not exist.
 uint32_t vein_bin_restore(const uint8_t *kept, size_t kn, const uint8_t *to, size_t tn) { return vein_move(kept, kn, to, tn); }
 
 // Deletes a NUL separated list, and stops at the first problem.

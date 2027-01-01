@@ -1,4 +1,4 @@
-/// The subfolders that the tree, the path box and the columns show beside the folder in a tab.
+/// The subfolders that the tree, the path box and the columns show adjacent to the folder in a tab.
 namespace vein
 
 pub fn peek_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) needs { Nat } {

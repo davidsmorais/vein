@@ -1,4 +1,4 @@
-// Passwords of network drives in the user's Keychain. They are kept nowhere else.
+// Passwords of network drives in the Keychain of the user. The program keeps them only there.
 #import "network.h"
 #import <Security/Security.h>
 

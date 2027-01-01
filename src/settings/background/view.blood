@@ -13,10 +13,10 @@ priv fn background_settings(mut v: ui.View<Msg>, a: App) {
         }
     }
     if a.draws_backdrop() { setting(mut v, a, "flow", "Animate the drawing", .Bolt) { mut v => switch(mut v, a, a.backdrop.animate, .Animate) } }
-    setting(mut v, a, "pick", "Your images", .Folder) { mut v => push_button(mut v, a, "choose", "Choose image...", false, .Do(.PickBackdrop)) }
+    setting(mut v, a, "pick", "Your images", .Folder) { mut v => push_button(mut v, a, "choose", "Select image...", false, .Do(.PickBackdrop)) }
     kept_pictures(mut v, a)
     if a.backdrop.failed {
-        let text = if a.backdrop.missing { a.t(PHOTO_GONE) } else { a.f("{} can't be opened", [base_name(a.backdrop.path)]) }
+        let text = if a.backdrop.missing { a.t(PHOTO_GONE) } else { a.f("Cannot open {}", [base_name(a.backdrop.path)]) }
         line(mut v, "why", text, CARD_TEXT_W, a.palette().accent, face(12.5, false))
     }
 }
@@ -30,7 +30,7 @@ priv fn kept_pictures(mut v: ui.View<Msg>, a: App) {
     }
 }
 
-/// A small copy of a picture, framed while it is the one in use, with a button to take it off the list.
+/// A small copy of a picture, with a frame if it is the current picture, and a button to remove it from the list.
 priv fn kept_picture(mut v: ui.View<Msg>, a: App, i: u64, path: str) {
     let c = a.palette()
     let on = same_path(a.backdrop.path, path)
@@ -43,7 +43,7 @@ priv fn kept_picture(mut v: ui.View<Msg>, a: App, i: u64, path: str) {
         v.row("end", ui.Box { w: .Fill, h: .Fill, justify: .End, pad: ui.Insets.all(4.0) }) { mut v =>
             v.row("x", ui.Box { style: cross, w: px(18.0), h: px(18.0), align: .Center, justify: .Center }) { mut v =>
                 v.image("g", ui.Size { w: 10.0, h: 10.0 }, a.mark(.Close))
-                v.describe_image(a.t("Take it off the list"))
+                v.describe_image(a.t("Remove it from the list"))
             }
             v.on_click(.ForgetPicture { path: path.clone() })
         }

@@ -1,19 +1,19 @@
-// Connecting folders of other computers, and letting them go. macOS mounts them itself; when no
-// password was typed it asks for one in its own way.
+// Connects and disconnects shared folders of other computers. macOS mounts them itself. When the
+// user typed no password, macOS asks for one in its own dialog.
 #import "network.h"
 #include <NetFS/NetFS.h>
 #include <errno.h>
 
-// In step with `net_connect` in src/workers/network_lane.blood.
+// Must agree with `net_connect` in src/workers/network_lane.blood.
 enum { NET_READY, NET_STOPPED, NET_STRANGER, NET_REFUSED };
 
-// Beside the bits of the kinds: this computer can keep passwords.
+// A bit next to the bits of the kinds: this computer can keep passwords.
 #define NET_KEEPS_PASSWORDS 256u
 
-// How macOS names each kind. SSH would need a program that macOS does not bring.
+// The name that macOS gives to each kind. SSH is not here because it uses a program that macOS does not include.
 static NSString *const SCHEMES[NET_KINDS] = {@"smb", nil, @"https", @"ftp"};
 
-// One bit for each kind that works here.
+// One bit for each kind that operates here.
 uint32_t vein_net_kinds(void) { return 1u << NET_SHARE | 1u << NET_DAV | 1u << NET_FTP | NET_KEEPS_PASSWORDS; }
 
 static uint64_t net_answer(uint32_t outcome, uint32_t code, NSString *text) {
@@ -25,7 +25,7 @@ static uint64_t net_answer(uint32_t outcome, uint32_t code, NSString *text) {
     return handle_of(b);
 }
 
-// The address in a request, or nil for a kind that does not work here.
+// The address in a request, or nil for a kind that does not operate here.
 static NSURL *address_of(uint32_t kind, NSArray<NSString *> *given) {
     if (kind >= NET_KINDS || !SCHEMES[kind] || given.count < FIELDS) return nil;
     NSURLComponents *address = [NSURLComponents new];
@@ -37,8 +37,10 @@ static NSURL *address_of(uint32_t kind, NSArray<NSString *> *given) {
     return address.URL;
 }
 
-// The connection a worker waits for. macOS may be asking for a password or showing why it failed, and
-// that lasts until someone answers, so the end of the program has to be able to give it up.
+// The connection that a worker waits for. macOS can show a question about a password or the cause of a
+// failure.
+// That stays open until the user answers, so the program must be able to cancel the connection when it
+// ends.
 static dispatch_semaphore_t g_waiting;
 static AsyncRequestID g_request;
 
@@ -48,7 +50,7 @@ static int mount_address(NSURL *address, NSString *password, NSArray<NSString *>
     __block NSArray<NSString *> *mounted = nil;
     AsyncRequestID request = NULL;
     dispatch_queue_t queue = dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0);
-    // With a password in hand the dialog of the window says what went wrong, and macOS stays quiet.
+    // When there is a password, the dialog of the window shows the problem, and macOS shows nothing.
     NSMutableDictionary *how = password ? [@{(__bridge NSString *)kNAUIOptionKey : (__bridge NSString *)kNAUIOptionNoUI} mutableCopy] : nil;
     int refused = NetFSMountURLAsync((__bridge CFURLRef)address, NULL, (__bridge CFStringRef)(password ? address.user : nil), (__bridge CFStringRef)password, (__bridge CFMutableDictionaryRef)how, NULL, &request, queue, ^(int status, AsyncRequestID id, CFArrayRef points) {
         (void)id;
@@ -70,7 +72,7 @@ void connect_stop(void) {
     dispatch_semaphore_signal(g_waiting);
 }
 
-// See vein_net_connect in win/network/connect.c for what it answers.
+// See vein_net_connect in win/network/connect.c for its answers.
 uint64_t vein_net_connect(uint32_t kind, const uint8_t *request, size_t n) {
     @autoreleasepool {
         NSArray<NSString *> *given = texts_of(request, n);
@@ -83,7 +85,7 @@ uint64_t vein_net_connect(uint32_t kind, const uint8_t *request, size_t n) {
         if (error == ECANCELED || error == userCanceledErr) return net_answer(NET_STOPPED, 0, @"");
         // A folder that was already connected is as good as a new one.
         if (!folders.count || (error && error != EEXIST)) return net_answer(NET_REFUSED, error > 0 ? error_code(error) : EIO, @"");
-        // Only a password that worked is worth keeping.
+        // Keep a password only if it was correct.
         if (typed && given[REMEMBER].length) keychain_keep(address, password);
         return net_answer(NET_READY, 0, folders.firstObject);
     }

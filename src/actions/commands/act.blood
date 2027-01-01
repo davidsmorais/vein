@@ -1,30 +1,30 @@
-/// Every command, wherever it came from: a menu, a button or a key.
+/// Every command, from a menu, a button or a key.
 namespace vein
 
-/// Carries out `cmd`. `about` is the folder a sidebar menu was opened for, or empty.
+/// Does `cmd`. `about` is the folder whose sidebar menu is open, or empty.
 pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Nat } {
     if a.pick.is_some() && a.pick_act(cmd, about, mut c) { return }
     if a.refused_here(cmd, about, mut c) { return }
     let _ = a.act_on_files(cmd, about, mut c) || a.act_on_collections(cmd, about, mut c) || a.act_on_tags(cmd, about) || a.act_on_drive(cmd, about, mut c) || a.act_on_clipboard(cmd, about, mut c) || a.act_on_view(cmd, mut c) || a.act_on_tabs(cmd) || a.act_on_settings(cmd, mut c)
 }
 
-/// Commands that make no sense inside a compressed folder say so and do nothing.
+/// Commands that have no meaning in a compressed folder show a message and do nothing.
 priv fn App.refused_here(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) -> bool {
-    // A menu of the sidebar is about its own folder, not the one on show.
+    // A menu of the sidebar applies to its own folder, not to the folder that the window shows.
     if !about.is_empty() && !(cmd is .ShelfCopy | .ShelfMove) { return false }
     if is_home(a.tab(a.focus).path) { return a.refused_at_home(cmd, mut c) }
     if is_bin(a.tab(a.focus).path) { return a.refused_in_bin(cmd, mut c) }
     if is_tag(a.tab(a.focus).path) { return a.refused_in_tag(cmd, mut c) }
     if !is_archive_path(a.tab(a.focus).path) { return false }
     match cmd {
-        .Cut | .Copy | .Paste | .CopyPath | .Rename | .Trash | .Erase | .NewFolder | .NewFile { .. } | .OpenWith | .Terminal | .Explorer => a.say(a.t("Inside a compressed folder nothing can change. Extract the files first."), true, mut c)
-        .Pin | .Bookmark => a.say(a.t("Folders on disk are bookmarked, not places inside a compressed folder."), true, mut c)
+        .Cut | .Copy | .Paste | .CopyPath | .Rename | .Trash | .Erase | .NewFolder | .NewFile { .. } | .OpenWith | .Terminal | .Explorer => a.say(a.t("You cannot change a compressed folder. Extract the files first."), true, mut c)
+        .Pin | .Bookmark => a.say(a.t("You cannot add a bookmark to a folder that is in a compressed folder."), true, mut c)
         _ => return false
     }
     true
 }
 
-/// The Home page holds no files of its own.
+/// The Home page contains no files of its own.
 priv fn App.refused_at_home(mut a: App, cmd: Cmd, mut c: ui.Cmds<Msg>) -> bool {
     match cmd {
         .Paste | .NewFolder | .NewFile { .. } | .ShelfCopy | .ShelfMove | .Bookmark | .Pin | .Terminal | .Explorer | .CopyHere => a.say(a.t("Open a folder first."), true, mut c)
@@ -34,7 +34,7 @@ priv fn App.refused_at_home(mut a: App, cmd: Cmd, mut c: ui.Cmds<Msg>) -> bool {
     true
 }
 
-/// A tag lists files that lie elsewhere, so there is nowhere to put new ones.
+/// A tag lists files that are in other folders, so there is no folder for new files.
 priv fn App.refused_in_tag(mut a: App, cmd: Cmd, mut c: ui.Cmds<Msg>) -> bool {
     let nothing = a.subject().is_empty()
     match cmd {
@@ -45,14 +45,14 @@ priv fn App.refused_in_tag(mut a: App, cmd: Cmd, mut c: ui.Cmds<Msg>) -> bool {
     true
 }
 
-/// Things in the bin can only be put back or deleted for good. Delete there means the latter.
+/// The user can only restore the items in the Recycle Bin or delete them permanently. Delete there means a permanent delete.
 priv fn App.refused_in_bin(mut a: App, cmd: Cmd, mut c: ui.Cmds<Msg>) -> bool {
     match cmd {
         .Trash => {
             a.act_erase()
             return true
         }
-        .Cut | .Copy | .Paste | .Rename | .NewFolder | .NewFile { .. } | .OpenWith | .Terminal | .Explorer | .Pin | .Bookmark | .Shelve | .ShelfCopy | .ShelfMove => a.say(a.t("That can't be done in the Recycle Bin. Restore the files first."), true, mut c)
+        .Cut | .Copy | .Paste | .Rename | .NewFolder | .NewFile { .. } | .OpenWith | .Terminal | .Explorer | .Pin | .Bookmark | .Shelve | .ShelfCopy | .ShelfMove => a.say(a.t("You cannot do that in the Recycle Bin. Restore the files first."), true, mut c)
         _ => return false
     }
     true

@@ -3,15 +3,15 @@ namespace vein
 
 priv fn sidebar_groups() -> Vec<SettingGroup> {
     let side: Vec<SettingRow> = [
-        SettingRow { id: .SidePeek, label: "Open the hidden sidebar when the pointer rests on its edge", note: "It hides again when the pointer leaves.", glyph: .Sidebar }
-        SettingRow { id: .FollowFolder, label: devices_label(), note: "The tree of devices opens down to where you are.", glyph: .Move }
+        SettingRow { id: .SidePeek, label: "Open the hidden sidebar from its edge", note: "Put the pointer on the edge to open it. Move the pointer away to close it.", glyph: .Sidebar }
+        SettingRow { id: .FollowFolder, label: devices_label(), note: "The tree opens all the folders that contain the current folder.", glyph: .Move }
     ]
     if std.os.windows() { side.push(SettingRow { id: .BinInSide, label: "Recycle Bin in the sidebar", glyph: .Trash }) }
     [
         SettingGroup { title: "Sidebar", rows: move side }
         SettingGroup { title: "Home", rows: [
-            SettingRow { id: .Home, label: "Home page", note: "Off: new tabs open your own folder.", glyph: .Home }
-            SettingRow { id: .HomeQuick, label: "Favourites on Home", glyph: .Star }
+            SettingRow { id: .Home, label: "Home page", note: "Off: new tabs open your user folder.", glyph: .Home }
+            SettingRow { id: .HomeQuick, label: "Favorites on Home", glyph: .Star }
             SettingRow { id: .HomeDrives, label: if std.os.windows() { "Drives on Home" } else { "Disks on Home" }, glyph: .Drive }
             SettingRow { id: .HomeNetwork, label: "Network locations on Home", glyph: .Network }
             SettingRow { id: .HomeRecent, label: "Recent folders on Home", glyph: .Clock }
@@ -19,4 +19,4 @@ priv fn sidebar_groups() -> Vec<SettingGroup> {
     ]
 }
 
-priv fn devices_label() -> str { if std.os.macos() { "Open the disks down to the current folder" } else { "Open the devices down to the current folder" } }
+priv fn devices_label() -> str { if std.os.macos() { "Show the current folder in the disk tree" } else { "Show the current folder in the device tree" } }

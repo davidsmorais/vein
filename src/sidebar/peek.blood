@@ -1,23 +1,23 @@
-/// A hidden sidebar that comes out while the pointer is at the edge of the window.
+/// A hidden sidebar that shows when the pointer is at the edge of the window.
 namespace vein
 
-/// How near the edge the pointer has to rest. The border that resizes the window takes the first
-/// pixels for itself, and the pointer is never seen there.
+/// The maximum distance from the pointer to the edge. The border that resizes the window uses the
+/// first pixels, and the program never sees the pointer there.
 const PEEK_EDGE: f32 = 18.0
-/// How far past the sidebar it may go before that hides.
+/// How far past the sidebar the pointer can go before the sidebar hides.
 const PEEK_SLACK: f32 = 12.0
 
 const PEEK_QUICK_MS: i64 = 250
 const PEEK_SLOW_MS: i64 = 700
 const PEEK_LEAVE_MS: i64 = 350
 
-/// Whether the pointer is where it asks for the sidebar.
+/// Returns true if the pointer is at a position that shows the sidebar.
 pub fn App.at_side_edge(a: App, x: f32, y: f32) -> bool {
     if !a.side_hidden || a.pick.is_some() || !a.is_changed(.SidePeek) || y < BAR_H { return false }
     x < if a.side_out { a.side() + PEEK_SLACK } else { PEEK_EDGE }
 }
 
-/// Starts the wait for the sidebar to come out, or to go again.
+/// Starts the delay before the sidebar shows, or before it hides again.
 fn App.near_side(mut a: App, near: bool, mut c: ui.Cmds<Msg>) {
     if near == a.side_near { return }
     a.side_near = near

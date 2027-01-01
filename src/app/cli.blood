@@ -1,10 +1,10 @@
 /// The command line: help, the version, and folders for a window that is already open.
 namespace vein
 
-/// Goes with `version` in package.blood.
+/// Must agree with `version` in package.blood.
 pub const VERSION: str = "0.5.0-alpha.3"
 
-/// Answers `--help` and `--version`. True when the program has nothing else to do.
+/// Answers `--help` and `--version`. Returns true when the program has no other work.
 priv fn answered_in_terminal(first: str) -> bool needs { std.sys.Stdio } {
     let text = match first {
         "--help" | "-h" => help_text()
@@ -15,8 +15,10 @@ priv fn answered_in_terminal(first: str) -> bool needs { std.sys.Stdio } {
     true
 }
 
-/// What the installer for Windows asks for, without opening a window: the `vein` command, and before
-/// uninstalling, to let go of everything Windows opens with this copy. Nothing when it is something else.
+/// Answers the requests of the Windows installer without a window. One request installs the `vein` command.
+/// The
+/// other comes before the uninstall, and removes this copy from all the items that Windows opens with it.
+/// Returns nothing for any other argument.
 priv fn installer_answer(first: str) -> Option<u8> needs { Nat } {
     match first {
         "--set-up" => .Some(if Nat.cli_set(1) == 0 { 0 } else { 1 })
@@ -29,19 +31,20 @@ priv fn installer_answer(first: str) -> Option<u8> needs { Nat } {
 }
 
 priv fn help_text() -> str {
-    let (what, name) = if std.os.windows() { ("VeinExplorer — a file explorer for Windows", "vein") } else if std.os.macos() { ("VeinExplorer — a file explorer for macOS", "vein") } else { ("Omavein — a file explorer for Omarchy", "omavein") }
-    "$what\nUsage: $name [OPTIONS] [FOLDER...]\n\nOpens each FOLDER in a tab, or the running window if one is open.\nWith no folder, the home folder (or the last session) opens.\nUse `.` for the current directory: `$name .`\n\n  --help, -h       Show this help\n  --version, -V    Show the version\n"
+    let (what, name) = if std.os.windows() { ("VeinExplorer: a file explorer for Windows", "vein") } else if std.os.macos() { ("VeinExplorer: a file explorer for macOS", "vein") } else { ("Omavein: a file explorer for Omarchy", "omavein") }
+    "$what\nUsage: $name [OPTIONS] [FOLDER...]\n\nThis command opens each FOLDER in a tab. If a window is open, that window opens the folders.\nWithout a folder, the command opens the home folder or the last session.\nTo open the current directory, use `.`: `$name .`\n\n  --help, -h       Show this help\n  --version, -V    Show the version\n"
 }
 
-/// Gives the folders on the command line to the window that is already open. True when it took
-/// one, or when Explorer had to show it.
+/// Gives the folders on the command line to the window that is already open. Returns true when the
+/// window
+/// received one, or when Explorer had to show it.
 priv fn handed_over() -> bool needs { Nat, std.sys.Env } {
     let handed = false
     let i: u64 = 0
     while std.sys.Env.arg(i) is .Some(given) {
         i += 1
         if given.starts_with("-") { continue }
-        // Control Panel and the like have no path, so they go back to Explorer.
+        // Control Panel and similar items have no path, so they go to Explorer.
         if Nat.elsewhere(given) == 1 || Nat.hand_over(expand_tilde(tidy_path(given))) == 1 { handed = true }
     }
     handed

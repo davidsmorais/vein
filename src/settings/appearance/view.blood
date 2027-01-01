@@ -1,17 +1,17 @@
-/// Settings, Appearance: theme, colours, icons and opacity.
+/// Settings, Appearance: theme, colors, icons and opacity.
 namespace vein
 
 priv fn appearance_groups() -> Vec<SettingGroup> {
     let groups: Vec<SettingGroup> = [
         SettingGroup { rows: [
             SettingRow { id: .Theme, label: "Theme", glyph: .Large }
-            SettingRow { id: .AccentColor, label: "Accent color", note: "The last button mixes a color of your own.", glyph: .Palette }
+            SettingRow { id: .AccentColor, label: "Accent color", note: "Use the last button to make a different color.", glyph: .Palette }
             SettingRow { id: .GroundColor, label: "Background color", glyph: .Palette }
             SettingRow { id: .IconColor, label: "Icon color", glyph: .Palette }
         ] }
         SettingGroup { title: "Icons", rows: [
             SettingRow { id: .FileIcons, label: "File icons", glyph: .Document }
-            SettingRow { id: .PinMark, label: "Favourites mark", glyph: .Star }
+            SettingRow { id: .PinMark, label: "Favorites symbol", glyph: .Star }
         ] }
     ]
     if std.os.linux() { return groups }
@@ -22,7 +22,7 @@ priv fn appearance_groups() -> Vec<SettingGroup> {
     groups
 }
 
-/// The part of the window that a colour setting is about.
+/// The part of the window that a color setting changes.
 priv fn part_of(s: Setting) -> Part { if s is .GroundColor { .Background } else if s is .IconColor { .Icons } else { .Accent } }
 
 priv fn appearance_control(mut v: ui.View<Msg>, a: App, s: Setting) {
@@ -35,7 +35,7 @@ priv fn appearance_control(mut v: ui.View<Msg>, a: App, s: Setting) {
         }
         .AccentColor | .GroundColor | .IconColor => swatches(mut v, a, part_of(s))
         .FileIcons => {
-            choice_button(mut v, a, "programs", "Of their programs", a.programs.on, .ProgramIcons { on: true })
+            choice_button(mut v, a, "programs", "Program icons", a.programs.on, .ProgramIcons { on: true })
             choice_button(mut v, a, "drops", "Blood drops", !a.programs.on, .ProgramIcons { on: false })
         }
         .PinMark => for i in 0..PIN_MARKS {
@@ -48,8 +48,8 @@ priv fn appearance_control(mut v: ui.View<Msg>, a: App, s: Setting) {
     }
 }
 
-/// One dot per colour, then the favourites and the button that mixes one. All but the accent can also be
-/// left to follow the accent.
+/// One dot for each color, then the favorites and the button that mixes a color. Each part, but not the
+/// accent, can also use the accent color.
 priv fn swatches(mut v: ui.View<Msg>, a: App, part: Part) {
     let chosen: Option<Accent> = match part {
         .Accent => .Some(a.accent)
@@ -70,7 +70,7 @@ priv fn swatches(mut v: ui.View<Msg>, a: App, part: Part) {
     mix_button(mut v, a, part)
 }
 
-/// The one of the system has a light square in it.
+/// The color of the system has a light square in it.
 priv fn swatch(mut v: ui.View<Msg>, a: App, key: str, part: Part, x: Accent, chosen: Option<Accent>) {
     let on = chosen == .Some(x)
     let dot = v.style(ui.Style { bg: .Some(rgb(shade(a.theme, x, a.system_accent))), border_w: if on { 2.0 } else { 0.0 }, border: .Some(rgb(a.palette().text)), radius: 12.0 })
@@ -82,7 +82,7 @@ priv fn swatch(mut v: ui.View<Msg>, a: App, key: str, part: Part, x: Accent, cho
     v.on_click(.Tint { part, color: .Some(x) })
 }
 
-/// Opens the mixer. It shows the colour in use when that one is not in the row.
+/// Opens the mixer. It shows the current color when that color is not in the row.
 priv fn mix_button(mut v: ui.View<Msg>, a: App, part: Part) {
     let c = a.palette()
     let open = a.panel.mixer is .Some(m) && m.part == part

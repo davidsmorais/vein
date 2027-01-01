@@ -1,9 +1,9 @@
-// Handing files to other programs, and choosing a picture.
+// Opens files with other programs, and lets the user select a picture.
 #import "../core/vein_mac.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include <errno.h>
 
-#define NO_PROGRAM 1155u // as in src/native/errors.blood
+#define NO_PROGRAM 1155u // the same value as in src/native/errors.blood
 
 static NSURL *url_of(NSString *text) { return [text containsString:@"://"] ? [NSURL URLWithString:text] : [NSURL fileURLWithPath:text]; }
 
@@ -24,7 +24,7 @@ static void open_with(NSURL *file) {
     }];
 }
 
-// The Get Info window of Finder, which it offers to every program as a service.
+// The Get Info window of Finder. Finder offers it to all programs as a service.
 static uint32_t show_info(NSURL *file) {
     NSPasteboard *board = [NSPasteboard pasteboardWithUniqueName];
     NSPasteboardType names = @"NSFilenamesPboardType";
@@ -35,7 +35,7 @@ static uint32_t show_info(NSURL *file) {
     return shown ? 0 : NOT_SUPPORTED;
 }
 
-// verb: 0 open, which workers ask for; 1 open with and 2 properties, from the window's thread.
+// verb: 0 open, which workers use. 1 open with and 2 properties, which the thread of the window uses.
 uint32_t vein_open(const uint8_t *path, size_t n, uint32_t verb) {
     @autoreleasepool {
         NSString *text = text_of(path, n);
@@ -56,7 +56,7 @@ uint32_t vein_terminal(const uint8_t *dir, size_t n) {
     }
 }
 
-// A folder opens in Finder; anything else is selected in the folder that holds it.
+// Finder opens a folder. For any other item, Finder opens the folder that contains it and selects the item.
 uint32_t vein_explorer(const uint8_t *path, size_t n) {
     @autoreleasepool {
         NSURL *file = [NSURL fileURLWithPath:text_of(path, n)];
@@ -68,11 +68,12 @@ uint32_t vein_explorer(const uint8_t *path, size_t n) {
     }
 }
 
-// The worker that waits for a picture, so that the end of the program does not wait for it too.
+// The worker that waits for a picture. With it, the end of the program does not wait for the picture too.
 static dispatch_semaphore_t g_waiting;
 
-// Asks for one picture. The first of `words` is the title. Called from a worker. Returns a blob with
-// its path, or 0 when the user cancels.
+// Asks the user for one picture. The first of `words` is the title. A worker calls this function.
+// Returns a blob
+// with the path of the picture, or 0 when the user cancels.
 uint64_t vein_pick_image(const uint8_t *words, size_t n) {
     NSString *title = texts_of(words, n).firstObject ?: @"";
     dispatch_semaphore_t done = dispatch_semaphore_create(0);

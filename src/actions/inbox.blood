@@ -1,7 +1,7 @@
 /// Folders and files that arrive from outside the window.
 namespace vein
 
-/// Opens the folders that other launches (`omavein /folder`) handed to this window.
+/// Opens the folders that other starts of the program (`omavein /folder`) gave to this window.
 fn App.take_inbox(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
     let h = Nat.inbox_take()
     if h == 0 { return }
@@ -12,7 +12,7 @@ fn App.take_inbox(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
         } else if is_archive_path(path.clone()) {
             a.open_tab(a.focus, path)
         } else if (Nat.kind(path) & 2) == 0 {
-            a.say(a.f("Can't open {}: it is not there any more.", [base_name(path)]), true, mut c)
+            a.say(a.f("Cannot open {}: it does not exist now.", [base_name(path)]), true, mut c)
         } else if !a.is_on(.OutsideTabs) { a.go(a.focus, path) } else if !same_path(a.tab(a.focus).path, path) { a.open_tab(a.focus, path) }
     }
 }
@@ -31,7 +31,7 @@ fn App.dropped(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
         if h != 0 { paths = unpack_paths(take_blob(h), 0) }
     }
     if a.pick.is_some() {
-        // Files dropped on a picker are the choice, not something to copy.
+        // When the user drops files on a picker, they are the selection, and the program does not copy them.
         Nat.drop_allow(1)
         if !paths.is_empty() { a.pick_type(names_text(paths)) }
         return

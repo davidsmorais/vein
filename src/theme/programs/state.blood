@@ -1,27 +1,28 @@
-/// The icons of the programs that files open with, in place of the drops. On macOS, folders and
-/// drives have those of the system too.
+/// The icons of the programs that open the files. They replace the drops. On macOS, folders and
+/// drives also have the icons of the system.
 namespace vein
 
-/// The window holds 1024 pictures at most, and draws with some 300 others. Past this many, all are
-/// forgotten and those on show asked for again.
+/// The window can contain a maximum of 1024 pictures, and it uses approximately 300 others. Above this
+/// number, Vein
+/// removes all program icons and asks again for the visible ones.
 const MAX_PROGRAM_ICONS: u64 = 600
 
-/// The sides of an icon in lists and in the icon views, in points.
+/// The size of an icon in lists and in the icon views, in points.
 const LIST_ICON: f32 = 20.0
 
 const TILE_ICON: f32 = 104.0
 
-/// On the cards of the Home page.
+/// The size on the cards of the Home page.
 const CARD_ICON: f32 = 32.0
 
 pub struct ProgramIcons {
     pub on: bool = true
-    /// By `icon_key`. The ones with no icon of their own are in `asked` and not here.
+    /// The key is `icon_key`. Files that have no icon of their own are in `asked` and not here.
     pub pictures: Gallery = Gallery {}
     pub asked: Set<str> = Set.new()
 }
 
-/// Whose icon to look for.
+/// The item whose icon the system must find.
 @derive(Copy, Eq)
 pub enum IconOf { Type, Itself, AnyFolder }
 
@@ -34,7 +35,7 @@ pub struct IconAsk {
     pub of: IconOf
 }
 
-/// Whether files with this extension each have an icon of their own.
+/// True if each file with this extension has an icon of its own.
 fn has_own_icon(ext: str) -> bool {
     match ext {
         "app" | "exe" | "lnk" | "url" | "ico" | "cur" | "ani" | "scr" => true
@@ -42,17 +43,18 @@ fn has_own_icon(ext: str) -> bool {
     }
 }
 
-/// What the icon of a file is remembered by: all files of a type share one, except those with their own.
+/// The key of the icon of a file. All files of a type have the same key, but not the files with an icon of their own.
 fn icon_key(path: str, px: u64) -> str {
     let ext = extension(path)
     if has_own_icon(ext) { "$px $path" } else { "$px .$ext" }
 }
 
-/// Whether folders and drives show as the system shows them.
+/// True if folders and drives have the icons of the system.
 fn App.has_system_folders(a: App) -> bool { std.os.macos() && a.programs.on }
 
-/// Whether a folder may have a picture of its own, as drives and the folders every user has do.
-/// All the others are alike, and are asked about only once.
+/// True if a folder can have a picture of its own, as drives and the standard folders of the user
+/// do.
+/// All other folders are the same, and Vein asks for their icon only one time.
 fn App.is_landmark(a: App, path: str) -> bool { a.is_drive(path) || a.is_place(path) || parent(path) is .Some(up) && is_root(up) }
 
 fn App.folder_key(a: App, path: str, px: u64) -> str { if a.is_landmark(path) { "$px $path" } else { "$px folder" } }
@@ -60,13 +62,13 @@ fn App.folder_key(a: App, path: str, px: u64) -> str { if a.is_landmark(path) { 
 /// The picture of a folder in lists.
 pub fn App.folder_icon(a: App, path: str) -> ui.ImageId { a.file_icon(path, .Folder) }
 
-/// The picture of a drive: the one chosen for it, or the one of the system or of its kind.
+/// The picture of a drive: the one that the user selected, the one of the system, or the one of its kind.
 pub fn App.drive_icon(a: App, path: str) -> ui.ImageId {
     let drawn = a.device(a.device_icon(path))
     if a.chosen_device_icon(path).is_some() { drawn } else { a.program_icon(path, .Drive, a.list_icon_px()) ?? drawn }
 }
 
-/// The same on a card of the Home page.
+/// The same picture on a card of the Home page.
 pub fn App.drive_card_icon(a: App, path: str) -> ui.ImageId {
     let drawn = a.device_tile(a.device_icon(path))
     if a.chosen_device_icon(path).is_some() { drawn } else { a.program_icon(path, .Drive, a.card_icon_px()) ?? drawn }
@@ -92,12 +94,12 @@ fn App.card_icon_px(a: App) -> u64 { (CARD_ICON * a.scale).to_u64() }
 
 fn App.tile_icon_px(a: App) -> u64 { (TILE_ICON * a.scale).to_u64() }
 
-/// Takes in an answer. Nothing is kept for a file without an icon: it goes on showing its drop.
+/// Saves the icon from an answer. Vein saves nothing for a file without an icon, and that file continues to show its drop.
 fn App.icon_found(mut a: App, key: str, move image: Option<Pixels>) {
     if move image is .Some(p) { a.programs.pictures.add(key, move p) }
 }
 
-/// Asks for every icon again, because other programs may have been chosen. The old ones show meanwhile.
+/// Asks for all icons again, because the default programs are possibly different now. The window shows the old icons until the new ones come.
 fn App.renew_icons(mut a: App) { a.programs.asked = Set.new() }
 
 fn App.forget_icons(mut a: App) {

@@ -1,4 +1,4 @@
-/// Opening, closing and switching tabs.
+/// Opens, closes and changes tabs.
 namespace vein
 
 pub fn App.new_tab(mut a: App, path: str) -> Tab {
@@ -17,7 +17,7 @@ pub fn App.open_tab(mut a: App, p: u64, path: str) {
     a.reload(p)
 }
 
-/// Closing the last tab of a second pane closes the pane; the very last tab stays.
+/// When the last tab of a second pane closes, the pane closes too. The last tab of the window always stays.
 pub fn App.close_tab(mut a: App, p: u64, ix: u64) {
     if a.panes[p].tabs.len() == 1 {
         if a.panes.len() > 1 {
@@ -42,7 +42,7 @@ pub fn App.show_tab(mut a: App, p: u64, ix: u64) {
     a.follow_folder()
 }
 
-/// Clears whatever only made sense for the tab that was showing.
+/// Clears all the state that applied only to the previous tab.
 fn App.settle(mut a: App) {
     a.look.state = .Off
     a.hover = .Nowhere
@@ -54,7 +54,7 @@ fn App.settle(mut a: App) {
     a.dirty = true
 }
 
-/// The pane and tab index of a tab id. Tabs can close while their listing is on its way.
+/// The pane and the tab index of a tab id. Tabs can close before their listing arrives.
 fn App.find_tab(a: App, id: u64) -> Option<(u64, u64)> {
     for p in 0..a.panes.len() { for i in 0..a.panes[p].tabs.len() { if a.panes[p].tabs[i].id == id { return .Some((p, i)) } } }
     .None

@@ -1,4 +1,4 @@
-// The program is checked for a newer version, and replaced by hand.
+// The program looks for a newer version, and the user replaces the program manually.
 #include "../../posix/posix.h"
 
 uint32_t vein_update_can(void) { return 0; }

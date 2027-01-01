@@ -1,7 +1,7 @@
-/// Leaving out the entries that the user does not want in the menus.
+/// Removes the entries that the user does not want in the menus.
 namespace vein
 
-/// The setting that decides about an entry, if there is one.
+/// The setting that controls an entry, if there is one.
 priv fn MenuItem.decided_by(i: MenuItem) -> Option<Setting> {
     let .Do(act) = i else { return .None }
     let .Do(cmd) = act.deed else { return .None }
@@ -14,7 +14,7 @@ priv fn MenuItem.decided_by(i: MenuItem) -> Option<Setting> {
     }
 }
 
-/// `items` without the ones that were turned off, and without lines that then separate nothing.
+/// `items` without the entries that are off, and without the lines that then separate nothing.
 fn App.offered(a: App, items: [MenuItem]) -> Vec<MenuItem> {
     let out: Vec<MenuItem> = []
     for i in items {

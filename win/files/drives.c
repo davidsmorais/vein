@@ -1,6 +1,7 @@
-// The drives, with their labels and free space. Asking a network drive that is asleep or gone can
-// take a minute, so every drive is asked on a thread of its own and nobody waits for a slow one:
-// it is listed by its letter, and `WATCH_DRIVES` tells the window when it has answered.
+// The drives, with their labels and free space. A network drive that sleeps or is gone can take a
+// minute to answer. Thus, each drive has its own thread, and no code waits for a slow drive. The
+// list shows a slow drive with its letter, and `WATCH_DRIVES` tells the window when the drive
+// answers.
 #include "../core/vein_win.h"
 #include <stdio.h>
 #include <winioctl.h>
@@ -19,15 +20,15 @@ typedef struct Drive {
 static Drive g_drives[DRIVES];
 static SRWLOCK g_drives_lock = SRWLOCK_INIT;
 
-// Whether a program makes the drive up, as those of cloud services and of servers do. They call
-// themselves fixed disks, but are not called like one inside Windows.
+// True if a program makes the drive, as the programs of cloud services and servers do. These
+// drives tell Windows that they are fixed disks, but their device names in Windows are different.
 static bool made_up(const wchar_t *local) {
     wchar_t device[MAX_PATH] = {0};
     QueryDosDeviceW(local, device, MAX_PATH);
     return !wcsncmp(device, L"\\Device\\Volume{", 15);
 }
 
-// Whether a fixed disk is plugged in from outside, by the way it is attached.
+// True if a fixed disk is external. The bus that connects the disk gives the answer.
 static bool plugged_in(wchar_t letter) {
     wchar_t device[] = {L'\\', L'\\', L'.', L'\\', letter, L':', 0};
     HANDLE h = CreateFileW(device, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
@@ -40,7 +41,7 @@ static bool plugged_in(wchar_t letter) {
     return disk.BusType == BusTypeUsb || disk.BusType == BusType1394 || disk.BusType == BusTypeSd || disk.BusType == BusTypeMmc;
 }
 
-// What can be told without asking the drive itself.
+// The drive type, without a request to the drive itself.
 static uint32_t first_guess(const wchar_t *root) {
     switch (GetDriveTypeW(root)) {
         case DRIVE_REMOTE: return DRIVE_NETWORK;
@@ -49,8 +50,8 @@ static uint32_t first_guess(const wchar_t *root) {
     }
 }
 
-// One that was connected here or by Windows gets its name from that, as its own label is the one
-// of a disk far away.
+// A drive that VeinExplorer or Windows connected gets its name from that connection, because its
+// own label is the label of a remote disk.
 static uint32_t drive_kind(const wchar_t *root, wchar_t *label) {
     wchar_t local[] = {root[0], L':', 0}, name[MAX_PATH + 1];
     DWORD size = MAX_PATH + 1;
@@ -88,7 +89,7 @@ static DWORD WINAPI ask_drive(LPVOID arg) {
     ReleaseSRWLockExclusive(&g_drives_lock);
     InterlockedExchange(&d->busy, 0);
     SetEvent(d->answered);
-    // Whoever asked has given up by now.
+    // At this point, the caller does not wait for the answer.
     if (news && GetTickCount64() - began >= PATIENCE_MS) watch_hit(WATCH_DRIVES);
     return 0;
 }
@@ -102,8 +103,8 @@ static void ask_again(Drive *d) {
     else InterlockedExchange(&d->busy, 0);
 }
 
-// Whether the drive answers now. One that sleeps can call itself a fixed disk all the same, and
-// whoever reads from it waits with it.
+// True if the drive answers now. A drive that sleeps can also tell Windows that it is a fixed
+// disk, and code that reads from it must wait.
 bool drive_answers(wchar_t letter) {
     Drive *d = &g_drives[(letter | 32) - L'a'];
     ask_again(d);
@@ -131,7 +132,7 @@ bool drive_is_remote(const wchar_t *path) {
     return path[0] && path[1] == L':' && GetDriveTypeW(root) == DRIVE_REMOTE;
 }
 
-// Whether `path` is on a drive of this computer that answered last time and is not being asked.
+// True if `path` is on a drive of this computer that answered the last time and has no request open.
 bool drive_awake(const wchar_t *path) {
     if (drive_is_remote(path)) return false;
     if (!wcsncmp(path, L"\\\\?\\", 4)) path += 4;
@@ -139,8 +140,8 @@ bool drive_awake(const wchar_t *path) {
     return i < DRIVES && g_drives[i].answered && !g_drives[i].busy && g_drives[i].total;
 }
 
-// Records: u64 total, u64 free, u64 kind, path NUL, label NUL. An empty card reader is left out. A drive that
-// has not answered yet has a total of 0.
+// Records: u64 total, u64 free, u64 kind, path NUL, label NUL. The list does not include an empty card reader. A
+// drive that did not answer yet has a total of 0.
 uint64_t vein_drives(void) {
     Blob *b = blob_new();
     if (!b) return 0;

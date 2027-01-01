@@ -1,7 +1,7 @@
 // Files on the clipboard.
 #import "../core/vein_mac.h"
 
-// macOS has no cut for files. This marks ours, and other programs see a copy.
+// macOS has no cut operation for files. This type marks a cut from Vein, and other programs see a copy.
 static NSPasteboardType const CUT = @"dev.vein.cut";
 
 uint32_t vein_clip_set(const uint8_t *list, size_t n, uint32_t cut) {
@@ -17,7 +17,7 @@ uint32_t vein_clip_set(const uint8_t *list, size_t n, uint32_t cut) {
     }
 }
 
-// u8 cut, then the paths. 0 when the clipboard holds no files.
+// u8 cut, then the paths. 0 when the clipboard contains no files.
 uint64_t vein_clip_get(void) {
     @autoreleasepool {
         NSPasteboard *board = NSPasteboard.generalPasteboard;

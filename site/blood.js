@@ -1,6 +1,7 @@
 // Dithered blood, ported from the drawing code in Trauma (app/dither.blood) and
-// VeinExplorer (theme.blood). A field holds blood density per cell: 0 is nothing,
-// 1 dried, 2 wet, 3 fresh. An 8x8 Bayer matrix turns it into four flat inks.
+// VeinExplorer (theme.blood). A field contains the blood density of each cell: 0 is
+// nothing,
+// 1 dried, 2 wet, 3 fresh. An 8x8 Bayer matrix changes it into four flat inks.
 (() => {
   const BAYER = new Uint8Array(64);
   for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
@@ -87,7 +88,7 @@
     }
   };
 
-  /** Blood running off the top edge. */
+  /* * Blood that flows down from the top edge. */
   const dripField = (w, h, frame) => {
     const f = new Field(w, h);
     for (let x = 0; x < w; x++) {
@@ -99,7 +100,7 @@
     return f;
   };
 
-  /** A word in Kinky letters that drip from wherever they touch the baseline. */
+  /* * A word in Kinky letters. Blood drips from all the points where they touch the baseline. */
   const wordField = (word, w, h) => {
     const c = document.createElement("canvas");
     c.width = w; c.height = h;
@@ -131,7 +132,7 @@
 
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const loops = [];
-  /** Calls draw(frame) a few times a second while the element is on screen. */
+  /* * Calls draw(frame) a few times each second while the element is on screen. */
   const loop = (el, draw, fps = 8) => {
     const l = { el, draw, gap: 1000 / fps, last: 0, frame: 20, seen: false };
     loops.push(l);
@@ -146,7 +147,7 @@
   requestAnimationFrame(tick);
   const redraw = () => { readInks(); for (const l of loops) l.draw(l.frame); };
 
-  /** Parts come in as they are reached. Nothing already on screen is ever hidden. */
+  /* * Shows each part when the user scrolls to it. Never hides a part that is already on screen. */
   const reveal = selector => {
     if (still.matches) return;
     const seen = new IntersectionObserver(list => {

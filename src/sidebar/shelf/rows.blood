@@ -1,10 +1,10 @@
-/// The shelf: files and folders collected from anywhere, to be copied or moved together later.
+/// The shelf: files and folders that the user collects from anywhere, to copy or move together later.
 namespace vein
 
 priv fn shelf_rows(a: App, mut s: SideRows) {
     if !s.head(a, .Shelf) { return }
     if a.shelf.is_empty() {
-        s.add(SideRow { kind: .Hint, label: a.t("Drop files here to collect them") })
+        s.add(SideRow { kind: .Hint, label: a.t("Drop files here") })
         return
     }
     for q in a.shelf { s.add(SideRow { kind: .Kept { icon: if has_path(a.shelf_dirs, q) { .Folder } else { kind_of(base_name(q)) } }, label: base_name(q), path: q.clone() }) }

@@ -1,14 +1,14 @@
 /// The state of the window.
 namespace vein
 
-/// Where looking for a newer version has got to.
+/// The progress of the search for a newer version.
 pub enum Update {
     Unchecked
     Checking
     Current
     Available { version: str }
     Installing { version: str }
-    /// Installed, and in use from the next start.
+    /// Installed. The program uses it from the next start.
     Ready { version: str }
     Failed { error: str }
 }
@@ -27,9 +27,9 @@ pub struct Look {
     pub w: f32 = 0.0
     pub h: f32 = 0.0
     pub image: ui.ImageId = ui.ImageId.none()
-    /// The side of the card, which depends on the monitor.
+    /// The length of a side of the card, which depends on the monitor.
     pub side: f32 = 0.0
-    /// Pixels waiting for the main loop to turn them into a texture.
+    /// Pixels that wait until the main loop makes a texture from them.
     pub fresh: Option<Pixels> = .None
 }
 
@@ -51,84 +51,84 @@ pub struct App {
     pub focus: u64 = 0
     pub places: Vec<Place> = []
     pub drives: Vec<Place> = []
-    /// The pictures chosen for drives, as they are saved: `Cloud|Z:\`.
+    /// The pictures that the user chose for drives, in their saved form: `Cloud|Z:\`.
     pub device_icons: Vec<str> = []
-    /// Which kinds of network drive work here, one bit for each `NetKind`, and `NET_KEEPS_PASSWORDS`.
+    /// The kinds of network drive that operate here, one bit for each `NetKind`, and `NET_KEEPS_PASSWORDS`.
     pub net_kinds: u32 = 0
-    /// The drive letters that nothing uses, like `Z:`. None outside Windows.
+    /// The drive letters that nothing uses, such as `Z:`. None outside Windows.
     pub free_letters: Vec<str> = []
-    /// Network drives connected before, newest first.
+    /// Network drives that the user connected before, newest first.
     pub connections: Vec<SavedConnection> = []
     pub tags: Tags = Tags {}
     pub favourites: Vec<str> = []
-    /// Folders opened lately, newest first.
+    /// Folders that the user opened recently, newest first.
     pub recent: Vec<str> = []
     pub unlisted: Vec<str> = []
-    /// What the jump list was last built from.
+    /// The data that the program last built the jump list from.
     pub jump_key: str = ""
-    /// The session as this window last saved or loaded it.
+    /// The session that this window last saved or loaded.
     pub synced: Saved = Saved {}
-    /// Another window was open first. Its tabs are the ones that come back next time.
+    /// A different window opened first. The next start opens the tabs of that window.
     pub second: bool = false
     pub hidden: bool = false
     pub theme: Theme = .Dark
     pub accent: Accent = .Blood
-    /// Background and icon colours; unset means the accent.
+    /// The background color and the icon color. If one is not set, it is the accent color.
     pub ground: Option<Accent> = .None
     pub icon_color: Option<Accent> = .None
     pub pin_mark: PinMark = .Drop
-    /// The Windows accent colour, as last read.
+    /// The Windows accent color, as the program last read it.
     pub system_accent: u32 = 0xd4213d
-    /// The colours of macOS, see `App.native_palette`.
+    /// The colors of macOS, see `App.native_palette`.
     pub system_look: Option<Palette> = .None
     pub window_opacity: u64 = 100
     pub bg_opacity: u64 = 100
-    /// The sidebar width asked for; `side` gives the one that fits the window.
+    /// The sidebar width that the user asked for. `side` gives the width that fits the window.
     pub side_w: f32 = SIDE_W
     pub side_hidden: bool = false
-    /// The hidden sidebar came out because the pointer went to the edge, see `App.near_side`.
+    /// The hidden sidebar shows because the pointer went to the edge, see `App.near_side`.
     pub side_out: bool = false
     pub side_near: bool = false
     pub side_seq: u64 = 0
     pub side_scroll: f32 = 0.0
     pub glide: Option<Glide> = .None
-    /// Tabs in the sidebar instead of above the lists.
+    /// The tabs are in the sidebar and not above the lists.
     pub tabs_aside: bool = false
-    /// The sections of the sidebar that are folded away, by name.
+    /// The folded sections of the sidebar, by name.
     pub folded: Vec<str> = []
     /// The folders that are open in the tree.
     pub branches: Vec<str> = []
-    /// The folder the tree still has to scroll to.
+    /// The folder that the tree must still scroll to.
     pub following: str = ""
     pub peeks: Map<str, Peek> = Map.new()
-    /// How far the wheel has moved the columns beside a list, by folder.
+    /// How far the wheel moved the columns at the side of a list, by folder.
     pub column_scrolls: Map<str, f32> = Map.new()
-    /// Files collected to be copied or moved later, and which of them are folders.
+    /// Files that the user collected to copy or move later, and which of them are folders.
     pub shelf: Vec<str> = []
     pub shelf_dirs: Vec<str> = []
     pub lang: Lang = .English
-    /// The synced Omarchy palette, when one was loaded. Only used by the Omarchy theme.
+    /// The synced Omarchy palette, if the program loaded one. Only the Omarchy theme uses it.
     pub omarchy: Option<Palette> = .None
     pub previews: bool = true
-    /// The settings page on show. Not saved.
+    /// The current settings page. The session does not include it.
     pub settings_tab: SettingsTab = .Appearance
     pub panel: SettingsPanel = SettingsPanel {}
-    /// The settings that are not as usual, see `App.option`.
+    /// The settings that do not have their usual value, see `App.option`.
     pub options: Vec<SavedOption> = []
-    /// The user's own folder, where a new tab starts without a Home page.
+    /// The home folder of the user. A new tab starts there if there is no Home page.
     pub own_folder: str = ""
-    /// The preview of another program is open, and what it was last told to show.
+    /// The preview of a different program is open, and the last file that it was told to show.
     pub looking: bool = false
     pub looked_at: str = ""
     pub update: Update = .Unchecked
     pub auto_update: bool = true
-    /// Whether this copy can replace itself; a package manager's can't.
+    /// True if this copy can replace itself. The copy of a package manager cannot.
     pub can_update: bool = false
-    /// The last version whose news this user has been shown.
+    /// The last version whose news this user saw.
     pub seen_version: str = ""
-    /// A `Beat` is on its way, so no second chain of them is started.
+    /// A `Beat` is already in progress, thus the program does not start a second chain of them.
     pub beat_queued: bool = false
-    /// Whether the window has the keyboard. The drawing rests without it.
+    /// True if the window has the keyboard. Without it, the drawing stops.
     pub focused: bool = true
     pub backdrop: Backdrop = Backdrop {}
     pub pictures: Pictures = Pictures {}
@@ -146,23 +146,23 @@ pub struct App {
     pub ask: Ask = .Nothing
     pub renaming: Option<Renaming> = .None
     pub typing: Option<str> = .None
-    /// Letters typed in the list, for jumping to a name.
+    /// The letters that the user typed in the list, to go to a name.
     pub typed: str = ""
     pub typed_at: u64 = 0
     /// The last search of the whole computer.
     pub index_seq: u64 = 0
     pub cut: Vec<str> = []
-    /// How many file jobs run or wait.
+    /// The number of file jobs in progress or in the queue.
     pub jobs: u64 = 0
     pub queue: JobQueue = JobQueue {}
     pub job_label: str = ""
     pub job_total: u64 = 0
     pub job_done: u64 = 0
-    /// A new folder whose name should be edited as soon as it is listed.
+    /// A new folder. The user edits its name as soon as the list shows it.
     pub rename_after: str = ""
-    /// Text for the clipboard, written by the main loop, which owns the window.
+    /// Text for the clipboard. The main loop writes it, because the window belongs to that loop.
     pub clip_text: Option<str> = .None
-    /// The session changed and should be saved.
+    /// The session changed, and the program must save it.
     pub dirty: bool = false
     pub undo: Vec<UndoItem> = []
     pub redo: Vec<UndoItem> = []
@@ -170,11 +170,11 @@ pub struct App {
     pub toast_bad: bool = false
     pub toast_seq: u64 = 0
     pub next_id: u64 = 1
-    /// Set when this window stands in for another program's Open dialog.
+    /// Set when this window replaces the Open dialog of a different program.
     pub pick: Option<Pick> = .None
-    /// What Windows uses VeinExplorer for, as `DEFAULT_` bits.
+    /// The functions that Windows uses VeinExplorer for, as `DEFAULT_` bits.
     pub defaults: u32 = 0
-    /// Work for the background lanes, collected here and sent by the main loop.
+    /// Work for the background lanes. The program collects it here, and the main loop sends it.
     pub reqs: Vec<Req> = []
 }
 

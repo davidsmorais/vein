@@ -1,4 +1,4 @@
-/// What the window can be asking.
+/// The questions that the window can ask.
 namespace vein
 
 pub enum Ask {
@@ -6,15 +6,15 @@ pub enum Ask {
     Clash { sources: Vec<str>, dest: str, moving: bool, count: u64 }
     Erase { paths: Vec<str> }
     Trash { paths: Vec<str> }
-    /// Renaming to another extension.
+    /// To rename a file to a different extension.
     Extension { path: str, name: str }
     Settings
-    /// Shown once after an update.
+    /// The window shows this one time after an update.
     WhatsNew
-    /// Saving over a file that is already there, asked by a picker.
+    /// To save in place of a file that is already there. A picker asks this.
     Over { path: str }
-    /// Where an extraction should land. Empty `members` means the whole archive.
+    /// The destination of an extraction. Empty `members` means the full archive.
     Extract { archive: str, members: Vec<str>, field: ui.TextField }
-    /// A folder of another computer.
+    /// A folder of a different computer.
     Connect(ConnectForm)
 }

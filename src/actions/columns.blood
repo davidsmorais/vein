@@ -1,7 +1,7 @@
-/// Working in the columns view.
+/// The actions in the columns view.
 namespace vein
 
-/// Asks for the folders the columns show, once for each folder and selection.
+/// Asks for the folders that the columns show, one time for each folder and selection.
 fn App.columns_sync(mut a: App) {
     for p in 0..a.panes.len() {
         if !a.tab(p).columned() { continue }
@@ -15,7 +15,7 @@ fn App.columns_sync(mut a: App) {
     }
 }
 
-/// A press in a column before or after the list: that column becomes the list, with the entry selected.
+/// A press in a column before or after the list. That column becomes the list, with the entry selected.
 fn App.press_cell(mut a: App, pane: u64, col: u64, ix: u64, x: f32, y: f32, press: Press, shift: bool) needs { Nat } {
     a.focus = pane
     let (dir, entry) = a.cell(pane, col, ix)
@@ -30,7 +30,7 @@ fn App.press_cell(mut a: App, pane: u64, col: u64, ix: u64, x: f32, y: f32, pres
     }
     let first = a.tab(pane).first_column
     a.reveal(e.path)
-    // The columns must not move under the pointer, or a double click would land on another file.
+    // The columns must not move below the pointer. If they move, a double click opens a different file.
     a.panes[pane].tabs[a.panes[pane].active].first_column = first
     a.show_known(pane)
     if a.tab(pane).index_of(e.path) is .None { return }
@@ -40,7 +40,7 @@ fn App.press_cell(mut a: App, pane: u64, col: u64, ix: u64, x: f32, y: f32, pres
     }
 }
 
-/// Shows what a column already knew of the folder that has just opened, until its listing arrives.
+/// Shows the entries that a column already had for the new folder, until the listing of the folder arrives.
 fn App.show_known(mut a: App, p: u64) {
     let known: Vec<Entry> = if a.peeks.get_view_str(a.tab(p).path) is .Some(k) { [e.clone() for e in k.entries] } else { return }
     let (at, hidden) = (a.panes[p].active, a.hidden)
@@ -48,11 +48,11 @@ fn App.show_known(mut a: App, p: u64) {
     a.panes[p].tabs[at].receive(move known, 0, hidden)
     let r = a.list_rect(p)
     a.panes[p].tabs[at].select_expected(expect, r)
-    // The listing itself is still on its way.
+    // The listing itself did not arrive yet.
     a.panes[p].tabs[at].loading = true
 }
 
-/// Left and right go from column to column. False where the view has no columns.
+/// Left and right move from column to column. Returns false when the view has no columns.
 fn App.step_column(mut a: App, way: Way) -> bool {
     let p = a.focus
     if !a.tab(p).columned() { return false }
@@ -71,7 +71,7 @@ fn App.step_column(mut a: App, way: Way) -> bool {
     if !entries.is_empty() {
         let at = a.panes[p].active
         a.show_known(p)
-        // The first in the order of the list, which may not be the order of the column.
+        // The first entry in the order of the list, which can be different from the order of the column.
         if !a.tab(p).shown.is_empty() {
             let first = a.tab(p).at(0).path.clone()
             a.panes[p].tabs[at].pick_only(first)
@@ -81,7 +81,7 @@ fn App.step_column(mut a: App, way: Way) -> bool {
     true
 }
 
-/// The wheel over a column beside the list. False when the point is on none.
+/// The wheel above a column next to the list. Returns false when the point is not on a column.
 fn App.scroll_column(mut a: App, p: u64, x: f32, y: f32, dy: f32) -> bool {
     if !a.tab(p).columned() { return false }
     for k in a.side_columns(p) {

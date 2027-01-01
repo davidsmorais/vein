@@ -1,20 +1,20 @@
-/// Decoding a picture at the size it is shown.
+/// Decodes a picture at the size that the window shows.
 namespace vein
 
 const MAX_IMAGE_BYTES: u64 = 256 * 1024 * 1024
 
-/// The largest size with the same proportions that fits in `px` by `px`, never enlarging.
+/// The largest size with the same proportions that fits in `px` by `px`. It is never larger than the original.
 pub fn fit(w: u64, h: u64, px: u64) -> (u64, u64) {
     if w <= px && h <= px { return (w, h) }
     if w >= h { (px, std.num.max(h * px / w, 1u64)) } else { (std.num.max(w * px / h, 1u64), px) }
 }
 
-/// The other formats are told apart by their first bytes. A TGA file has nothing there to know it by.
+/// The first bytes identify the other formats. A TGA file has no bytes that identify it.
 priv fn decoded(bytes: [u8], ext: str) -> image.Image fails { image.Error } {
     if ext == "tga" { image.tga_decode(bytes, image.Caps {})? } else { image.decode(bytes, image.Caps {})? }
 }
 
-/// Full width, full height and the pixels scaled for a `px` square.
+/// The full width, the full height, and the pixels at the scale of a `px` square.
 pub fn load_preview(path: str, px: u64) -> Option<(u64, u64, Pixels)> needs { std.sys.Fs } {
     let st = std.sys.Fs.stat(path) catch { _ => return .None }
     if st.len > MAX_IMAGE_BYTES { return .None }
@@ -22,7 +22,7 @@ pub fn load_preview(path: str, px: u64) -> Option<(u64, u64, Pixels)> needs { st
     if extension(path) == "svg" {
         let vp = svg.probe_svg_viewport(bytes, 0, 0) catch { _ => return .None }
         if vp.width == 0 || vp.height == 0 { return .None }
-        // Vectors scale cleanly, so small drawings do get enlarged.
+        // Vectors keep their quality at all sizes. Thus, this code makes small drawings larger.
         let (w, h) = if vp.width >= vp.height { (px, std.num.max(vp.height * px / vp.width, 1u64)) } else { (std.num.max(vp.width * px / vp.height, 1u64), px) }
         let s = svg.render(bytes, w, h) catch { _ => return .None }
         return .Some((vp.width, vp.height, Pixels { w: s.width, h: s.height, rgba: move s.pixels }))
@@ -37,7 +37,7 @@ pub fn load_preview(path: str, px: u64) -> Option<(u64, u64, Pixels)> needs { st
     if turn >= 5 { .Some((full_h, full_w, move p)) } else { .Some((full_w, full_h, move p)) }
 }
 
-/// The middle of `p` cut to the proportions of `w` by `h`, so it fills that space unstretched.
+/// The center of `p`, cut to the proportions of `w` by `h`. Thus, it fills that space without distortion.
 pub fn cropped(p: Pixels, w: f32, h: f32) -> Pixels {
     let (pw, ph) = (p.w.to_f32(), p.h.to_f32())
     let (cw, ch): (u64, u64) = if pw * h > ph * w { (std.num.clamp((ph * w / h).to_u64(), 1u64, p.w), p.h) } else { (p.w, std.num.clamp((pw * h / w).to_u64(), 1u64, p.h)) }

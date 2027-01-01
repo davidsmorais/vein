@@ -1,16 +1,16 @@
-/// The menus at the top of the screen of a Mac. See mac/desktop/menu_bar.m for how they are written.
+/// The menus at the top of the screen of a Mac. See mac/desktop/menu_bar.m for the format.
 namespace vein
 
-/// What goes in each menu, in order. Nothing stands for a line between groups.
+/// The entries of each menu, in order. `.None` is a line between groups.
 const FILE_MENU: [Option<Cmd>; 9] = [.Some(.NewTab), .Some(.NewFolder), .Some(.Open), .Some(.CloseTab), .None, .Some(.Props), .Some(.Rename), .Some(.Trash), .Some(.Terminal)]
 const VIEW_MENU: [Option<Cmd>; 9] = [.Some(.View { view: .Details }), .Some(.View { view: .Icons }), .Some(.View { view: .Large }), .Some(.View { view: .Columns }), .None, .Some(.Sidebar), .Some(.Inspector), .Some(.Dual), .Some(.Hidden)]
 const GO_MENU: [Option<Cmd>; 6] = [.Some(.Back), .Some(.Forward), .Some(.Up), .None, .Some(.Bookmark), .Some(.Refresh)]
 
-/// Where a new menu goes in the bar, counted from the one of the program.
+/// The position of a new menu in the bar. The count starts at the menu of the program.
 const FILE_PLACE: str = "1"
 const GO_PLACE: str = "4"
 
-/// The entries that the toolkit made, by what they do. It keeps the name of Close Window to itself.
+/// The entries that the toolkit made, identified by their action. The toolkit does not give the name of Close Window.
 const OWN_ENTRIES: [(str, str); 11] = [("Undo", "undo:"), ("Redo", "redo:"), ("Cut", "cut:"), ("Copy", "copy:"), ("Paste", "paste:"), ("Select all", "selectAll:"), ("Hide Others", "hideOtherApplications:"), ("Show All", "unhideAllApplications:"), ("Minimize", "performMiniaturize:"), ("Zoom", "performZoom:"), ("Close All", "closeAll:")]
 
 /// The name of a command in the menus.
@@ -31,14 +31,14 @@ priv fn menu_title(c: Cmd) -> str {
         .Hidden => "Hidden files"
         .Back => "Back"
         .Forward => "Forward"
-        .Up => "Up one folder"
+        .Up => "Go up one folder"
         .Bookmark => "Bookmark this folder"
         .Refresh => "Refresh"
         _ => ""
     }
 }
 
-/// Words that stay small in the titles of macOS, which begin all others with a capital.
+/// Words that stay in lowercase in the titles of macOS. All other words start with a capital letter.
 priv fn is_small(word: str) -> bool {
     match word {
         "" | "in" | "of" | "the" => true
@@ -52,7 +52,7 @@ priv fn title_case(text: str) -> str {
     std.text.join(words, " ")
 }
 
-/// The name of a command in the language of the window. Spanish has no such capitals.
+/// The name of a command in the language of the window. Spanish does not use these capital letters.
 priv fn App.menu_name(a: App, text: str) -> str { if a.lang is .English { title_case(text) } else { a.t(text) } }
 
 priv fn add_words(mut out: Vec<str>, title: str, keys: str, what: str) {

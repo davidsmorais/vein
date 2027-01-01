@@ -1,4 +1,4 @@
-/// The menus that both the toolbar and the background of a folder offer: New, Sort and View.
+/// The menus that the toolbar and the background of a folder offer: New, Sort and View.
 namespace vein
 
 fn App.new_items(a: App) -> Vec<MenuItem> {
@@ -23,9 +23,9 @@ fn App.view_items(a: App) -> Vec<MenuItem> {
     for i in 0..VIEWS { items.push(a.choice(a.tab(a.focus).view == view_at(i), view_at(i).name(), .View { view: view_at(i) })) }
     items.push(.Line)
     items.push(a.entry(if a.hidden { "Hide hidden files" } else { "Show hidden files" }, .Hidden))
-    items.push(a.entry(if a.side_hidden { "Show sidebar" } else { "Hide sidebar" }, .Sidebar))
+    items.push(a.entry(if a.side_hidden { "Show the sidebar" } else { "Hide the sidebar" }, .Sidebar))
     items.push(a.entry(if a.panes.len() == 2 { "One pane" } else { "Two panes" }, .Dual))
-    items.push(a.entry(if a.inspector.on { "Hide details" } else { "Show details" }, .Inspector))
+    items.push(a.entry(if a.inspector.on { "Hide the details" } else { "Show the details" }, .Inspector))
     items.push(a.entry(if a.tabs_aside { "Tabs above the list" } else { "Tabs in the sidebar" }, .TabsAside))
     items
 }

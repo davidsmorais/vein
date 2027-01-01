@@ -1,4 +1,4 @@
-// Reading a copy back from the drive and comparing it with its original.
+// Reads a copy back from the drive and compares it with its original.
 #include "posix.h"
 #include <errno.h>
 #include <fcntl.h>
@@ -10,7 +10,7 @@
 #define CHUNK (1024 * 1024)
 #define COPY_DIFFERS 9003u // ERR_DIFFERENT in errors.blood
 
-// Opened so that the bytes come from the drive and not from what the system still has in memory.
+// Opens the file so that the bytes come from the drive, and not from the memory of the system.
 static int open_past_cache(const char *path) {
     int fd = open(path, O_RDONLY | O_CLOEXEC);
     if (fd < 0) return fd;
@@ -24,7 +24,7 @@ static int open_past_cache(const char *path) {
     return fd;
 }
 
-// Fills `into` as far as the file goes, whatever single reads bring. -1 when reading fails.
+// Fills `into` up to the end of the file, for any size of each read. Returns -1 when a read fails.
 static ssize_t read_chunk(int fd, uint8_t *into) {
     ssize_t got = 0;
     while (got < CHUNK) {
@@ -48,7 +48,7 @@ static uint32_t compare(int a, int b, uint8_t *both) {
     }
 }
 
-// Answers 0 when `to` holds the same bytes as `from`. Anything else removes `to`.
+// Returns 0 when `to` contains the same bytes as `from`. For any other result, removes `to`.
 uint32_t verify_copy(const char *from, const char *to) {
     struct stat st;
     // A link has no bytes of its own.

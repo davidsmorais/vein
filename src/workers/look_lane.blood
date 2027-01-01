@@ -1,9 +1,9 @@
-/// Pictures, and the odd jobs that may wait a moment.
+/// Pictures, and the small tasks that can wait a short time.
 namespace vein
 
 pub fn look_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) needs { Nat, std.sys.Fs } {
     while (try inbox.recv()).ok() is .Some(first) {
-        // Only the newest hover matters, and the newest selection.
+        // Only the newest hover and the newest selection are important.
         let req = move first
         while inbox.try_recv() is .Ok(newer) {
             if !outdated(req, newer) { look_once(req, out) }
@@ -15,7 +15,7 @@ pub fn look_lane(inbox: std.sync.Channel<Req>, out: std.sync.Channel<Note>) need
 
 priv fn outdated(old: Req, newer: Req) -> bool { (old is .Look { .. } && newer is .Look { .. }) || (old is .Inspect { .. } && newer is .Inspect { .. }) }
 
-/// Each path after the name the menu shows for it.
+/// Each path, after the name that the menu shows for it.
 priv fn titled(paths: [str]) -> Vec<str> {
     let out: Vec<str> = []
     for q in paths {
@@ -25,7 +25,7 @@ priv fn titled(paths: [str]) -> Vec<str> {
     out
 }
 
-/// The path or the problem in an answer from `vein_pick.c`. Both are empty when the user backed out.
+/// The path or the error in an answer from `vein_pick.c`. The two are empty if the user canceled.
 priv fn read_brought(h: u64) -> (str, str) needs { Nat } {
     if h == 0 { return ("", "") }
     let raw = take_blob(h)
@@ -33,7 +33,7 @@ priv fn read_brought(h: u64) -> (str, str) needs { Nat } {
     if !raw.is_empty() && raw[0] == 'F' { (move text, "") } else { ("", move text) }
 }
 
-/// Large enough for a background on most screens without filling memory.
+/// This size is sufficient for a background on most screens and does not fill the memory.
 const BACKDROP_PX: u64 = 1920
 
 priv fn look_once(req: Req, out: std.sync.Channel<Note>) needs { Nat, std.sys.Fs } {
@@ -64,7 +64,7 @@ priv fn look_once(req: Req, out: std.sync.Channel<Note>) needs { Nat, std.sys.Fs
             tell(out, .Brought { path, error, use_it: false })
         }
         .Pick { words } => {
-            // Zero means the dialog was cancelled.
+            // Zero means that the user canceled the dialog.
             let h = Nat.pick_image(pack_paths(words))
             if h == 0 { return }
             for path in unpack_paths(take_blob(h), 0) { tell(out, .Picked { path: path.clone() }) }

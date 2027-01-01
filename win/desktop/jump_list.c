@@ -1,4 +1,4 @@
-// The menu behind a right click on the taskbar button.
+// The menu that a right click on the taskbar button opens.
 #include "../core/vein_win.h"
 #include <ole2.h>
 #include <shellapi.h>
@@ -11,7 +11,7 @@
 
 static const PROPERTYKEY k_title = {{0xF29F85E0, 0x4FF9, 0x1068, {0xAB, 0x91, 0x08, 0x00, 0x2B, 0x27, 0xB3, 0xD9}}, 2};
 
-// A menu entry that starts this program, with `args` already quoted.
+// A menu entry that starts this program. `args` already has its quotes.
 static IShellLinkW *jump_link(wchar_t *title, const wchar_t *args, const wchar_t *tip) {
     wchar_t exe[MAX_PATH];
     DWORD len = GetModuleFileNameW(NULL, exe, MAX_PATH);
@@ -45,7 +45,7 @@ static bool jump_removed(IObjectArray *gone, const wchar_t *args) {
     return false;
 }
 
-// Adds a group from title NUL path NUL pairs. Windows refuses a group holding anything the user removed.
+// Adds a group from title NUL path NUL pairs. Windows refuses a group that contains an item that the user removed.
 static void jump_group(ICustomDestinationList *list, IObjectArray *gone, const wchar_t *name, const uint8_t *pairs, size_t n) {
     IObjectCollection *c = NULL;
     if (FAILED(CoCreateInstance(&CLSID_EnumerableObjectCollection, NULL, CLSCTX_INPROC_SERVER, &IID_IObjectCollection, (void **)&c))) return;
@@ -60,7 +60,7 @@ static void jump_group(ICustomDestinationList *list, IObjectArray *gone, const w
         size_t len = path ? wcslen(path) : 0;
         wchar_t *args = calloc(len + 4, sizeof(wchar_t));
         if (title && len && args) {
-            // A backslash before the closing quote would escape it, as in "C:\".
+            // A backslash before the closing quote would escape the quote, as in "C:\".
             swprintf_s(args, len + 4, L"\"%ls%ls\"", path, path[len - 1] == L'\\' ? L"\\" : L"");
             IShellLinkW *l = jump_removed(gone, args) ? NULL : jump_link(title, args, path);
             if (l) {
@@ -73,7 +73,7 @@ static void jump_group(ICustomDestinationList *list, IObjectArray *gone, const w
         free(path);
     }
     IObjectArray *arr = NULL;
-    // This also fails, harmlessly, when the user told Windows not to show recent items.
+    // This also fails when the user told Windows not to show recent items. That failure causes no problem.
     if (added && SUCCEEDED(IObjectCollection_QueryInterface(c, &IID_IObjectArray, (void **)&arr))) {
         ICustomDestinationList_AppendCategory(list, name, arr);
         IObjectArray_Release(arr);
@@ -81,7 +81,7 @@ static void jump_group(ICustomDestinationList *list, IObjectArray *gone, const w
     IObjectCollection_Release(c);
 }
 
-// Rebuilds the menu. `words` name both groups, and the entry for a new window with its hint. Returns a blob with the arguments of entries the user took off it, or 0.
+// Builds the menu again. `words` contains the names of the two groups, and the entry for a new window with its hint. Returns a blob with the arguments of the entries that the user removed from the menu, or 0.
 uint64_t vein_jump(const uint8_t *favs, size_t fn, const uint8_t *recent, size_t rn, const uint8_t *words, size_t wn) {
     wchar_t name[4][80];
     widen_words(words, wn, name, 4);
