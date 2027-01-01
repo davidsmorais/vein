@@ -38,7 +38,7 @@ priv fn footer(mut v: ui.View<Msg>, a: App, p: u64, width: f32) {
     let (picked, bytes, files): (u64, u64, bool) = (0, 0, false)
     for i in t.shown { if t.picked.contains(t.entries[i].path) {
         picked += 1
-        if !t.entries[i].is_dir() || t.entries[i].sized {
+        if !t.entries[i].holds_files() || t.entries[i].sized {
             bytes += t.entries[i].size
             files = true
         }

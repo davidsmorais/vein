@@ -71,7 +71,7 @@ priv fn details_row(mut v: ui.View<Msg>, a: App, p: u64, ix: u64, width: f32) ne
             if m > 0.0 { line(mut v, "m", when_text(e.modified, a.lang), m, c.muted, font) }
             if k > 0.0 { line(mut v, "k", if t.searching() { base_name(parent(e.path) ?? "") } else { type_label(e, a.lang) }, k - 8.0, c.muted, font) }
             if k > 0.0 { v.spacer("kg", px(8.0), px(1.0)) }
-            line(mut v, "s", if e.is_dir() && !e.sized { "" } else { size_text(e.size) }, s, c.muted, font)
+            line(mut v, "s", if e.holds_files() && !e.sized { "" } else { size_text(e.size) }, s, c.muted, font)
         }
     }
 }

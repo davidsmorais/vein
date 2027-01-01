@@ -41,7 +41,10 @@ static NSEvent *on_press(NSEvent *event) {
     NSWindow *window = main_window();
     if (!window || event.window != window || window.attachedSheet) return event;
     NSPoint p = [main_view() convertPoint:event.locationInWindow fromView:nil];
-    if (!is_bare_bar(p) || is_on_traffic_light(window, event)) return event;
+    bool bare = is_bare_bar(p) && !is_on_traffic_light(window, event);
+    // macOS moves windows by the strip where a title would be, and the controls reach into it.
+    window.movable = bare || p.y >= g_height;
+    if (!bare) return event;
     if (event.clickCount == 2) double_clicked(window); else [window performWindowDragWithEvent:event];
     return nil;
 }
@@ -51,7 +54,7 @@ static BOOL never(id self, SEL _cmd) { (void)self; (void)_cmd; return NO; }
 void title_bar_start(void) {
     NSView *view = main_view();
     if (!view) return;
-    // Without this, macOS drags the window by the controls as well.
+    // Otherwise macOS drags the window by all that is drawn in it.
     class_addMethod(view.class, @selector(mouseDownCanMoveWindow), (IMP)never, "B@:");
     g_monitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown handler:^NSEvent *(NSEvent *event) { return on_press(event); }];
 }

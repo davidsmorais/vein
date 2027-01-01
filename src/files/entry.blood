@@ -60,6 +60,10 @@ pub struct Entry {
 
 pub fn Entry.is_dir(e: Entry) -> bool { e.kind is .Folder }
 
+/// Whether its size is that of the files inside. A program of macOS is a folder that people know as
+/// one file, see posix/listing.c.
+pub fn Entry.holds_files(e: Entry) -> bool { e.is_dir() || (std.os.macos() && e.kind is .App && std.text.lower(e.name).ends_with(".app")) }
+
 /// Whether an extension marks a file that can be browsed as a folder.
 pub fn is_archive_ext(ext: str) -> bool {
     match ext {

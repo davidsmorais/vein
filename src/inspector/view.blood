@@ -42,7 +42,7 @@ priv fn about_one(mut v: ui.View<Msg>, a: App, e: Entry) needs { std.sys.Clock }
     } else { big_icon(mut v, a.file_tile(e.path, e.kind, .Large)) }
     heading(mut v, a, e.name)
     fact(mut v, a, "Type", type_label(e, a.lang))
-    if !e.is_dir() || e.sized { fact(mut v, a, "Size", size_text(e.size)) }
+    if !e.holds_files() || e.sized { fact(mut v, a, "Size", size_text(e.size)) }
     if k.full_w > 0 { fact(mut v, a, "Dimensions", "${k.full_w} x ${k.full_h}") }
     if e.modified > 0 { fact(mut v, a, if e.from.is_empty() { "Modified" } else { "Deleted" }, when_text(e.modified, a.lang)) }
     let from = if e.from.is_empty() { parent(e.path) ?? "" } else { parent(e.from) ?? "" }
