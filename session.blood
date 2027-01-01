@@ -36,6 +36,7 @@ pub struct Saved {
     pub recent: Vec<str> = []
     /// Favourites removed from the jump list (kept for compatibility).
     pub unlisted: Vec<str> = []
+    pub russian: bool = false
     pub auto_update: bool = true
     /// The last version whose news was shown.
     pub seen_version: str = ""
@@ -59,6 +60,7 @@ pub fn shared(mine: [str], base: [str], disk: [str]) -> Vec<str> {
 /// Only the first window's tabs come back next time, so a second one keeps those on disk.
 pub fn blended(move mine: Saved, base: Saved, disk: Saved, second: bool) -> Saved {
     let s = move mine
+    if s.russian == base.russian { s.russian = disk.russian }
     s.favourites = shared(s.favourites, base.favourites, disk.favourites)
     s.recent = shared(s.recent, base.recent, disk.recent)
     s.recent.truncate(MAX_RECENT)

@@ -84,14 +84,14 @@ priv fn tooltip(mut v: ui.View<Msg>, a: App) {
     let c = a.palette()
     let t = a.tab(a.focus)
     let tips: [(str, f32, str); 8] = [
-        ("back", 10.0, "Back  Alt+Left")
-        ("forward", 46.0, "Forward  Alt+Right")
-        ("up", 82.0, "Up one folder  Alt+Up")
-        ("refresh", 118.0, "Refresh  F5")
-        ("pin", a.w - 406.0 + spare(a), if a.is_pinned(t.path) { "Remove bookmark  Ctrl+B" } else { "Bookmark this folder  Ctrl+B" })
-        ("grid", a.w - 362.0 + spare(a), if t.grid { "View as list  Ctrl+G" } else { "View as icons  Ctrl+G" })
-        ("dual", a.w - 326.0, if a.panes.len() == 2 { "One pane  Ctrl+D" } else { "Two panes  Ctrl+D" })
-        ("settings", a.w - 290.0, "Settings  Ctrl+,")
+        ("back", 10.0, localized(a.russian, "Back  Alt+Left"))
+        ("forward", 46.0, localized(a.russian, "Forward  Alt+Right"))
+        ("up", 82.0, localized(a.russian, "Up one folder  Alt+Up"))
+        ("refresh", 118.0, localized(a.russian, "Refresh  F5"))
+        ("pin", a.w - 406.0 + spare(a), if a.is_pinned(t.path) { localized(a.russian, "Remove bookmark  Ctrl+B") } else { localized(a.russian, "Bookmark this folder  Ctrl+B") })
+        ("grid", a.w - 362.0 + spare(a), if t.grid { localized(a.russian, "View as list  Ctrl+G") } else { localized(a.russian, "View as icons  Ctrl+G") })
+        ("dual", a.w - 326.0, if a.panes.len() == 2 { localized(a.russian, "One pane  Ctrl+D") } else { localized(a.russian, "Two panes  Ctrl+D") })
+        ("settings", a.w - 290.0, localized(a.russian, "Settings  Ctrl+,"))
     ]
     for (key, x, text) in tips {
         if !v.is_hovered(ui.key("root").child("base").child("bar").child(key)) { continue }
@@ -115,20 +115,20 @@ priv fn bar(mut v: ui.View<Msg>, a: App) {
     let t = a.tab(a.focus)
     let style = v.style(ui.Style { bg: .Some(sheer(a, c.surface)) })
     v.row("bar",ui.Box { style, h: px(BAR_H), gap: 2.0, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
-        tool(mut v, a, "back", "Back", .Back, !t.back.is_empty(), false, .Back)
-        tool(mut v, a, "forward", "Forward", .Forward, !t.fwd.is_empty(), false, .Forward)
-        tool(mut v, a, "up", "Up one folder", .Up, !is_root(t.path), false, .Up)
-        tool(mut v, a, "refresh", "Refresh", .Refresh, true, false, .Refresh)
+        tool(mut v, a, "back", localized(a.russian, "Back"), .Back, !t.back.is_empty(), false, .Back)
+        tool(mut v, a, "forward", localized(a.russian, "Forward"), .Forward, !t.fwd.is_empty(), false, .Forward)
+        tool(mut v, a, "up", localized(a.russian, "Up one folder"), .Up, !is_root(t.path), false, .Up)
+        tool(mut v, a, "refresh", localized(a.russian, "Refresh"), .Refresh, true, false, .Refresh)
         v.spacer("s0", px(6.0), px(1.0))
         // Everything else in the bar has a fixed width.
         path_bar(mut v, a, std.num.max(a.w - 20.0 - 34.0 * 8.0 - 236.0 - 6.0 - 12.0 - 26.0 + spare(a), 80.0))
         let pinned = a.is_pinned(t.path)
-        tool(mut v, a, "pin", if pinned { "Remove bookmark" } else { "Bookmark this folder" }, if pinned { .DropFull } else { .Drop }, true, false, .Bookmark)
+        tool(mut v, a, "pin", if pinned { localized(a.russian, "Remove bookmark") } else { localized(a.russian, "Bookmark this folder") }, if pinned { .DropFull } else { .Drop }, true, false, .Bookmark)
         v.spacer("s1", px(6.0), px(1.0))
-        tool(mut v, a, "grid", "Change view", if t.grid { .List } else { .Grid }, true, false, .Grid)
+        tool(mut v, a, "grid", localized(a.russian, "Change view"), if t.grid { .List } else { .Grid }, true, false, .Grid)
         if a.pick.is_none() {
-            tool(mut v, a, "dual", "Two panes", .Dual, true, a.panes.len() == 2, .Dual)
-            tool(mut v, a, "settings", "Settings", .Gear, true, a.ask is .Settings, .Settings)
+            tool(mut v, a, "dual", localized(a.russian, "Two panes"), .Dual, true, a.panes.len() == 2, .Dual)
+            tool(mut v, a, "settings", localized(a.russian, "Settings"), .Gear, true, a.ask is .Settings, .Settings)
         }
         v.spacer("s2", px(6.0), px(1.0))
         search_box(mut v, a)
@@ -139,7 +139,7 @@ priv fn path_bar(mut v: ui.View<Msg>, a: App, width: f32) {
     let c = a.palette()
     if a.typing is .Some(typed) {
         let style = v.style(ui.Style { bg: .Some(rgb(c.bg)), color: .Some(rgb(c.text)), border_w: 1.0, border: .Some(rgb(c.accent)), radius: 7.0, pad: ui.Insets.xy(10.0, 7.0), font: face(13.5, false) })
-        v.field("path", "Folder path", typed, ui.FieldSpec { w: px(width), h: px(34.0), style }) { move s => Msg.PathText { text: move s } }
+        v.field("path", localized(a.russian, "Folder path"), typed, ui.FieldSpec { w: px(width), h: px(34.0), style }) { move s => Msg.PathText { text: move s } }
         v.on_key(.Enter, ui.Mods {}, .PathGo)
         v.on_key(.Escape, ui.Mods {}, .Do(.Escape))
         return
@@ -178,7 +178,7 @@ priv fn search_box(mut v: ui.View<Msg>, a: App) {
     let field = v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(rgb(c.text)), font, pad: ui.Insets.xy(4.0, 7.0) })
     v.row("search", ui.Box { style, w: px(236.0), h: px(34.0), align: .Center, pad: ui.Insets.xy(8.0, 0.0), gap: 2.0 }) { mut v =>
         v.image("g", ui.Size { w: 16.0, h: 16.0 }, a.glyphs[Glyph.Search.index()])
-        v.field("find", "Search  Ctrl+F", t.needle, ui.FieldSpec { w: px(if on { 172.0 } else { 196.0 }), h: px(32.0), style: field }) { move s => Msg.Needle { text: move s } }
+        v.field("find", localized(a.russian, "Search  Ctrl+F"), t.needle, ui.FieldSpec { w: px(if on { 172.0 } else { 196.0 }), h: px(32.0), style: field }) { move s => Msg.Needle { text: move s } }
         v.on_key(.Enter, ui.Mods {}, .FocusList)
         v.on_key(.Down, ui.Mods {}, .FocusList)
         v.on_key(.Escape, ui.Mods {}, .Do(.Escape))
@@ -263,7 +263,7 @@ priv fn tab_strip(mut v: ui.View<Msg>, a: App, p: u64) {
                 v.rect("mark", ui.Box { style: mark, h: px(2.0) })
                 v.row("in", ui.Box { h: .Fill, align: .Center, gap: 7.0, pad: ui.Insets { left: 10.0, right: 6.0 } }) { mut v =>
                     v.image("i", ui.Size { w: 16.0, h: 16.0 }, a.icons[if is_root(t.path) { 1u64 } else { 0u64 }])
-                    let name = if t.searching() { "Search: ${t.needle}" } else { base_name(t.path) }
+                    let name = if t.searching() { if a.russian { "Поиск: ${t.needle}" } else { "Search: ${t.needle}" } } else { base_name(t.path) }
                     line(mut v, "n", name, std.num.max(w - 40.0 - (if close { 22.0 } else { 0.0 }), 8.0), if on { c.text } else { c.muted }, face(12.5, on))
                     if close { v.image("x", ui.Size { w: 12.0, h: 12.0 }, a.glyphs[Glyph.Close.index()]) }
                 }
@@ -279,10 +279,10 @@ priv fn header(mut v: ui.View<Msg>, a: App, p: u64, width: f32) {
     let (m, k, s) = column_widths(width)
     let style = v.style(ui.Style { bg: .Some(paper(a)) })
     v.row("head", ui.Box { style, h: px(HEAD_H), align: .Center, pad: ui.Insets { left: 40.0, right: 16.0 } }) { mut v =>
-        head_cell(mut v, c, t.sort, "Name", .Name, std.num.max(width - m - k - s - 60.0, 40.0), p)
-        if m > 0.0 { head_cell(mut v, c, t.sort, "Modified", .Modified, m, p) }
-        if k > 0.0 { if t.searching() { line(mut v, "in", "In folder", k, c.muted, face(12.0, true)) } else { head_cell(mut v, c, t.sort, "Type", .Type, k, p) } }
-        head_cell(mut v, c, t.sort, "Size", .Size, s, p)
+        head_cell(mut v, c, t.sort, localized(a.russian, "Name"), .Name, std.num.max(width - m - k - s - 60.0, 40.0), p)
+        if m > 0.0 { head_cell(mut v, c, t.sort, localized(a.russian, "Modified"), .Modified, m, p) }
+        if k > 0.0 { if t.searching() { line(mut v, "in", localized(a.russian, "In folder"), k, c.muted, face(12.0, true)) } else { head_cell(mut v, c, t.sort, localized(a.russian, "Type"), .Type, k, p) } }
+        head_cell(mut v, c, t.sort, localized(a.russian, "Size"), .Size, s, p)
     }
 }
 
@@ -371,7 +371,7 @@ priv fn listing(mut v: ui.View<Msg>, a: App, p: u64) needs { std.sys.Clock } {
     let over = a.target.spot == Spot.Blank { pane: p }
     let style = v.style(ui.Style { bg: .Some(ui.Color.clear()), clip_children: true, border_w: if over { 2.0 } else { 0.0 }, border: .Some(rgb(c.accent)) })
     v.stack("list", ui.Box { style, h: px(r.h) }) { mut v =>
-        if t.shown.is_empty() { empty_note(mut v, c, t) }
+        if t.shown.is_empty() { empty_note(mut v, a, c, t) }
         v.list("rows", ui.Box { w: .Fill, h: .Fill }, ui.ListAt { first, end, anchor: first, top: first.to_f32() * h - t.scroll, sticky: .None, count }) { mut v =>
             for row in first..end {
                 if !t.grid {
@@ -397,8 +397,8 @@ priv fn listing(mut v: ui.View<Msg>, a: App, p: u64) needs { std.sys.Clock } {
     }
 }
 
-priv fn empty_note(mut v: ui.View<Msg>, c: Palette, t: Tab) {
-    let text = if t.loading { "Loading..." } else if t.error != 0 { error_text(t.error) } else if t.finding { "Searching below this folder..." } else if t.searching() { "Nothing matches \"${t.needle}\"" } else { "This folder is empty" }
+priv fn empty_note(mut v: ui.View<Msg>, a: App, c: Palette, t: Tab) {
+    let text = if t.loading { localized(a.russian, "Loading...") } else if t.error != 0 { localized(a.russian, error_text(t.error)) } else if t.finding { localized(a.russian, "Searching below this folder...") } else if t.searching() { if a.russian { "По запросу «${t.needle}» ничего не найдено" } else { "Nothing matches \"${t.needle}\"" } } else { localized(a.russian, "This folder is empty") }
     let style = ink(mut v, c.muted, face(14.0, false))
     v.col("empty", ui.Box { w: .Fill, h: .Fill, align: .Center, pad: ui.Insets { top: 60.0 } }) { mut v => v.text("t", text, style) }
 }
@@ -406,7 +406,7 @@ priv fn empty_note(mut v: ui.View<Msg>, c: Palette, t: Tab) {
 priv fn footer(mut v: ui.View<Msg>, a: App, p: u64, width: f32) {
     let c = a.palette()
     let t = a.tab(p)
-    let text = plural(t.shown.len(), "item", "items")
+    let text = item_count(a.russian, t.shown.len())
     // A search can hide selected files, and those are left alone, so they do not count.
     let (picked, bytes, files): (u64, u64, bool) = (0, 0, false)
     for i in t.shown { if t.picked.contains(t.entries[i].path) {
@@ -417,10 +417,10 @@ priv fn footer(mut v: ui.View<Msg>, a: App, p: u64, width: f32) {
         }
     } }
     if picked > 0 {
-        text = "$text, $picked selected"
+        text = if a.russian { "$text, выбрано: $picked" } else { "$text, $picked selected" }
         if files { text = "$text (${size_text(bytes)})" }
     }
-    if t.finding { text = "$text, searching subfolders..." } else if t.capped { text = "$text. Showing the first $MAX_HITS matches" }
+    if t.finding { text = if a.russian { "$text, поиск во вложенных папках…" } else { "$text, searching subfolders..." } } else if t.capped { text = if a.russian { "$text. Показаны первые $MAX_HITS результатов" } else { "$text. Showing the first $MAX_HITS matches" } }
     let style = v.style(ui.Style { bg: .Some(sheer(a, c.surface)) })
     v.row("foot",ui.Box { style, h: px(FOOT_H), align: .Center, pad: ui.Insets.xy(14.0, 0.0) }) { mut v => line(mut v, "t", text, width - 30.0, c.muted, face(12.0, false)) }
 }
@@ -449,7 +449,7 @@ priv fn pick_bar(mut v: ui.View<Msg>, a: App) {
     let name_w = a.w - 28.0 - (if kinds > 0.0 { kinds + 8.0 } else { 0.0 })
     v.col("pick", ui.Box { style, h: px(PICK_H), gap: 8.0, pad: ui.Insets.xy(14.0, 11.0) }) { mut v =>
         v.row("top", ui.Box { h: px(34.0), align: .Center, gap: 8.0 }) { mut v =>
-            v.text_field("name", if k.folders { "Folder path" } else if k.save { "File name or path" } else { "File name, path or image link" }, k.field, ui.FieldSpec { w: px(name_w), h: px(34.0), style: field }) { move ch => Msg.PickText { change: move ch } }
+            v.text_field("name", if k.folders { localized(a.russian, "Folder path") } else if k.save { localized(a.russian, "File name or path") } else { localized(a.russian, "File name, path or image link") }, k.field, ui.FieldSpec { w: px(name_w), h: px(34.0), style: field }) { move ch => Msg.PickText { change: move ch } }
             v.on_key(.Enter, ui.Mods {}, .Do(.Open))
             v.on_key(.Escape, ui.Mods {}, .Do(.Escape))
             v.on_key(.Char { ch: 'v' }, ui.Mods { cmd: true }, .Do(.Paste))
@@ -462,14 +462,14 @@ priv fn pick_bar(mut v: ui.View<Msg>, a: App) {
             }
         }
         v.row("low", ui.Box { h: px(34.0), align: .Center, gap: 8.0 }) { mut v =>
-            if !k.folders && !k.save { push_button(mut v, c, "snip", "Screenshot", false, .Do(.PickSnip)) }
-            push_button(mut v, c, "windows", "Windows dialog", false, .Do(.PickWindows))
+            if !k.folders && !k.save { push_button(mut v, c, "snip", localized(a.russian, "Screenshot"), false, .Do(.PickSnip)) }
+            push_button(mut v, c, "windows", localized(a.russian, "Windows dialog"), false, .Do(.PickWindows))
             v.row("hint", ui.Box { w: .Fill, h: .Fill, align: .Center, pad: ui.Insets.xy(4.0, 0.0) }) { mut v =>
                 let hint = if busy { k.busy.clone() } else if k.folders || k.save { "" } else { "Ctrl+V pastes a picture" }
                 line(mut v, "t", hint, 210.0, c.muted, face(12.5, false))
             }
-            push_button(mut v, c, "no", "Cancel", false, .Do(.PickCancel))
-            push_button(mut v, c, "yes", k.ok, true, .Do(.Open))
+            push_button(mut v, c, "no", localized(a.russian, "Cancel"), false, .Do(.PickCancel))
+            push_button(mut v, c, "yes", localized(a.russian, k.ok), true, .Do(.Open))
         }
     }
 }
@@ -490,7 +490,7 @@ priv fn rename_field(mut v: ui.View<Msg>, a: App) {
     // The field is a direct child of the root so that focus can find it; margins place it.
     let hold = v.style(ui.Style { blocks_input: false })
     v.col("rename", ui.Box { style: hold, w: .Fill, h: .Fill, pad: ui.Insets { left: l.x + x, top: l.y + y } }) { mut v =>
-        v.text_field("field", "New name", r.field, ui.FieldSpec { w: px(w), h: px(28.0), style }) { move ch => Msg.RenameText { change: move ch } }
+        v.text_field("field", localized(a.russian, "New name"), r.field, ui.FieldSpec { w: px(w), h: px(28.0), style }) { move ch => Msg.RenameText { change: move ch } }
         v.on_key(.Enter, ui.Mods {}, .RenameGo)
         v.on_key(.Escape, ui.Mods {}, .Do(.Escape))
     }
@@ -519,8 +519,8 @@ priv fn preview(mut v: ui.View<Msg>, a: App) {
 priv fn drag_badge(mut v: ui.View<Msg>, a: App) {
     let c = a.palette()
     let .Files { paths, x, y } = a.drag else { return }
-    let what = if paths.len() == 1 { base_name(paths[0]) } else { plural(paths.len(), "item", "items") }
-    let text = if a.target.dest.is_empty() { what } else { "${if moves_by_default(paths, a.target.dest) { "Move" } else { "Copy" }} $what to ${base_name(a.target.dest)}" }
+    let what = if paths.len() == 1 { base_name(paths[0]) } else { item_count(a.russian, paths.len()) }
+    let text = if a.target.dest.is_empty() { what } else if a.russian { "${if moves_by_default(paths, a.target.dest) { "Переместить" } else { "Копировать" }} $what в ${base_name(a.target.dest)}" } else { "${if moves_by_default(paths, a.target.dest) { "Move" } else { "Copy" }} $what to ${base_name(a.target.dest)}" }
     let hold = v.style(ui.Style { overlay: true, blocks_input: false })
     let card = v.style(ui.Style { bg: .Some(rgb(c.raised)), border_w: 1.0, border: .Some(rgb(c.accent)), radius: 7.0, color: .Some(rgb(c.text)), font: face(12.5, false), pad: ui.Insets.xy(10.0, 7.0) })
     let short = elide(mut v, text, face(12.5, false), 320.0)
@@ -575,48 +575,48 @@ priv fn dialog(mut v: ui.View<Msg>, a: App) {
         v.col("card", ui.Box { style: card, w: px(530.0), h: .Hug, gap: 6.0, pad: ui.Insets.all(22.0) }) { mut v =>
             match a.ask {
                 .Clash { dest, count, .. } => {
-                    v.text("t", if count == 1 { "That name is already taken" } else { "$count names are already taken" }, title)
-                    v.text("b", "${base_name(dest)} already has ${if count == 1 { "an item" } else { "items" }} with the same name. Replaced files go to the ${bin_name()}.", text)
+                    v.text("t", if count == 1 { localized(a.russian, "That name is already taken") } else { if a.russian { "Занято имён: $count" } else { "$count names are already taken" } }, title)
+                    v.text("b", if a.russian { "В папке ${base_name(dest)} уже есть такие имена. Заменённые файлы попадут в корзину." } else { "${base_name(dest)} already has ${if count == 1 { "an item" } else { "items" }} with the same name. Replaced files go to the ${bin_name()}." }, text)
                     v.spacer("s", px(1.0), px(6.0))
                     v.row("go", ui.Box { gap: 8.0 }) { mut v =>
-                        push_button(mut v, c, "keep", "Keep both", true, .Answer { clash: .KeepBoth })
-                        push_button(mut v, c, "replace", "Replace", false, .Answer { clash: .Replace })
-                        push_button(mut v, c, "skip", "Skip", false, .Answer { clash: .Skip })
-                        push_button(mut v, c, "no", "Cancel", false, .Do(.Escape))
+                        push_button(mut v, c, "keep", localized(a.russian, "Keep both"), true, .Answer { clash: .KeepBoth })
+                        push_button(mut v, c, "replace", localized(a.russian, "Replace"), false, .Answer { clash: .Replace })
+                        push_button(mut v, c, "skip", localized(a.russian, "Skip"), false, .Answer { clash: .Skip })
+                        push_button(mut v, c, "no", localized(a.russian, "Cancel"), false, .Do(.Escape))
                     }
                 }
                 .Erase { paths } => {
-                    let what = if paths.len() == 1 { base_name(paths[0]) } else { plural(paths.len(), "item", "items") }
-                    v.text("t", "Delete permanently?", title)
-                    v.text("b", "$what will not go to the ${bin_name()}. This can't be undone.", text)
+                    let what = if paths.len() == 1 { base_name(paths[0]) } else { item_count(a.russian, paths.len()) }
+                    v.text("t", localized(a.russian, "Delete permanently?"), title)
+                    v.text("b", if a.russian { "Будет удалено без помещения в корзину: $what. Действие необратимо." } else { "$what will not go to the ${bin_name()}. This can't be undone." }, text)
                     v.spacer("s", px(1.0), px(6.0))
                     v.row("go", ui.Box { gap: 8.0 }) { mut v =>
-                        push_button(mut v, c, "yes", "Delete permanently", true, .EraseYes)
-                        push_button(mut v, c, "no", "Cancel", false, .Do(.Escape))
+                        push_button(mut v, c, "yes", localized(a.russian, "Delete permanently"), true, .EraseYes)
+                        push_button(mut v, c, "no", localized(a.russian, "Cancel"), false, .Do(.Escape))
                     }
                 }
                 .Over { path } => {
-                    v.text("t", "Replace ${base_name(path)}?", title)
-                    v.text("b", "A file with that name is already in this folder. Saving writes over it.", text)
+                    v.text("t", if a.russian { "Заменить ${base_name(path)}?" } else { "Replace ${base_name(path)}?" }, title)
+                    v.text("b", localized(a.russian, "A file with that name is already in this folder. Saving writes over it."), text)
                     v.spacer("s", px(1.0), px(6.0))
                     v.row("go", ui.Box { gap: 8.0 }) { mut v =>
-                        push_button(mut v, c, "yes", "Replace", true, .OverYes)
-                        push_button(mut v, c, "no", "Cancel", false, .Do(.Escape))
+                        push_button(mut v, c, "yes", localized(a.russian, "Replace"), true, .OverYes)
+                        push_button(mut v, c, "no", localized(a.russian, "Cancel"), false, .Do(.Escape))
                     }
                 }
                 .Extract { archive, members, field } => {
-                    let what = if members.is_empty() { "all of ${base_name(archive)}" } else { "${plural(members.len(), "item", "items")} from ${base_name(archive)}" }
-                    v.text("t", "Extract $what", title)
-                    v.text("b", "Into this folder:", text)
+                    let what = if members.is_empty() { if a.russian { "всё из ${base_name(archive)}" } else { "all of ${base_name(archive)}" } } else { "${item_count(a.russian, members.len())} ${if a.russian { "из" } else { "from" }} ${base_name(archive)}" }
+                    v.text("t", if a.russian { "Извлечь: $what" } else { "Extract $what" }, title)
+                    v.text("b", localized(a.russian, "Into this folder:"), text)
                     let style = v.style(ui.Style { bg: .Some(rgb(c.bg)), color: .Some(rgb(c.text)), border_w: 1.0, border: .Some(rgb(c.accent)), radius: 7.0, pad: ui.Insets.xy(10.0, 7.0), font: face(13.5, false) })
-                    v.text_field("dest", "Destination folder", field.clone(), ui.FieldSpec { w: px(486.0), h: px(34.0), style }) { move ch => Msg.ExtractText { change: move ch } }
+                    v.text_field("dest", localized(a.russian, "Destination folder"), field.clone(), ui.FieldSpec { w: px(486.0), h: px(34.0), style }) { move ch => Msg.ExtractText { change: move ch } }
                     v.on_key(.Enter, ui.Mods {}, .ExtractGo)
                     v.on_key(.Escape, ui.Mods {}, .Do(.Escape))
-                    v.text("w", "Nothing is replaced: if a file with the same name is already there, the extraction stops.", text)
+                    v.text("w", localized(a.russian, "Nothing is replaced: if a file with the same name is already there, the extraction stops."), text)
                     v.spacer("s", px(1.0), px(6.0))
                     v.row("go", ui.Box { gap: 8.0 }) { mut v =>
-                        push_button(mut v, c, "yes", "Extract", true, .ExtractGo)
-                        push_button(mut v, c, "no", "Cancel", false, .Do(.Escape))
+                        push_button(mut v, c, "yes", localized(a.russian, "Extract"), true, .ExtractGo)
+                        push_button(mut v, c, "no", localized(a.russian, "Cancel"), false, .Do(.Escape))
                     }
                 }
                 .Settings => settings(mut v, a)
@@ -635,8 +635,8 @@ priv fn setting(mut v: ui.View<Msg>, c: Palette, key: str, label: str, controls:
     }
 }
 
-priv fn switch(mut v: ui.View<Msg>, c: Palette, on: bool, cmd: Cmd) {
-    push_button(mut v, c, "switch", if on { "On" } else { "Off" }, on, .Do(cmd))
+priv fn switch(mut v: ui.View<Msg>, a: App, c: Palette, on: bool, cmd: Cmd) {
+    push_button(mut v, c, "switch", if on { localized(a.russian, "On") } else { localized(a.russian, "Off") }, on, .Do(cmd))
     v.describe_switch(on)
 }
 
@@ -674,7 +674,7 @@ priv fn swatches(mut v: ui.View<Msg>, a: App, part: Part) {
         .Icons => a.icon_color
     }
     if !(part is .Accent) {
-        push_button(mut v, c, "auto", "Auto", chosen.is_none(), .Tint { part, color: .None })
+        push_button(mut v, c, "auto", localized(a.russian, "Auto"), chosen.is_none(), .Tint { part, color: .None })
         v.describe_radio(chosen.is_none())
     }
     for i in 0..accents() {
@@ -710,7 +710,7 @@ priv fn settings_tab(mut v: ui.View<Msg>, a: App, i: u64) {
     })
     let mark = fill(mut v, if on { c.accent } else { c.line }, 0.0)
     v.col("p$i", ui.Box { w: px(TAB_NAME_W), gap: 3.0 }) { mut v =>
-        v.button_box("name", t.name(), px(TAB_NAME_W), px(32.0), style, .ShowSettings { tab: t })
+        v.button_box("name", localized(a.russian, t.name()), px(TAB_NAME_W), px(32.0), style, .ShowSettings { tab: t })
         v.describe_radio(on)
         v.rect("mark", ui.Box { style: mark, w: px(TAB_NAME_W), h: px(2.0) })
     }
@@ -718,97 +718,100 @@ priv fn settings_tab(mut v: ui.View<Msg>, a: App, i: u64) {
 
 priv fn appearance_settings(mut v: ui.View<Msg>, a: App) {
     let c = a.palette()
-    setting(mut v, c, "theme", "Theme") { mut v =>
+    setting(mut v, c, "language", if a.russian { "Язык" } else { "Language" }) { mut v =>
+        push_button(mut v, c, "toggle", if a.russian { "English" } else { "Русский" }, false, .Do(.Language))
+    }
+    setting(mut v, c, "theme", localized(a.russian, "Theme")) { mut v =>
         for i in 0..themes() {
             let t = theme_at(i)
-            push_button(mut v, c, "t$i", t.name(), t == a.theme, .Paint { theme: t })
+            push_button(mut v, c, "t$i", localized(a.russian, t.name()), t == a.theme, .Paint { theme: t })
             v.describe_radio(t == a.theme)
         }
     }
-    setting(mut v, c, "accent", "Accent color") { mut v => swatches(mut v, a, .Accent) }
-    setting(mut v, c, "ground", "Background color") { mut v => swatches(mut v, a, .Background) }
-    setting(mut v, c, "icons", "Icon color") { mut v => swatches(mut v, a, .Icons) }
+    setting(mut v, c, "accent", localized(a.russian, "Accent color")) { mut v => swatches(mut v, a, .Accent) }
+    setting(mut v, c, "ground", localized(a.russian, "Background color")) { mut v => swatches(mut v, a, .Background) }
+    setting(mut v, c, "icons", localized(a.russian, "Icon color")) { mut v => swatches(mut v, a, .Icons) }
     // Only Windows can fade the window or show what is behind it.
     if !std.os.windows() { return }
-    setting(mut v, c, "solid", "Window opacity") { mut v => opacity_slider(mut v, c, "window", a.window_opacity, WINDOW_OPACITY_MIN, true) }
-    setting(mut v, c, "sheer", "Background opacity") { mut v => opacity_slider(mut v, c, "bg", a.bg_opacity, BG_OPACITY_MIN, false) }
+    setting(mut v, c, "solid", localized(a.russian, "Window opacity")) { mut v => opacity_slider(mut v, c, "window", a.window_opacity, WINDOW_OPACITY_MIN, true) }
+    setting(mut v, c, "sheer", localized(a.russian, "Background opacity")) { mut v => opacity_slider(mut v, c, "bg", a.bg_opacity, BG_OPACITY_MIN, false) }
 }
 
 priv fn background_settings(mut v: ui.View<Msg>, a: App) {
     let c = a.palette()
-    setting(mut v, c, "back", "Background image") { mut v => switch(mut v, c, a.backdrop.on, .Backdrop) }
+    setting(mut v, c, "back", localized(a.russian, "Background image")) { mut v => switch(mut v, a, c, a.backdrop.on, .Backdrop) }
     if !a.backdrop.on { return }
     let own = !a.backdrop.path.is_empty()
-    let name = if !own { "Dithered blood drop" } else if a.backdrop.failed { "${base_name(a.backdrop.path)} can't be opened" } else { base_name(a.backdrop.path) }
+    let name = if !own { localized(a.russian, "Dithered blood drop") } else if a.backdrop.failed && a.russian { "Не удалось открыть ${base_name(a.backdrop.path)}" } else if a.backdrop.failed { "${base_name(a.backdrop.path)} can't be opened" } else { base_name(a.backdrop.path) }
     setting(mut v, c, "pick", name) { mut v =>
-        push_button(mut v, c, "choose", "Choose image...", false, .Do(.PickBackdrop))
-        if own { push_button(mut v, c, "drop", "Use the drop", false, .Do(.DropBackdrop)) }
+        push_button(mut v, c, "choose", localized(a.russian, "Choose image..."), false, .Do(.PickBackdrop))
+        if own { push_button(mut v, c, "drop", localized(a.russian, "Use the drop"), false, .Do(.DropBackdrop)) }
     }
     // Only the drop can flow: it also stands in for a picture that can't be opened.
     if !own || a.backdrop.failed {
-        setting(mut v, c, "flow", "Animate the drop") { mut v => switch(mut v, c, a.backdrop.animate, .Animate) }
+        setting(mut v, c, "flow", localized(a.russian, "Animate the drop")) { mut v => switch(mut v, a, c, a.backdrop.animate, .Animate) }
     }
 }
 
 priv fn file_settings(mut v: ui.View<Msg>, a: App) {
     let c = a.palette()
-    setting(mut v, c, "looks", "Preview images on hover") { mut v => switch(mut v, c, a.previews, .Previews) }
-    setting(mut v, c, "hidden", "Show hidden files") { mut v => switch(mut v, c, a.hidden, .Hidden) }
+    setting(mut v, c, "looks", localized(a.russian, "Preview images on hover")) { mut v => switch(mut v, a, c, a.previews, .Previews) }
+    setting(mut v, c, "hidden", localized(a.russian, "Show hidden files")) { mut v => switch(mut v, a, c, a.hidden, .Hidden) }
     // On Linux `omavein` is made the default by tools/install.sh.
     if !std.os.windows() { return }
     let manager = (a.defaults & DEFAULT_FOLDERS) != 0
-    setting(mut v, c, "manager", "Default file manager") { mut v =>
-        push_button(mut v, c, "make", if manager { "Remove" } else { "Make default" }, !manager, .Do(.DefaultManager))
+    setting(mut v, c, "manager", localized(a.russian, "Default file manager")) { mut v =>
+        push_button(mut v, c, "make", if manager { localized(a.russian, "Remove") } else { localized(a.russian, "Make default") }, !manager, .Do(.DefaultManager))
         line(mut v, "n", "Folders, dialogs and `vein`", 240.0, c.muted, face(12.5, false))
     }
-    setting(mut v, c, "folders", "Default for folders") { mut v =>
-        switch(mut v, c, (a.defaults & DEFAULT_FOLDERS) != 0, .DefaultFolders)
-        line(mut v, "n", "Folders, drives and Win+E", 240.0, c.muted, face(12.5, false))
+    setting(mut v, c, "folders", localized(a.russian, "Default for folders")) { mut v =>
+        switch(mut v, a, c, (a.defaults & DEFAULT_FOLDERS) != 0, .DefaultFolders)
+        line(mut v, "n", localized(a.russian, "Folders, drives and Win+E"), 240.0, c.muted, face(12.5, false))
     }
-    setting(mut v, c, "dialogs", "Use for file dialogs") { mut v =>
-        switch(mut v, c, (a.defaults & DEFAULT_DIALOGS) != 0, .DefaultDialogs)
-        line(mut v, "n", "When a program opens or saves", 240.0, c.muted, face(12.5, false))
+    setting(mut v, c, "dialogs", localized(a.russian, "Use for file dialogs")) { mut v =>
+        switch(mut v, a, c, (a.defaults & DEFAULT_DIALOGS) != 0, .DefaultDialogs)
+        line(mut v, "n", localized(a.russian, "When a program opens or saves"), 240.0, c.muted, face(12.5, false))
     }
 }
 
 priv fn about_settings(mut v: ui.View<Msg>, a: App) {
     let c = a.palette()
-    setting(mut v, c, "version", "Version") { mut v => line(mut v, "n", "${app_name()} $VERSION", 240.0, c.text, face(13.5, true)) }
-    setting(mut v, c, "source", "Source code") { mut v => push_button(mut v, c, "github", "Open GitHub", false, .Do(.OpenRepo)) }
-    setting(mut v, c, "update", "Updates") { mut v =>
+    setting(mut v, c, "version", localized(a.russian, "Version")) { mut v => line(mut v, "n", "${app_name()} $VERSION", 240.0, c.text, face(13.5, true)) }
+    setting(mut v, c, "source", localized(a.russian, "Source code")) { mut v => push_button(mut v, c, "github", localized(a.russian, "Open GitHub"), false, .Do(.OpenRepo)) }
+    setting(mut v, c, "update", localized(a.russian, "Updates")) { mut v =>
         match a.update {
-            .Available { .. } if a.can_update => push_button(mut v, c, "install", "Install update", true, .Do(.InstallUpdate))
-            .Available { .. } => push_button(mut v, c, "get", "Open GitHub", true, .Do(.OpenRepo))
-            .Ready { .. } => push_button(mut v, c, "restart", "Restart now", true, .Do(.RestartUpdate))
-            _ => push_button(mut v, c, "check", "Check for updates", false, .Do(.CheckUpdate))
+            .Available { .. } if a.can_update => push_button(mut v, c, "install", localized(a.russian, "Install update"), true, .Do(.InstallUpdate))
+            .Available { .. } => push_button(mut v, c, "get", localized(a.russian, "Open GitHub"), true, .Do(.OpenRepo))
+            .Ready { .. } => push_button(mut v, c, "restart", localized(a.russian, "Restart now"), true, .Do(.RestartUpdate))
+            _ => push_button(mut v, c, "check", localized(a.russian, "Check for updates"), false, .Do(.CheckUpdate))
         }
     }
     let news = match a.update {
         .Unchecked => ""
-        .Checking => "Looking for a newer version..."
-        .Current => "You have the newest version."
-        .Available { version } => "Version $version is out."
-        .Installing { version } => "Downloading version $version..."
-        .Ready { version } => "Version $version is installed. It starts the next time."
+        .Checking => localized(a.russian, "Looking for a newer version...")
+        .Current => localized(a.russian, "You have the newest version.")
+        .Available { version } => if a.russian { "Доступна версия $version." } else { "Version $version is out." }
+        .Installing { version } => if a.russian { "Загрузка версии $version…" } else { "Downloading version $version..." }
+        .Ready { version } => if a.russian { "Версия $version установлена. Перезапустите приложение." } else { "Version $version is installed. It starts the next time." }
         .Failed { error } => error.clone()
     }
     let style = ink(mut v, c.muted, face(12.5, false))
     v.text_box("news", news, px(CARD_TEXT_W), .Fixed { pt: 34.0 }, style)
     if a.can_update {
-        setting(mut v, c, "auto", "Update automatically") { mut v => switch(mut v, c, a.auto_update, .AutoUpdate) }
+        setting(mut v, c, "auto", localized(a.russian, "Update automatically")) { mut v => switch(mut v, a, c, a.auto_update, .AutoUpdate) }
     }
 }
 
 /// What changed in one version, kind by kind.
-priv fn release_notes(mut v: ui.View<Msg>, c: Palette, key: str, r: Release) {
+priv fn release_notes(mut v: ui.View<Msg>, a: App, c: Palette, key: str, r: Release) {
     let head = ink(mut v, c.text, face(14.0, true))
     let kind = ink(mut v, c.accent, face(12.0, true))
     let body = ink(mut v, c.muted, face(12.5, false))
     v.col(key, ui.Box { gap: 4.0, pad: ui.Insets { bottom: 12.0 } }) { mut v =>
         v.text("v", "${r.version}  ·  ${r.date}", head)
-        note_list(mut v, "a", "Added", r.added, kind, body)
-        note_list(mut v, "c", "Changed", r.changed, kind, body)
-        note_list(mut v, "f", "Fixed", r.fixed, kind, body)
+        note_list(mut v, "a", localized(a.russian, "Added"), r.added, kind, body)
+        note_list(mut v, "c", localized(a.russian, "Changed"), r.changed, kind, body)
+        note_list(mut v, "f", localized(a.russian, "Fixed"), r.fixed, kind, body)
     }
 }
 
@@ -822,7 +825,7 @@ priv fn changelog_settings(mut v: ui.View<Msg>, a: App) {
     let c = a.palette()
     v.scroll("log", ui.Box { w: px(CARD_TEXT_W), h: px(PAGE_H) }) { mut v =>
         let all = releases()
-        for i in 0..all.len() { release_notes(mut v, c, "r$i", all[i]) }
+        for i in 0..all.len() { release_notes(mut v, a, c, "r$i", all[i]) }
     }
 }
 
@@ -830,16 +833,16 @@ priv fn changelog_settings(mut v: ui.View<Msg>, a: App) {
 priv fn whats_new(mut v: ui.View<Msg>, a: App) {
     let c = a.palette()
     let title = ink(mut v, c.text, face(17.0, true))
-    v.text("t", "What's new in ${app_name()}", title)
+    v.text("t", if a.russian { "Что нового в ${app_name()}" } else { "What's new in ${app_name()}" }, title)
     v.spacer("s0", px(1.0), px(4.0))
     v.scroll("new", ui.Box { w: px(CARD_TEXT_W), h: px(PAGE_H) }) { mut v =>
         let all = releases()
-        release_notes(mut v, c, "r", all[0])
+        release_notes(mut v, a, c, "r", all[0])
     }
     v.spacer("s1", px(1.0), px(4.0))
     v.row("go", ui.Box { gap: 8.0 }) { mut v =>
-        push_button(mut v, c, "done", "Got it", true, .Do(.Escape))
-        push_button(mut v, c, "all", "All changes", false, .Do(.ShowChangelog))
+        push_button(mut v, c, "done", localized(a.russian, "Got it"), true, .Do(.Escape))
+        push_button(mut v, c, "all", localized(a.russian, "All changes"), false, .Do(.ShowChangelog))
     }
 }
 
@@ -849,7 +852,7 @@ const PAGE_H: f32 = 234.0
 priv fn settings(mut v: ui.View<Msg>, a: App) {
     let c = a.palette()
     let title = ink(mut v, c.text, face(17.0, true))
-    v.text("t", "Settings", title)
+    v.text("t", localized(a.russian, "Settings"), title)
     v.row("tabs", ui.Box { gap: 4.0 }) { mut v =>
         for i in 0..SETTINGS_TABS { settings_tab(mut v, a, i) }
     }
@@ -864,7 +867,7 @@ priv fn settings(mut v: ui.View<Msg>, a: App) {
         }
     }
     v.spacer("s1", px(1.0), px(4.0))
-    push_button(mut v, c, "done", "Done", true, .Do(.Escape))
+    push_button(mut v, c, "done", localized(a.russian, "Done"), true, .Do(.Escape))
 }
 
 /// Progress of the running job, or the last thing that happened.
@@ -887,10 +890,10 @@ priv fn notice(mut v: ui.View<Msg>, a: App) {
                     line(mut v, "t", a.job_label, 290.0, c.text, font)
                     if a.job_total > 0 {
                         v.row("bar", ui.Box { style: track, h: px(4.0) }) { mut v => v.rect("f", ui.Box { style: full, w: px(290.0 * part), h: px(4.0) }) }
-                        line(mut v, "n", "${size_text(a.job_done)} of ${size_text(a.job_total)}", 290.0, c.muted, face(11.5, false))
+                        line(mut v, "n", if a.russian { "${size_text(a.job_done)} из ${size_text(a.job_total)}" } else { "${size_text(a.job_done)} of ${size_text(a.job_total)}" }, 290.0, c.muted, face(11.5, false))
                     }
                 }
-                push_button(mut v, c, "stop", "Stop", false, .Do(.StopJob))
+                push_button(mut v, c, "stop", localized(a.russian, "Stop"), false, .Do(.StopJob))
             }
         }
     }

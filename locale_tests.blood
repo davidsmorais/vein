@@ -1,0 +1,16 @@
+namespace vein.locale_tests
+
+test "switch language and keep unknown labels" {
+    assert vein.localized(false, "Settings") == "Settings"
+    assert vein.localized(true, "Settings") == "Настройки"
+    assert vein.localized(true, "Unlisted") == "Unlisted"
+}
+
+test "Russian item counts" {
+    assert vein.item_count(true, 0) == "0 элементов"
+    assert vein.item_count(true, 11) == "11 элементов"
+    assert vein.item_count(true, 21) == "21 элемент"
+    assert vein.item_count(true, 22) == "22 элемента"
+    assert vein.item_count(true, 114) == "114 элементов"
+    assert vein.item_count(false, 1) == "1 item"
+}

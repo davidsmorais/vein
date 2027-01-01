@@ -286,12 +286,12 @@ priv fn App.pick_save(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
         return
     }
     if text.is_empty() {
-        a.say("Type a name first.", true, mut c)
+        a.say(localized(a.russian, "Type a name first."), true, mut c)
         return
     }
     let paths = named_paths(text, a.tab(a.focus).path)
     if paths.len() != 1 || is_link(text) {
-        a.say("Type one file name", true, mut c)
+        a.say(localized(a.russian, "Type one file name"), true, mut c)
         return
     }
     if (Nat.kind(paths[0]) & 2) != 0 {
@@ -333,11 +333,12 @@ pub fn App.pick_accept(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
     if typed && !text.trim().is_empty() {
         if is_link(text) {
             if folders {
-                a.say("A link can't stand in for a folder", true, mut c)
+                a.say(localized(a.russian, "A link can't stand in for a folder"), true, mut c)
                 return
             }
             let url = text.trim().clone()
-            a.picking() { mut k => k.busy = "Downloading the picture..." }
+            let busy = localized(a.russian, "Downloading the picture...")
+            a.picking() { mut k => k.busy = busy.clone() }
             a.reqs.push(.Fetch { url: move url })
             return
         }
@@ -349,7 +350,7 @@ pub fn App.pick_accept(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
         return
     }
     if paths.len() > 1 && !many {
-        a.say(if folders { "Choose just one folder" } else { "Choose just one file" }, true, mut c)
+        a.say(if folders { localized(a.russian, "Choose just one folder") } else { localized(a.russian, "Choose just one file") }, true, mut c)
         return
     }
     let dirs: u64 = 0
@@ -362,7 +363,7 @@ pub fn App.pick_accept(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
         if (kind & 2) != 0 { dirs += 1 }
     }
     if folders {
-        if dirs == paths.len() { a.pick_end(PICK_DONE, paths) } else { a.say("Choose a folder, not a file", true, mut c) }
+        if dirs == paths.len() { a.pick_end(PICK_DONE, paths) } else { a.say(localized(a.russian, "Choose a folder, not a file"), true, mut c) }
         return
     }
     if dirs == 0 {
@@ -373,7 +374,7 @@ pub fn App.pick_accept(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
             k.typed = false
         }
         a.go(a.focus, paths[0])
-    } else { a.say("Choose files only, without folders", true, mut c) }
+    } else { a.say(localized(a.russian, "Choose files only, without folders"), true, mut c) }
 }
 
 /// Files, a picture or text from the clipboard, whichever it holds.
@@ -396,7 +397,7 @@ priv fn App.pick_paste(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
         // Only the first line can be a path or a link.
         a.pick_insert(text.lines()[0].trim())
         c.focus(focus_pick())
-    } else { a.say("There is nothing on the clipboard to use here", false, mut c) }
+    } else { a.say(localized(a.russian, "There is nothing on the clipboard to use here"), false, mut c) }
 }
 
 /// Asks for a picture of the screen, or the one on the clipboard.
@@ -404,7 +405,8 @@ priv fn App.bring(mut a: App, snip: bool) {
     let idle = if a.pick is .Some(k) { k.busy.is_empty() } else { false }
     if !idle { return }
     a.look.state = .Off
-    a.picking() { mut k => k.busy = if snip { "Taking a screenshot..." } else { "Saving the picture..." } }
+    let busy = if snip { localized(a.russian, "Taking a screenshot...") } else { localized(a.russian, "Saving the picture...") }
+    a.picking() { mut k => k.busy = busy.clone() }
     a.reqs.push(.Shot { snip })
 }
 

@@ -281,7 +281,7 @@ pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Nat } {
                 a.begin_rename(path, mut c)
             }
             if first && error == 0 && !is_archive_path(a.panes[p].tabs[i].path.clone()) { a.visited(a.panes[p].tabs[i].path.clone()) }
-            if first && error != 0 && error != ERR_NOT_FOUND { a.say("Can't open this folder: ${error_text(error)}", true, mut c) }
+            if first && error != 0 && error != ERR_NOT_FOUND { a.say(if a.russian { "Не удалось открыть папку: ${localized(a.russian, error_text(error))}" } else { "Can't open this folder: ${error_text(error)}" }, true, mut c) }
         }
         .Found { tab, seq, entries, done, capped } => {
             let .Some((p, i)) = a.find_tab(tab) else { return }
@@ -323,7 +323,7 @@ pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Nat } {
         .Backdrop { path, image } => {
             if a.backdrop.path != path { return }
             a.backdrop.failed = image.is_none()
-            if a.backdrop.failed { a.say("Can't open the background image ${base_name(path)}", true, mut c) }
+            if a.backdrop.failed { a.say(if a.russian { "Не удалось открыть фон ${base_name(path)}" } else { "Can't open the background image ${base_name(path)}" }, true, mut c) }
             a.backdrop.pixels = move image
         }
         .Unseen { path } => if a.look.path == path { a.look.state = .Off }
@@ -342,12 +342,12 @@ pub fn got(mut a: App, move n: Note, mut c: ui.Cmds<Msg>) needs { Nat } {
                 a.install(move v)
             } else {
                 a.update = .Available { version: latest.clone() }
-                a.say("${app_name()} $latest is out. See Settings, About.", false, mut c)
+                a.say(if a.russian { "Доступна версия $latest. См. «Настройки» → «О программе»." } else { "${app_name()} $latest is out. See Settings, About." }, false, mut c)
             }
         }
         .Installed { version, error } => if error.is_empty() {
             a.update = .Ready { version: version.clone() }
-            a.say("${app_name()} $version is installed. Restart to finish.", false, mut c)
+            a.say(if a.russian { "Версия $version установлена. Перезапустите приложение." } else { "${app_name()} $version is installed. Restart to finish." }, false, mut c)
         } else {
             a.update = .Failed { error: error.clone() }
             a.say(error.clone(), true, mut c)
@@ -428,7 +428,7 @@ priv fn App.finish_rename(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
             a.undo.push(UndoItem { label: "rename", steps: [move step] })
             for p in 0..a.panes.len() { a.reload(p) }
         }
-        .Err(why) => a.say("Couldn't rename: $why", true, mut c)
+        .Err(why) => a.say(if a.russian { "Не удалось переименовать: ${localized(a.russian, why)}" } else { "Couldn't rename: $why" }, true, mut c)
     }
 }
 
@@ -439,7 +439,7 @@ priv fn App.open_row(mut a: App, ix: u64, mut c: ui.Cmds<Msg>) needs { Nat } {
         return
     }
     if is_archive_path(a.tab(a.focus).path.clone()) {
-        a.say("Extract ${a.tab(a.focus).at(ix).name.clone()} first, then it can be opened.", true, mut c)
+        a.say(if a.russian { "Сначала извлеките ${a.tab(a.focus).at(ix).name.clone()} из архива." } else { "Extract ${a.tab(a.focus).at(ix).name.clone()} first, then it can be opened." }, true, mut c)
         return
     }
     if is_archive_name(a.tab(a.focus).at(ix).name.clone()) {
@@ -451,7 +451,7 @@ priv fn App.open_row(mut a: App, ix: u64, mut c: ui.Cmds<Msg>) needs { Nat } {
         return
     }
     let code = Nat.open(path, 0)
-    if code != 0 && code != ERR_CANCELLED { a.say("Couldn't open ${base_name(path)}: ${error_text(code)}", true, mut c) }
+    if code != 0 && code != ERR_CANCELLED { a.say(if a.russian { "Не удалось открыть ${base_name(path)}: ${localized(a.russian, error_text(code))}" } else { "Couldn't open ${base_name(path)}: ${error_text(code)}" }, true, mut c) }
 }
 
 /// What a command acts on: the sidebar item a menu was opened for, or the selection.
@@ -493,7 +493,7 @@ priv fn App.extract_here(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
         }
     }
     if archives.is_empty() {
-        a.say("Select a compressed folder first", true, mut c)
+        a.say(localized(a.russian, "Select a compressed folder first"), true, mut c)
         return
     }
     for file in archives {
@@ -506,7 +506,7 @@ priv fn App.extract_here(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
 priv fn App.extract_to(mut a: App, mut c: ui.Cmds<Msg>) {
     if a.pick.is_some() { return }
     let .Some((file, members, dest)) = a.extract_one() else {
-        a.say("Select one compressed folder first", true, mut c)
+        a.say(localized(a.russian, "Select one compressed folder first"), true, mut c)
         return
     }
     let field = ui.TextField {}
@@ -520,7 +520,7 @@ priv fn App.finish_extract(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
     let .Extract { archive, members, field } = std.mem.replace(mut a.ask, .Nothing) else { return }
     let dest = expand_tilde(tidy_path(field.value.clone()))
     if dest.is_empty() {
-        a.say("Type where the files should go first", true, mut c)
+        a.say(localized(a.russian, "Type where the files should go first"), true, mut c)
         return
     }
     let what = if members.is_empty() { base_name(archive.clone()) } else { plural(members.len(), "item", "items") }
@@ -534,11 +534,11 @@ pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Na
     if is_archive_path(here.clone()) {
         match cmd {
             .Cut | .Copy | .Paste | .CopyPath | .Rename | .Trash | .Erase | .NewFolder | .OpenWith => {
-                a.say("Inside a compressed folder nothing can change. Extract the files first.", true, mut c)
+                a.say(localized(a.russian, "Inside a compressed folder nothing can change. Extract the files first."), true, mut c)
                 return
             }
             .Pin | .Bookmark => {
-                a.say("Folders on disk are bookmarked, not places inside a compressed folder.", true, mut c)
+                a.say(localized(a.russian, "Folders on disk are bookmarked, not places inside a compressed folder."), true, mut c)
                 return
             }
             _ => {}
@@ -555,7 +555,7 @@ pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Na
             } else {
                 let files: Vec<str> = []
                 for i in a.tab(p).shown { if !a.tab(p).entries[i].is_dir() && a.tab(p).picked.contains(a.tab(p).entries[i].path) { files.push(a.tab(p).entries[i].path.clone()) } }
-                if files.len() > 15 { a.say("Select 15 files or fewer to open them together", true, mut c) } else { for f in files { let _ = Nat.open(f, 0) } }
+                if files.len() > 15 { a.say(localized(a.russian, "Select 15 files or fewer to open them together"), true, mut c) } else { for f in files { let _ = Nat.open(f, 0) } }
             }
         }
         .OpenTab => if !about.is_empty() { a.open_tab(p, about) } else {
@@ -573,9 +573,9 @@ pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Na
         .Cut | .Copy => if !picked.is_empty() {
             let cut = cmd is .Cut
             if Nat.clip_set(pack_paths(picked), if cut { 1 } else { 0 }) != 0 {
-                a.say("Couldn't reach the clipboard", true, mut c)
+                a.say(localized(a.russian, "Couldn't reach the clipboard"), true, mut c)
             } else {
-                a.say("${if cut { "Cut" } else { "Copied" }} ${plural(picked.len(), "item", "items")}", false, mut c)
+                a.say(if a.russian { "${if cut { "Вырезано" } else { "Скопировано" }}: ${item_count(true, picked.len())}" } else { "${if cut { "Cut" } else { "Copied" }} ${plural(picked.len(), "item", "items")}" }, false, mut c)
                 a.cut = if cut { move picked } else { [] }
             }
         }
@@ -587,7 +587,7 @@ pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Na
             let paths = unpack_paths(raw, 1)
             let moving = raw[0] != 0
             for q in paths { if is_within(here, q) {
-                a.say("Can't put ${base_name(q)} inside itself", true, mut c)
+                a.say(if a.russian { "Нельзя поместить ${base_name(q)} внутрь себя" } else { "Can't put ${base_name(q)} inside itself" }, true, mut c)
                 return
             } }
             if moving {
@@ -597,7 +597,7 @@ pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Na
             a.transfer(paths, here, moving, mut c)
         }
         .CopyPath => a.clip_text = .Some(if !about.is_empty() { about.clone() } else if picked.is_empty() { here } else { std.text.join(picked, if std.os.windows() { "\r\n" } else { "\n" }) })
-        .Rename => if picked.len() == 1 { a.begin_rename(picked[0], mut c) } else if picked.len() > 1 { a.say("Select one item to rename", true, mut c) }
+        .Rename => if picked.len() == 1 { a.begin_rename(picked[0], mut c) } else if picked.len() > 1 { a.say(localized(a.russian, "Select one item to rename"), true, mut c) }
         .Trash => if !picked.is_empty() {
             let label = "Moving ${plural(picked.len(), "item", "items")} to the ${bin_name()}"
             a.run(.Trash { paths: move picked }, label, mut c)
@@ -610,7 +610,7 @@ pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Na
                 a.rename_after = path.clone()
                 a.reload(p)
             }
-            .Err(why) => a.say("Couldn't create a folder: $why", true, mut c)
+            .Err(why) => a.say(if a.russian { "Не удалось создать папку: ${localized(a.russian, why)}" } else { "Couldn't create a folder: $why" }, true, mut c)
         }
         .SelectAll => {
             let at = a.panes[p].active
@@ -625,7 +625,7 @@ pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Na
         }
         .Undo => match (try a.undo.pop()).ok() {
             .Some(u) => a.run(.Undo { label: u.label.clone(), steps: u.steps.clone() }, "Undoing ${u.label}", mut c)
-            .None => a.say("Nothing to undo", false, mut c)
+            .None => a.say(localized(a.russian, "Nothing to undo"), false, mut c)
         }
         .Pin => {
             let pins: Vec<str> = if !about.is_empty() { [about.clone()] } else { [] }
@@ -660,8 +660,12 @@ pub fn App.act(mut a: App, cmd: Cmd, about: str, mut c: ui.Cmds<Msg>) needs { Na
             let v = version.clone()
             a.install(move v)
         }
-        .RestartUpdate => if a.jobs > 0 { a.say("Wait for the files to finish first", true, mut c) } else if Nat.update_restart() != 0 {
-            a.say("Couldn't restart. The update is used the next time you open VeinExplorer.", true, mut c)
+        .RestartUpdate => if a.jobs > 0 { a.say(localized(a.russian, "Wait for the files to finish first"), true, mut c) } else if Nat.update_restart() != 0 {
+            a.say(if a.russian { "Не удалось выполнить перезапуск. Обновление вступит в силу при следующем запуске." } else { "Couldn't restart. The update is used the next time you open VeinExplorer." }, true, mut c)
+        }
+        .Language => {
+            a.russian = !a.russian
+            a.dirty = true
         }
         .AutoUpdate => {
             a.auto_update = !a.auto_update
@@ -758,10 +762,10 @@ priv fn App.make_default_manager(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } 
         if err == 0 { err = e }
     }
     a.defaults = Nat.default_state()
-    if err == ERR_NOT_SUPPORTED { a.say("This build has no file dialog in it. Build it with tools/build.ps1.", true, mut c) }
-    else if err != 0 { a.say("Couldn't change the default: ${error_text(err)}", true, mut c) }
-    else if on { a.say("VeinExplorer is now your default file manager. Open a new terminal to use `vein .` there.", false, mut c) }
-    else { a.say("Windows Explorer is the default file manager again.", false, mut c) }
+    if err == ERR_NOT_SUPPORTED { a.say(if a.russian { "Файловые диалоги недоступны. Соберите приложение через tools/build.ps1." } else { "This build has no file dialog in it. Build it with tools/build.ps1." }, true, mut c) }
+    else if err != 0 { a.say(if a.russian { "Не удалось изменить настройки: ${localized(a.russian, error_text(err))}" } else { "Couldn't change the default: ${error_text(err)}" }, true, mut c) }
+    else if on { a.say(if a.russian { "VeinExplorer назначен файловым менеджером по умолчанию. Откройте новый терминал для команды vein ." } else { "VeinExplorer is now your default file manager. Open a new terminal to use `vein .` there." }, false, mut c) }
+    else { a.say(if a.russian { "Проводник Windows снова используется по умолчанию." } else { "Windows Explorer is the default file manager again." }, false, mut c) }
 }
 
 /// Flips one of the `DEFAULT_` switches.
@@ -769,7 +773,7 @@ priv fn App.make_default(mut a: App, which: u32, mut c: ui.Cmds<Msg>) needs { Na
     let on = (a.defaults & which) == 0
     let err = Nat.default_set(which, if on { 1 } else { 0 })
     a.defaults = Nat.default_state()
-    if err == ERR_NOT_SUPPORTED { a.say("This build has no file dialog in it. Build it with tools/build.ps1.", true, mut c) } else if err != 0 { a.say("Couldn't change the default: ${error_text(err)}", true, mut c) }
+    if err == ERR_NOT_SUPPORTED { a.say(if a.russian { "Файловые диалоги недоступны. Соберите приложение через tools/build.ps1." } else { "This build has no file dialog in it. Build it with tools/build.ps1." }, true, mut c) } else if err != 0 { a.say(if a.russian { "Не удалось изменить настройки: ${localized(a.russian, error_text(err))}" } else { "Couldn't change the default: ${error_text(err)}" }, true, mut c) }
 }
 
 pub fn App.is_pinned(a: App, path: str) -> bool {
@@ -836,7 +840,7 @@ priv fn App.take_inbox(mut a: App, mut c: ui.Cmds<Msg>) needs { Nat } {
         } else if is_archive_path(path.clone()) {
             a.open_tab(a.focus, path)
         } else if (Nat.kind(path) & 2) == 0 {
-            a.say("Can't open ${base_name(path)}: it is not there any more.", true, mut c)
+            a.say(if a.russian { "Объект ${base_name(path)} больше не существует." } else { "Can't open ${base_name(path)}: it is not there any more." }, true, mut c)
         } else if !same_path(a.tab(a.focus).path, path) { a.open_tab(a.focus, path) }
     }
 }
@@ -885,14 +889,14 @@ pub fn App.search(mut a: App, text: str, mut c: ui.Cmds<Msg>) {
 priv fn menu_for(a: App, spot: Spot) -> (Vec<MenuItem>, str) {
     if spot is .Side { ix } {
         let row = a.side_rows()[ix]
-        let last: MenuItem = if row.pinned { .Do { label: "Unpin from Favourites", keys: "", cmd: .Unpin, on: true } } else { .Do { label: "Pin to Favourites", keys: "", cmd: .Pin, on: !a.is_pinned(row.path) } }
+        let last: MenuItem = if row.pinned { .Do { label: localized(a.russian, "Unpin from Favourites"), keys: "", cmd: .Unpin, on: true } } else { .Do { label: localized(a.russian, "Pin to Favourites"), keys: "", cmd: .Pin, on: !a.is_pinned(row.path) } }
         return ([
-            .Do { label: "Open", keys: "", cmd: .Open, on: true },
-            .Do { label: "Open in new tab", keys: "", cmd: .OpenTab, on: true },
+            .Do { label: localized(a.russian, "Open"), keys: "", cmd: .Open, on: true },
+            .Do { label: localized(a.russian, "Open in new tab"), keys: "", cmd: .OpenTab, on: true },
             .Line,
             move last,
-            .Do { label: "Copy as path", keys: "", cmd: .CopyPath, on: true },
-            .Do { label: "Properties", keys: "", cmd: .Props, on: true },
+            .Do { label: localized(a.russian, "Copy as path"), keys: "", cmd: .CopyPath, on: true },
+            .Do { label: localized(a.russian, "Properties"), keys: "", cmd: .Props, on: true },
         ], row.path.clone())
     }
     let t = a.tab(a.focus)
@@ -900,59 +904,59 @@ priv fn menu_for(a: App, spot: Spot) -> (Vec<MenuItem>, str) {
         if spot is .Row { ix, .. } {
             let virt = t.at(ix).is_dir()
             let items: Vec<MenuItem> = []
-            if virt { items.push(.Do { label: "Open", keys: "Enter", cmd: .Open, on: true }) }
-            items.push(.Do { label: "Extract here", keys: "", cmd: .ExtractHere, on: true })
-            items.push(.Do { label: "Extract to...", keys: "", cmd: .ExtractTo, on: true })
+            if virt { items.push(.Do { label: localized(a.russian, "Open"), keys: "Enter", cmd: .Open, on: true }) }
+            items.push(.Do { label: localized(a.russian, "Extract here"), keys: "", cmd: .ExtractHere, on: true })
+            items.push(.Do { label: localized(a.russian, "Extract to..."), keys: "", cmd: .ExtractTo, on: true })
             items.push(.Line)
-            items.push(.Do { label: "Properties", keys: "Alt+Enter", cmd: .Props, on: true })
+            items.push(.Do { label: localized(a.russian, "Properties"), keys: "Alt+Enter", cmd: .Props, on: true })
             return (move items, "")
         }
         return ([
-            .Do { label: "Extract all here", keys: "", cmd: .ExtractHere, on: true },
-            .Do { label: "Extract all to...", keys: "", cmd: .ExtractTo, on: true },
+            .Do { label: localized(a.russian, "Extract all here"), keys: "", cmd: .ExtractHere, on: true },
+            .Do { label: localized(a.russian, "Extract all to..."), keys: "", cmd: .ExtractTo, on: true },
             .Line,
-            .Do { label: "Select all", keys: "Ctrl+A", cmd: .SelectAll, on: true },
-            .Do { label: "Refresh", keys: "F5", cmd: .Refresh, on: true },
+            .Do { label: localized(a.russian, "Select all"), keys: "Ctrl+A", cmd: .SelectAll, on: true },
+            .Do { label: localized(a.russian, "Refresh"), keys: "F5", cmd: .Refresh, on: true },
             .Line,
-            .Do { label: "Properties", keys: "Alt+Enter", cmd: .Props, on: true },
+            .Do { label: localized(a.russian, "Properties"), keys: "Alt+Enter", cmd: .Props, on: true },
         ], "")
     }
     if spot is .Row { ix, .. } {
         let one = t.picked.len() == 1
         let dir = t.at(ix).is_dir()
         let archive = !dir && is_archive_name(t.at(ix).name.clone())
-        let items: Vec<MenuItem> = [.Do { label: "Open", keys: "Enter", cmd: .Open, on: true }]
+        let items: Vec<MenuItem> = [.Do { label: localized(a.russian, "Open"), keys: "Enter", cmd: .Open, on: true }]
         if archive {
             let stem = split_name(t.at(ix).name.clone(), false).0
             items.push(.Do { label: "Extract to \"$stem\" folder", keys: "", cmd: .ExtractHere, on: true })
-            items.push(.Do { label: "Extract to...", keys: "", cmd: .ExtractTo, on: one })
-        } else if dir { items.push(.Do { label: "Open in new tab", keys: "", cmd: .OpenTab, on: true }) } else { items.push(.Do { label: "Open with...", keys: "", cmd: .OpenWith, on: one }) }
+            items.push(.Do { label: localized(a.russian, "Extract to..."), keys: "", cmd: .ExtractTo, on: one })
+        } else if dir { items.push(.Do { label: localized(a.russian, "Open in new tab"), keys: "", cmd: .OpenTab, on: true }) } else { items.push(.Do { label: localized(a.russian, "Open with..."), keys: "", cmd: .OpenWith, on: one }) }
         items.push(.Line)
-        items.push(.Do { label: "Cut", keys: "Ctrl+X", cmd: .Cut, on: true })
-        items.push(.Do { label: "Copy", keys: "Ctrl+C", cmd: .Copy, on: true })
-        items.push(.Do { label: "Copy as path", keys: "Ctrl+Shift+C", cmd: .CopyPath, on: true })
+        items.push(.Do { label: localized(a.russian, "Cut"), keys: "Ctrl+X", cmd: .Cut, on: true })
+        items.push(.Do { label: localized(a.russian, "Copy"), keys: "Ctrl+C", cmd: .Copy, on: true })
+        items.push(.Do { label: localized(a.russian, "Copy as path"), keys: "Ctrl+Shift+C", cmd: .CopyPath, on: true })
         items.push(.Line)
-        items.push(.Do { label: "Rename", keys: "F2", cmd: .Rename, on: one })
-        items.push(.Do { label: "Delete", keys: "Del", cmd: .Trash, on: true })
-        items.push(.Do { label: "Delete permanently", keys: "Shift+Del", cmd: .Erase, on: true })
+        items.push(.Do { label: localized(a.russian, "Rename"), keys: "F2", cmd: .Rename, on: one })
+        items.push(.Do { label: localized(a.russian, "Delete"), keys: "Del", cmd: .Trash, on: true })
+        items.push(.Do { label: localized(a.russian, "Delete permanently"), keys: "Shift+Del", cmd: .Erase, on: true })
         items.push(.Line)
-        if dir { items.push(.Do { label: "Pin to Favourites", keys: "", cmd: .Pin, on: true }) }
-        items.push(.Do { label: "Properties", keys: "Alt+Enter", cmd: .Props, on: one })
+        if dir { items.push(.Do { label: localized(a.russian, "Pin to Favourites"), keys: "", cmd: .Pin, on: true }) }
+        items.push(.Do { label: localized(a.russian, "Properties"), keys: "Alt+Enter", cmd: .Props, on: one })
         return (move items, "")
     }
-    let undo = if a.undo.is_empty() { "Undo" } else { "Undo ${a.undo[a.undo.len() - 1].label}" }
+    let undo = if a.undo.is_empty() { localized(a.russian, "Undo") } else { "Undo ${a.undo[a.undo.len() - 1].label}" }
     ([
-        .Do { label: "New folder", keys: "Ctrl+Shift+N", cmd: .NewFolder, on: true },
-        .Do { label: "Paste", keys: "Ctrl+V", cmd: .Paste, on: true },
+        .Do { label: localized(a.russian, "New folder"), keys: "Ctrl+Shift+N", cmd: .NewFolder, on: true },
+        .Do { label: localized(a.russian, "Paste"), keys: "Ctrl+V", cmd: .Paste, on: true },
         .Do { label: move undo, keys: "Ctrl+Z", cmd: .Undo, on: !a.undo.is_empty() },
         .Line,
-        .Do { label: "Select all", keys: "Ctrl+A", cmd: .SelectAll, on: true },
-        .Do { label: if t.grid { "View as list" } else { "View as icons" }, keys: "Ctrl+G", cmd: .Grid, on: true },
-        .Do { label: if a.hidden { "Hide hidden files" } else { "Show hidden files" }, keys: "Ctrl+H", cmd: .Hidden, on: true },
-        .Do { label: "Refresh", keys: "F5", cmd: .Refresh, on: true },
+        .Do { label: localized(a.russian, "Select all"), keys: "Ctrl+A", cmd: .SelectAll, on: true },
+        .Do { label: if t.grid { localized(a.russian, "View as list") } else { localized(a.russian, "View as icons") }, keys: "Ctrl+G", cmd: .Grid, on: true },
+        .Do { label: if a.hidden { localized(a.russian, "Hide hidden files") } else { localized(a.russian, "Show hidden files") }, keys: "Ctrl+H", cmd: .Hidden, on: true },
+        .Do { label: localized(a.russian, "Refresh"), keys: "F5", cmd: .Refresh, on: true },
         .Line,
-        .Do { label: "Pin this folder", keys: "", cmd: .Pin, on: !a.is_pinned(t.path) },
-        .Do { label: "Properties", keys: "Alt+Enter", cmd: .Props, on: true },
+        .Do { label: localized(a.russian, "Pin this folder"), keys: "", cmd: .Pin, on: !a.is_pinned(t.path) },
+        .Do { label: localized(a.russian, "Properties"), keys: "Alt+Enter", cmd: .Props, on: true },
     ], "")
 }
 
@@ -1110,7 +1114,7 @@ priv fn App.hand_over(mut a: App, mut c: ui.Cmds<Msg>) -> bool needs { Nat } {
     a.target = Target {}
     if how == 1 {
         let err = Nat.drag_out(pack_paths(paths))
-        if err != 0 { a.say("Could not start the drag (error $err)", true, mut c) }
+        if err != 0 { a.say(if a.russian { "Не удалось начать перетаскивание (ошибка $err)" } else { "Could not start the drag (error $err)" }, true, mut c) }
         for q in 0..a.panes.len() { a.reload(q) }
     }
     true
@@ -1401,7 +1405,7 @@ priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
             let path = if archive_split(path.clone()) is .Some((file, inner)) { archive_join(file, inner.replace("\\", "/")) } else { path }
             let kind = if path.is_empty() { 0 } else { Nat.kind(path) }
             c.focus(focus_area())
-            if is_archive_path(path.clone()) { a.go(a.focus, path) } else if is_archive_name(path.clone()) && kind != 0 { a.go(a.focus, archive_root(path)) } else if kind == 0 { a.say("Can't find $typed", true, mut c) } else if (kind & 2) != 0 { a.go(a.focus, path) } else if parent(path) is .Some(dir) {
+            if is_archive_path(path.clone()) { a.go(a.focus, path) } else if is_archive_name(path.clone()) && kind != 0 { a.go(a.focus, archive_root(path)) } else if kind == 0 { a.say(if a.russian { "Не удалось найти $typed" } else { "Can't find $typed" }, true, mut c) } else if (kind & 2) != 0 { a.go(a.focus, path) } else if parent(path) is .Some(dir) {
                 a.go(a.focus, dir)
                 a.panes[a.focus].tabs[a.panes[a.focus].active].expect = [path.clone()]
             }

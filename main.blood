@@ -13,6 +13,7 @@ priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
     // Saved on the first save, which also refreshes the sidebar lists.
     a.dirty = true
     a.hidden = s.hidden
+    a.russian = s.russian
     a.auto_update = s.auto_update
     a.seen_version = s.seen_version.clone()
     a.theme = theme_named(s.theme)
@@ -89,7 +90,7 @@ priv fn restore(mut a: App, s: Saved) needs { Nat, std.sys.Env, std.sys.Fs } {
 }
 
 priv fn snapshot(a: App) -> Saved {
-    let s = Saved { focus: a.focus, favourites: a.favourites.clone(), hidden: a.hidden, theme: a.theme.name(), accent: a.accent.name(), background: choice_name(a.ground), icon_color: choice_name(a.icon_color), window_opacity: a.window_opacity, bg_opacity: a.bg_opacity, side_w: a.side_w.to_u64(), previews: a.previews, backdrop: a.backdrop.on, backdrop_path: a.backdrop.path.clone(), animate: a.backdrop.animate, recent: a.recent.clone(), unlisted: a.unlisted.clone(), auto_update: a.auto_update, seen_version: a.seen_version.clone() }
+    let s = Saved { focus: a.focus, favourites: a.favourites.clone(), hidden: a.hidden, theme: a.theme.name(), accent: a.accent.name(), background: choice_name(a.ground), icon_color: choice_name(a.icon_color), window_opacity: a.window_opacity, bg_opacity: a.bg_opacity, side_w: a.side_w.to_u64(), previews: a.previews, backdrop: a.backdrop.on, backdrop_path: a.backdrop.path.clone(), animate: a.backdrop.animate, recent: a.recent.clone(), unlisted: a.unlisted.clone(), russian: a.russian, auto_update: a.auto_update, seen_version: a.seen_version.clone() }
     for p in a.panes { s.panes.push(SavedPane { tabs: [SavedTab { path: t.path.clone(), grid: t.grid } for t in p.tabs], active: p.active }) }
     s
 }
