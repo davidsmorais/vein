@@ -12,6 +12,19 @@ pub struct Release {
 pub fn releases() -> Vec<Release> {
     [
         Release {
+            version: "0.5.0-alpha.4"
+            date: "2027-01-01"
+            added: [
+                "The window can be in Russian. The first translation is from Areat33."
+                "On Windows and macOS, the window can always open maximized. Go to Settings, Tabs and windows."
+            ]
+            changed: [
+                "The window opens with its last size and position. On Linux, it keeps only the size."
+                "A selector in Settings, General changes the language."
+                "The texts are shorter and clearer."
+            ]
+        }
+        Release {
             version: "0.5.0-alpha.3"
             date: "2026-12-31"
             added: [

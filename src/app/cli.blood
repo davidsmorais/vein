@@ -2,7 +2,7 @@
 namespace vein
 
 /// Must agree with `version` in package.blood.
-pub const VERSION: str = "0.5.0-alpha.3"
+pub const VERSION: str = "0.5.0-alpha.4"
 
 /// Answers `--help` and `--version`. Returns true when the program has no other work.
 priv fn answered_in_terminal(first: str) -> bool needs { std.sys.Stdio } {

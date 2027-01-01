@@ -3,6 +3,11 @@ namespace vein
 
 pub fn russian_news(text: str) -> Option<str> {
     let out = match text {
+        "The window can be in Russian. The first translation is from Areat33." => "Окно может быть на русском языке. Автор первого перевода: Areat33."
+        "On Windows and macOS, the window can always open maximized. Go to Settings, Tabs and windows." => "В Windows и macOS окно может всегда открываться развёрнутым. Откройте «Настройки», «Вкладки и окна»."
+        "The window opens with its last size and position. On Linux, it keeps only the size." => "Окно открывается с прежним размером и положением. В Linux сохраняется только размер."
+        "A selector in Settings, General changes the language." => "Язык можно выбрать в списке: «Настройки», «Общие»."
+        "The texts are shorter and clearer." => "Тексты стали короче и понятнее."
         "VeinExplorer operates on macOS, with the colors, the icons and the menus of the Mac." => "VeinExplorer работает на macOS. Цвета, значки и меню такие же, как на Mac."
         "There are installers for Windows, macOS and Linux. They also add the `vein` command." => "Есть установщики для Windows, macOS и Linux. Они также добавляют команду `vein`."
         "The settings have twelve pages, a search box and a button to reset each page." => "В настройках есть двенадцать страниц, поле поиска и кнопка сброса для каждой страницы."

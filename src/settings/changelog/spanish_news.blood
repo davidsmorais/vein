@@ -3,6 +3,11 @@ namespace vein
 
 pub fn spanish_news(text: str) -> Option<str> {
     let out = match text {
+        "The window can be in Russian. The first translation is from Areat33." => "La ventana puede estar en ruso. La primera traducción es de Areat33."
+        "On Windows and macOS, the window can always open maximized. Go to Settings, Tabs and windows." => "En Windows y macOS, la ventana se puede abrir siempre maximizada. Ve a Ajustes, Pestañas y ventanas."
+        "The window opens with its last size and position. On Linux, it keeps only the size." => "La ventana se abre con su último tamaño y posición. En Linux, solo conserva el tamaño."
+        "A selector in Settings, General changes the language." => "Un selector en Ajustes, General cambia el idioma."
+        "The texts are shorter and clearer." => "Los textos son más cortos y más claros."
         "VeinExplorer operates on macOS, with the colors, the icons and the menus of the Mac." => "VeinExplorer funciona en macOS, con los colores, los iconos y los menús del Mac."
         "There are installers for Windows, macOS and Linux. They also add the `vein` command." => "Hay instaladores para Windows, macOS y Linux. También añaden el comando `vein`."
         "The settings have twelve pages, a search box and a button to reset each page." => "Los ajustes tienen doce páginas, un buscador y un botón para restablecer cada página."

@@ -7,6 +7,8 @@ The version numbers obey [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.5.0-alpha.4] - 2027-01-01
+
 ### Added
 
 - The window can be in Russian. The first translation is from [Areat33](https://github.com/Areat33), in [#7](https://github.com/davidsmorais/vein/pull/7). The Windows setup program is also in Russian.
@@ -183,7 +185,8 @@ The version numbers obey [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - You can drag files to and from other programs.
 - You can download `VeinExplorer.exe` with its SHA-256 checksum.
 
-[Unreleased]: https://github.com/davidsmorais/vein/compare/v0.5.0-alpha.3...HEAD
+[Unreleased]: https://github.com/davidsmorais/vein/compare/v0.5.0-alpha.4...HEAD
+[0.5.0-alpha.4]: https://github.com/davidsmorais/vein/compare/v0.5.0-alpha.3...v0.5.0-alpha.4
 [0.5.0-alpha.3]: https://github.com/davidsmorais/vein/compare/v0.5.0-alpha.2...v0.5.0-alpha.3
 [0.5.0-alpha.2]: https://github.com/davidsmorais/vein/compare/v0.5.0-alpha.1...v0.5.0-alpha.2
 [0.5.0-alpha.1]: https://github.com/davidsmorais/vein/compare/0.4.1...v0.5.0-alpha.1
