@@ -72,6 +72,7 @@ uint32_t vein_start(uint64_t host) {
 void vein_stop(void) {
     title_bar_stop();
     open_stop();
+    connect_stop();
     watch_stop();
     inbox_stop();
     wake_start(0);

@@ -4,7 +4,7 @@
 
 # VeinExplorer
 
-A blood-themed file explorer for Windows and Linux, written in [Blood](https://github.com/anomalyco/blood).
+A blood-themed file explorer for Windows, Linux and macOS, written in [Blood](https://github.com/anomalyco/blood).
 
 **Website:** [veinexplorer.bloodpkgs.org](http://veinexplorer.bloodpkgs.org/)
 
@@ -61,6 +61,23 @@ Download `VeinExplorer.exe` from the [latest release](https://github.com/davidsm
 
 For the `vein` command in PowerShell or cmd, open **Settings > Files** and choose **Make default**: that adds VeinExplorer to your user `PATH` as `vein` (a small `vein.cmd` in `%LOCALAPPDATA%\VeinExplorer\bin` that starts the real program). Open a new terminal afterwards, then `vein .` opens the folder the terminal is in, and `vein subfolder` works too.
 
+### macOS
+
+There is no download yet: build it on a Mac with macOS 14 or newer. You need the Xcode command line tools (`xcode-select --install`) and Blood 0.0.30.
+
+```sh
+git clone https://github.com/davidsmorais/vein.git
+cd vein
+blood pkg fetch
+blood build --release -o build/vein
+./tools/build-app.sh build/vein build    # wraps it into build/VeinExplorer.app
+open build/VeinExplorer.app
+```
+
+The keys are the ones of Finder where it has them, such as ⌘↑ for up, ⌘⌫ for the Trash and ⌘I for Get Info. The menus show them.
+
+These do not work on macOS yet: SSH and FTP drives, opening the Trash like a folder (undo does bring back what you deleted), being the default for folders and file dialogs, and installing updates by itself.
+
 ### Build it yourself on Windows
 
 It takes a couple of minutes.
@@ -111,7 +128,7 @@ Listing and extracting run through an archive tool found on the system: `bsdtar`
 
 ### 🩸 An icon for every kind of file
 
-On Windows, files carry the icon of the program that opens them. Files without one, and every file on Linux, are droplets with their own colour and symbol for images, video, audio, documents, code, archives and more. **Settings > Appearance** can make them all droplets. Folders drip.
+On Windows and macOS, files carry the icon of the program that opens them. Files without one, and every file on Linux, are droplets with their own colour and symbol for images, video, audio, documents, code, archives and more. **Settings > Appearance** can make them all droplets. Folders drip.
 
 ![The icon view](docs/icons.png)
 
@@ -139,13 +156,13 @@ The sidebar and the Home page separate internal, external and network drives, an
 
 Press **+** beside **Devices** to connect a shared folder (SMB), an SSH server or an FTP server. Only the kinds this computer can use are listed:
 
-| | Windows | Linux |
-|---|---|---|
-| Shared folder (SMB) | Always | `gio` with gvfs and its `smb` part |
-| SSH | [rclone](https://rclone.org/downloads/) and [WinFsp](https://winfsp.dev/rel/) | `gio` with gvfs |
-| FTP | [rclone](https://rclone.org/downloads/) and [WinFsp](https://winfsp.dev/rel/) | `gio` with gvfs |
+| | Windows | Linux | macOS |
+|---|---|---|---|
+| Shared folder (SMB) | Always | `gio` with gvfs and its `smb` part | Always |
+| SSH | [rclone](https://rclone.org/downloads/) and [WinFsp](https://winfsp.dev/rel/) | `gio` with gvfs | Not yet |
+| FTP | [rclone](https://rclone.org/downloads/) and [WinFsp](https://winfsp.dev/rel/) | `gio` with gvfs | Not yet |
 
-- On Windows, the system's own window asks for the password. VeinExplorer does not save it.
+- On Windows and macOS, the system's own window asks for the password. VeinExplorer does not save it.
 - The first time you connect to an SSH server, VeinExplorer shows its key and asks whether you trust it. If the key changes later, it refuses to connect. On Linux, connect once with `ssh` first so that the system knows the key.
 - On Windows, SSH and FTP drives last until you disconnect them or restart the computer.
 - Plain FTP sends the password and the files unencrypted. Use it only on networks you trust.
@@ -156,9 +173,9 @@ The gear opens settings. Pick Dark, Darker or Light, or on Linux **Omarchy**, wh
 
 - **Drawing:** a drop of blood, a beating heart or the circulatory system. Switch the animation on to see it move. It rests while the window is not focused.
 - **Your pictures:** the ones you choose are kept to pick again. If one was moved or deleted, VeinExplorer says so and goes back to the drawing.
-- **Accent colour:** Blood, five other presets, or whatever Windows is using (Windows only).
+- **Accent colour:** Blood, five other presets, or whatever the system is using (Windows and macOS).
 - **Background and icon colour:** both follow the accent (**Auto**) until you pick another.
-- **Window opacity** (Windows only)**:** fades the whole window, text included.
+- **Window opacity** (Windows and macOS)**:** fades the whole window, text included.
 - **Background opacity** (Windows only)**:** blurs what is behind the window through the backgrounds and leaves the text solid. Windows shows a solid colour while the window is not focused, or when transparency effects are off.
 - **Sidebar width:** drag its right edge, and double-click the edge to reset it.
 
@@ -220,7 +237,7 @@ The button and both switches change the registry for your user only (`HKCU\Softw
 - Tabs, bookmarks and settings come back next time
 - With several windows open, the tabs of the first one are the ones that come back
 
-Deleting uses the Recycle Bin. Where there is none, as on network drives, it asks before deleting for good. Ctrl+Z brings back what you deleted on Windows, and Ctrl+Y does it again.
+Deleting uses the Recycle Bin. Where there is none, as on network drives, it asks before deleting for good. Ctrl+Z brings back what you deleted on Windows and macOS, and Ctrl+Y does it again.
 
 ## ⌨️ Keys
 
@@ -272,7 +289,13 @@ Deleting uses the Recycle Bin. Where there is none, as on network drives, it ask
 | `win/desktop/` | Title bar, clipboard, drag and drop, jump list, other programs |
 | `win/network/` | Connecting and disconnecting network drives, and asking for their passwords |
 | `win/setup/` | Being the default explorer, and updates |
-| `linux/` | The same helpers for Linux |
+| `posix/` | The helpers that Linux and macOS share |
+| `linux/` | The helpers only Linux needs |
+| `mac/core/` | What the macOS helpers share, and the calls macOS has no answer for yet |
+| `mac/files/` | Drives, watching, copying, folder sizes and the Trash |
+| `mac/desktop/` | Title bar, clipboard, drag and drop, icons, other programs |
+| `mac/network/` | Connecting shared folders |
+| `mac/setup/` | Updates |
 | `src/app/`, `src/main.blood` | Starting up, the main loop and shutting down |
 | `win/dialog/` | The picker window's helpers, and the DLL other programs load in place of the Open and Save dialogs |
 | `tests/` | Tests |
@@ -298,4 +321,4 @@ GitHub Actions builds `VeinExplorer.exe` from the tag and attaches it to that ta
 
 The same deploy also starts the Arch Linux workflow, which builds the Linux binary and AppImage (`Omavein-<version>-x86_64.AppImage`, `omavein-<version>-linux-x86_64.tar.gz`), attaches them to the same release, and — when the `AUR_SSH_PRIVATE_KEY` secret is set — updates the `vein-bin` package on the AUR. On Linux use the equivalent `./tools/deploy.sh [--tag TAG] [--dry-run]`; to publish `vein-bin` from your machine instead, register an SSH key on your AUR account and run `./tools/aur-publish.sh`.
 
-Settings live in `%APPDATA%\VeinExplorer\session.json` on Windows and `~/.config/omavein/session.json` on Linux.
+Settings live in `%APPDATA%\VeinExplorer\session.json` on Windows, `~/.config/omavein/session.json` on Linux and `~/Library/Application Support/VeinExplorer/session.json` on macOS.

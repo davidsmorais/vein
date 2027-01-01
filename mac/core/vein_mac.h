@@ -25,3 +25,6 @@ void drop_target_start(void);
 void title_bar_start(void);
 void title_bar_stop(void);
 void open_stop(void);
+
+// network/
+void connect_stop(void);

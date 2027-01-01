@@ -1,4 +1,4 @@
-/// Path helpers. They go by the path itself, so Windows and Linux paths both work on either system.
+/// Path helpers. They go by the path itself, so Windows paths and those of Linux and macOS work on any system.
 namespace vein
 
 /// Whether `p` is written the Windows way: `C:\a` or `\\server\share`. The functions below go by the

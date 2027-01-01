@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- VeinExplorer runs on macOS 14 and newer, built from the source: tabs, two panes, previews, the Trash with undo, drag and drop, shared folders (SMB) and the keys of Finder. SSH and FTP drives and the Trash as a folder are not there yet.
+
+### Changed
+
+- VeinExplorer builds with Blood 0.0.30.
+
 ## [0.5.0-alpha.2] - 2026-12-31
 
 ### Added

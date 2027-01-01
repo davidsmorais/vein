@@ -1,4 +1,4 @@
-/// The native side: a thin service over the C files in `win/` or `linux/vein_linux.c`, and the reading of what it sends.
+/// The native side: a thin service over the C files in `win/`, `linux/`, `mac/` and `posix/`, and the reading of what it sends.
 namespace vein
 
 pub shareable extern service Nat {

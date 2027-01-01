@@ -1,7 +1,7 @@
 /// The address of a folder on another computer, as people write it.
 namespace vein
 
-/// In step with `NET_` in win/network/network.h and linux/vein_linux.c.
+/// In step with `NET_` in win/network/network.h, linux/vein_linux.c and mac/network/connect.m.
 @derive(Copy, Eq)
 pub enum NetKind { Share, Ssh, Ftp }
 

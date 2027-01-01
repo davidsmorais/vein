@@ -31,6 +31,37 @@ static NSURL *share_address(NSArray<NSString *> *given) {
     return address.URL;
 }
 
+// The connection a worker waits for. macOS may be asking for a password or showing why it failed, and
+// that lasts until someone answers, so the end of the program has to be able to give it up.
+static dispatch_semaphore_t g_waiting;
+static AsyncRequestID g_request;
+
+static int mount_share(NSURL *address, NSArray<NSString *> **folders) {
+    dispatch_semaphore_t done = dispatch_semaphore_create(0);
+    __block int outcome = ECANCELED;
+    __block NSArray<NSString *> *mounted = nil;
+    AsyncRequestID request = NULL;
+    dispatch_queue_t queue = dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0);
+    int refused = NetFSMountURLAsync((__bridge CFURLRef)address, NULL, NULL, NULL, NULL, NULL, &request, queue, ^(int status, AsyncRequestID id, CFArrayRef points) {
+        (void)id;
+        mounted = [(__bridge NSArray *)points copy];
+        outcome = status;
+        dispatch_semaphore_signal(done);
+    });
+    if (refused) return refused;
+    dispatch_async(dispatch_get_main_queue(), ^{ g_request = request; g_waiting = done; });
+    dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
+    dispatch_async(dispatch_get_main_queue(), ^{ if (g_waiting == done) g_waiting = nil; });
+    *folders = mounted;
+    return outcome;
+}
+
+void connect_stop(void) {
+    if (!g_waiting) return;
+    NetFSMountURLCancel(g_request);
+    dispatch_semaphore_signal(g_waiting);
+}
+
 // Gets the host, port, user and folder, each followed by a NUL. See vein_net_connect in
 // win/network/connect.c for what it answers.
 uint64_t vein_net_connect(uint32_t kind, const uint8_t *request, size_t n) {
@@ -38,9 +69,8 @@ uint64_t vein_net_connect(uint32_t kind, const uint8_t *request, size_t n) {
         NSArray<NSString *> *given = texts_of(request, n);
         NSURL *address = kind == NET_SHARE && given.count >= FIELDS ? share_address(given) : nil;
         if (!address) return net_answer(NET_REFUSED, EINVAL, @"");
-        CFArrayRef mounted = NULL;
-        int error = NetFSMountURLSync((__bridge CFURLRef)address, NULL, NULL, NULL, NULL, NULL, &mounted);
-        NSArray<NSString *> *folders = CFBridgingRelease(mounted);
+        NSArray<NSString *> *folders = nil;
+        int error = mount_share(address, &folders);
         if (error == ECANCELED || error == userCanceledErr) return net_answer(NET_STOPPED, 0, @"");
         // A share that was already connected is as good as a new one.
         if (folders.count && (!error || error == EEXIST)) return net_answer(NET_READY, 0, folders.firstObject);

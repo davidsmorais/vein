@@ -1,7 +1,7 @@
 /// Where a drive is, and the pictures a drive can be shown with.
 namespace vein
 
-/// In step with `DRIVE_KIND_` in win/core/vein_win.h and linux/vein_linux.c.
+/// In step with the drive kinds of win/core/vein_win.h and posix/posix.h.
 @derive(Copy, Eq)
 pub enum DriveKind { Internal, External, Network }
 
