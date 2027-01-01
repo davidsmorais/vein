@@ -10,6 +10,7 @@ const HOME_HEAD_H: f32 = 38.0
 /// The recent folders that fit without crowding the page.
 const HOME_RECENT: u64 = 12
 
+@derive(Copy)
 pub enum CardKind {
     Heading
     Folder { glyph: Glyph, color: u32 }

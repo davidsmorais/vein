@@ -84,13 +84,13 @@ pub fn crumbs(p: str) -> Vec<(str, str)> {
     if archive_split(p) is .Some((file, inner)) {
         let out = crumbs(file)
         // The archive file's own crumb opens the archive, not the file.
-        out[out.len() - 1] = (out[out.len() - 1].0.clone(), archive_root(file.clone()))
+        out[out.len() - 1] = (out[out.len() - 1].0.clone(), archive_root(file))
         let at: u64 = 0
         while at < inner.len() {
             let step = at
             while step < inner.len() && inner.byte(step) != '/' { step += 1 }
             if step == at { break }
-            out.push((inner[at..step].clone(), archive_join(file.clone(), inner[0..step].clone())))
+            out.push((inner[at..step].clone(), archive_join(file, inner[0..step].clone())))
             at = if step < inner.len() { step + 1 } else { step }
         }
         return out

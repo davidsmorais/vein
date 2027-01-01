@@ -23,6 +23,7 @@ pub struct Inspector {
 }
 
 /// What the panel is about.
+@derive(Copy)
 pub enum Subject {
     /// The folder on show, since nothing is selected.
     Here

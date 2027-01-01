@@ -534,7 +534,7 @@ static void spawn_detached(char *const argv[]) {
 uint64_t vein_pick_image(const uint8_t *words, size_t n) {
     (void)words; (void)n;
     char *const argv[] = {"zenity", "--file-selection", "--title=Choose a background image",
-                          "--file-filter=Images | *.png *.jpg *.jpeg *.gif *.webp *.bmp *.svg *.qoi *.ppm", NULL};
+                          "--file-filter=Images | *.png *.jpg *.jpeg *.gif *.webp *.bmp *.svg *.qoi *.ppm *.tga *.tif *.tiff", NULL};
     Blob *b = NULL;
     if (run_capture(argv, NULL, &b) != 0 || !b || !b->len) { blob_drop(b); return 0; }
     blob_put(b, "", 1); // trailing NUL separator (zenity adds a newline we trim via Blood's tidy in use)

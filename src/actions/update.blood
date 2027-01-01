@@ -1,7 +1,7 @@
 /// Where every message goes. Slow work is queued in `App.reqs`, never done here.
 namespace vein
 
-pub fn update(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys.Env, std.sys.Fs } {
+pub fn update(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys.Env, std.sys.Fs, std.sys.Clock } {
     apply(mut a, move m, mut c)
     a.pick_sync()
     a.shell_sync()
@@ -16,7 +16,7 @@ pub fn update(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
     }
 }
 
-priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys.Env, std.sys.Fs } {
+priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys.Env, std.sys.Fs, std.sys.Clock } {
     match move m {
         .Nothing => {}
         .FocusList => c.focus(focus_area())
@@ -45,24 +45,9 @@ priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
             a.hover = .Nowhere
             a.look.state = .Off
         }
-        .Wheel { x, y, dy } => {
-            a.look.state = .Off
-            if x < a.side() { a.side_scroll = std.num.clamp(a.side_scroll + dy, 0.0, a.side_max()) }
-            for p in 0..a.panes.len() {
-                let r = a.list_rect(p)
-                if !r.contains(x, y) {
-                    let _ = a.pane_rect(p).contains(x, y) && a.scroll_column(p, x, y, dy)
-                    continue
-                }
-                let at = a.panes[p].active
-                a.edit(p, at) { mut t =>
-                    t.scroll += dy
-                    t.clamp_scroll(r)
-                }
-            }
-            a.hover = a.spot_at(x, y)
-            if a.drag is .Marquee { .. } { a.sweep() }
-        }
+        .Wheel { x, y, dy } => a.wheel(x, y, dy)
+        .Notch { x, y, dy } => a.notch(x, y, dy, mut c)
+        .Glide => a.glide_on(mut c)
         .Tick => a.tick(mut c)
         .Text { text, ns } => a.jump(text, ns)
         .Step { way, shift, ctrl } => a.step(way, shift, ctrl)
@@ -75,11 +60,11 @@ priv fn apply(mut a: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nat, std.sys
             a.sort_on(pane, Sort { by, desc: s.by == by && !s.desc })
         }
         .MenuOver { at } => a.menu_over(at, mut c)
-        .MenuRest { seq } => if a.menu is .Some(m) && m.seq == seq { a.menu_settle() }
+        .MenuRest { seq } => if a.menu is .Some(open) && open.seq == seq { a.menu_settle() }
         .MenuChoose { at } => a.menu_choose(at, mut c)
         .MenuStep { way } => a.menu_step(way)
         .MenuPin { at } => a.toggle_shell_pin(at)
-        .MenuEnter => if a.menu is .Some(m) && m.at is .Some(at) { a.menu_choose(at, mut c) }
+        .MenuEnter => if a.menu is .Some(open) && open.at is .Some(at) { a.menu_choose(at, mut c) }
         .MenuWheel { x, y, dy } => a.menu_wheel(x, y, dy)
         .Needle { text } => a.search(text, mut c)
         .FindNow { tab, seq } => if a.find_tab(tab) is .Some((p, i)) && a.panes[p].tabs[i].find_seq == seq {

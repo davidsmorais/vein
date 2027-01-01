@@ -9,6 +9,11 @@ pub fn fit(w: u64, h: u64, px: u64) -> (u64, u64) {
     if w >= h { (px, std.num.max(h * px / w, 1u64)) } else { (std.num.max(w * px / h, 1u64), px) }
 }
 
+/// The other formats are told apart by their first bytes. A TGA file has nothing there to know it by.
+priv fn decoded(bytes: [u8], ext: str) -> image.Image fails { image.Error } {
+    if ext == "tga" { image.tga_decode(bytes, image.Caps {})? } else { image.decode(bytes, image.Caps {})? }
+}
+
 /// Full width, full height and the pixels scaled for a `px` square.
 pub fn load_preview(path: str, px: u64) -> Option<(u64, u64, Pixels)> needs { std.sys.Fs } {
     let st = std.sys.Fs.stat(path) catch { _ => return .None }
@@ -22,7 +27,7 @@ pub fn load_preview(path: str, px: u64) -> Option<(u64, u64, Pixels)> needs { st
         let s = svg.render(bytes, w, h) catch { _ => return .None }
         return .Some((vp.width, vp.height, Pixels { w: s.width, h: s.height, rgba: move s.pixels }))
     }
-    let img = image.decode(bytes, image.Caps {}) catch { _ => return .None }
+    let img = decoded(bytes, extension(path)) catch { _ => return .None }
     let full_w = img.w.to_u64()
     let full_h = img.h.to_u64()
     let (w, h) = fit(full_w, full_h, px)

@@ -9,6 +9,7 @@ pub struct Sizes {
     pub shown: Vec<str> = ["", ""]
 }
 
+@derive(Copy)
 pub struct KnownSize {
     pub bytes: u64
     /// When the folder had last changed at that time.

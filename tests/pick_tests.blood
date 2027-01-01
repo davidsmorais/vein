@@ -44,7 +44,7 @@ fn picker(opts: u64) -> vein.App {
     a
 }
 
-fn send(mut a: vein.App, move m: vein.Msg) needs { vein.Nat, std.sys.Env, std.sys.Fs } {
+fn send(mut a: vein.App, move m: vein.Msg) needs { vein.Nat, std.sys.Env, std.sys.Fs, std.sys.Clock } {
     let c = ui.Cmds.new<vein.Msg>()
     vein.update(mut a, move m, mut c)
 }

@@ -39,7 +39,7 @@ fn App.jump(mut a: App, text: str, ns: u64) {
     if ns > a.typed_at + 900_000_000 { a.typed = "" }
     a.typed_at = ns
     a.typed.push(text)
-    let want = std.text.lower(a.typed.clone())
+    let want = std.text.lower(a.typed)
     let r = a.list_rect(a.focus)
     let (p, at) = (a.focus, a.panes[a.focus].active)
     // A first letter moves on from the current item; more letters may keep it.

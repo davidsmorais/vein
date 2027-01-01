@@ -20,6 +20,10 @@ pub enum Msg {
     DragOff
     Leave
     Wheel { x: f32, y: f32, dy: f32 }
+    /// One notch of a mouse wheel, which glides to where it leads.
+    Notch { x: f32, y: f32, dy: f32 }
+    /// Time for the next step of that.
+    Glide
     Tick
     Text { text: str, ns: u64 }
     Step { way: Way, shift: bool, ctrl: bool }

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Pictures in TIFF and TGA show in previews and can be the background.
+
+### Changed
+
+- The mouse wheel glides instead of jumping.
+- VeinExplorer builds with Blood 0.0.29.
+
 ## [0.5.0-alpha.1] - 2026-12-31
 
 ### Added

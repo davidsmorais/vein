@@ -17,7 +17,7 @@ uint64_t vein_pick_image(const uint8_t *words, size_t n) {
     IShellItem *item = NULL;
     PWSTR w = NULL;
     Blob *b = NULL;
-    const COMDLG_FILTERSPEC kinds[] = {{name[1], L"*.png;*.jpg;*.jpeg;*.gif;*.webp;*.bmp;*.svg"}};
+    const COMDLG_FILTERSPEC kinds[] = {{name[1], L"*.png;*.jpg;*.jpeg;*.gif;*.webp;*.bmp;*.svg;*.qoi;*.ppm;*.tga;*.tif;*.tiff"}};
     if (SUCCEEDED(CoCreateInstance(&CLSID_FileOpenDialog, NULL, CLSCTX_ALL, &IID_IFileOpenDialog, (void **)&dlg))) {
         IFileOpenDialog_SetTitle(dlg, name[0]);
         IFileOpenDialog_SetFileTypes(dlg, 1, kinds);

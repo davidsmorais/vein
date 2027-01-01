@@ -11,7 +11,7 @@ pub fn archive_split(p: str) -> Option<(str, str)> {
     for i in 0..p.len() {
         if i + 1 < p.len() && p.byte(i) == ':' && p.byte(i + 1) == ':' {
             let file = p[0..i].clone()
-            if is_archive_name(file.clone()) {
+            if is_archive_name(file) {
                 found = i
                 has = true
             }
@@ -27,8 +27,8 @@ pub fn archive_root(file: str) -> str { "$file::" }
 
 /// `<archive>::<inner>`, with any leading slash on `inner` dropped.
 pub fn archive_join(file: str, inner: str) -> str {
-    let inner = if inner.starts_with("/") { inner[1..inner.len()].clone() } else { inner.clone() }
-    "$file::$inner"
+    let below = if inner.starts_with("/") { inner[1..inner.len()].clone() } else { inner.clone() }
+    "$file::$below"
 }
 
 /// The inner path of a folder inside an archive, or empty outside one.

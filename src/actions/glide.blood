@@ -1,0 +1,66 @@
+/// Smooth scrolling: a notch of the wheel moves a list over several short steps instead of one jump.
+namespace vein
+
+/// The time between two steps, short enough for the fastest common screens.
+const GLIDE_MS: i64 = 8
+
+/// A scroll that is under way.
+pub struct Glide {
+    /// Where the pointer was at the last notch, which tells what scrolls.
+    pub x: f32
+    pub y: f32
+    pub ease: motion.WheelEase
+    /// How far it has come, in whole pixels of the screen so that text stays sharp.
+    pub done: f64 = 0.0
+    pub last_ns: u64
+}
+
+/// A notch of the wheel: sets off, or goes further if the last one is still moving.
+fn App.notch(mut a: App, x: f32, y: f32, dy: f32, mut c: ui.Cmds<Msg>) needs { std.sys.Clock } {
+    let scale = a.scale.to_f64()
+    if std.mem.replace(mut a.glide, .None) is .Some(g) {
+        g.x = x
+        g.y = y
+        let _ = g.ease.retarget(g.ease.target() + dy.to_f64(), scale)
+        a.glide = .Some(move g)
+        return
+    }
+    a.glide = .Some(Glide { x, y, ease: motion.WheelEase.new(0.0, dy.to_f64(), scale, .Chromium), last_ns: std.sys.Clock.now() })
+    c.after(std.time.millis(GLIDE_MS), .Glide)
+}
+
+/// The next step, and the one after that until it is there.
+fn App.glide_on(mut a: App, mut c: ui.Cmds<Msg>) needs { std.sys.Clock } {
+    let .Some(g) = std.mem.replace(mut a.glide, .None) else { return }
+    let now = std.sys.Clock.now()
+    g.ease.advance((now - g.last_ns).to_f64() / 1_000_000_000.0, false)
+    g.last_ns = now
+    let scale = a.scale.to_f64()
+    let at = std.f64.round(g.ease.value() * scale) / scale
+    let step = (at - g.done).to_f32()
+    g.done = at
+    if step != 0.0 { a.wheel(g.x, g.y, step) }
+    if g.ease.done() { return }
+    a.glide = .Some(move g)
+    c.after(std.time.millis(GLIDE_MS), .Glide)
+}
+
+/// Scrolls what is under a point by `dy`.
+fn App.wheel(mut a: App, x: f32, y: f32, dy: f32) {
+    a.look.state = .Off
+    if x < a.side() { a.side_scroll = std.num.clamp(a.side_scroll + dy, 0.0, a.side_max()) }
+    for p in 0..a.panes.len() {
+        let r = a.list_rect(p)
+        if !r.contains(x, y) {
+            let _ = a.pane_rect(p).contains(x, y) && a.scroll_column(p, x, y, dy)
+            continue
+        }
+        let at = a.panes[p].active
+        a.edit(p, at) { mut t =>
+            t.scroll += dy
+            t.clamp_scroll(r)
+        }
+    }
+    a.hover = a.spot_at(x, y)
+    if a.drag is .Marquee { .. } { a.sweep() }
+}

@@ -31,8 +31,8 @@ priv fn start(move pick: Option<Pick>) -> App needs { Nat, std.sys.Env, std.sys.
 /// This window, as the toolkit wants it described.
 priv fn describe(a: App, mut s: ui.app.Shell<ui.app.Main, Msg>) {
     match a.pick {
-        .Some(k) => s.window_with(ui.app.MAIN, a.t(k.title), ui.app.WindowSpec { kind: .Standard { initial_size: ui.app.Size.new(820.0, 560.0), min: .Some(ui.app.Size.new(680.0, 420.0)), visible: k.placed }, capacity: 2048 })
-        .None => s.window_with(ui.app.MAIN, app_name(), ui.app.WindowSpec { kind: .Standard { initial_size: ui.app.Size.new(1180.0, 740.0), min: .Some(ui.app.Size.new(760.0, 540.0)), toolbar: if a.bar_is_title() { .Unified {} } else { .None } }, theme: if a.palette().is_light() { .Light } else { .Dark }, capacity: 4096 })
+        .Some(k) => s.window_with(ui.app.MAIN, a.t(k.title), ui.app.WindowSpec { kind: .Standard { initial_size: ui.Size { w: 820.0, h: 560.0 }, min: .Some(ui.Size { w: 680.0, h: 420.0 }), visible: k.placed }, capacity: 2048 })
+        .None => s.window_with(ui.app.MAIN, app_name(), ui.app.WindowSpec { kind: .Standard { initial_size: ui.Size { w: 1180.0, h: 740.0 }, min: .Some(ui.Size { w: 760.0, h: 540.0 }), toolbar: if a.bar_is_title() { .Unified {} } else { .None } }, theme: if a.palette().is_light() { .Light } else { .Dark }, capacity: 4096 })
     }
 }
 

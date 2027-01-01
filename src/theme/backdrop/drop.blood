@@ -19,10 +19,6 @@ pub fn bayer(x: u64, y: u64) -> u64 {
     v
 }
 
-/// A blood drop in one colour, shaded only by the density of its dots. Each dot is `cell` pixels
-/// wide, so the pattern lands exactly on the screen's pixels.
-pub fn dithered_drop(cell: u64, color: u32) -> Pixels { drop_frame(cell, color, .None) }
-
 /// `tone` as a wave running down the drop leaves it at one frame.
 fn flowing(tone: u64, x: u64, y: u64, phase: u64) -> u64 {
     let sway = 5.0 * std.f32.sin(x.to_f32() / 14.0)
@@ -31,7 +27,8 @@ fn flowing(tone: u64, x: u64, y: u64, phase: u64) -> u64 {
     std.num.min((tone.to_f32() * swell).to_u64(), 255u64)
 }
 
-/// `dithered_drop`, or with a `phase` one frame of it flowing.
+/// A blood drop in one colour, or with a `phase` one frame of it flowing. It is shaded only by the density
+/// of its dots, and each dot is `cell` pixels wide, so the pattern lands exactly on the pixels of the screen.
 pub fn drop_frame(cell: u64, color: u32, phase: Option<u64>) -> Pixels {
     let (w, h) = (DROP_COLS * cell, DROP_ROWS * cell)
     let out = Vec.filled<u8>(w * h * 4, 0)

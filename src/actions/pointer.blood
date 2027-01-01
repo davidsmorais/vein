@@ -60,13 +60,13 @@ fn App.down(mut a: App, x: f32, y: f32, press: Press, clicks: u32, ctrl: bool, s
             }
             let path = a.tab(pane).at(ix).path.clone()
             let dir = a.tab(pane).at(ix).is_dir()
-            if press is .Left && dir && !is_archive_path(path.clone()) && a.tab(pane).on_droplet(x - r.x, r) {
+            if press is .Left && dir && !is_archive_path(path) && a.tab(pane).on_droplet(x - r.x, r) {
                 a.toggle_pin(path)
                 return
             }
             let at = a.panes[pane].active
             match press {
-                .Middle => if dir { a.open_tab(pane, path.clone()) } else if is_archive_name(base_name(path.clone())) && !is_archive_path(a.tab(pane).path.clone()) { a.open_tab(pane, archive_root(path.clone())) }
+                .Middle => if dir { a.open_tab(pane, path.clone()) } else if is_archive_name(base_name(path)) && !is_archive_path(a.tab(pane).path.clone()) { a.open_tab(pane, archive_root(path)) }
                 .Right => {
                     if !a.panes[pane].tabs[at].picked.contains(path) { a.panes[pane].tabs[at].pick_only(path) }
                     a.open_menu(spot, x, y, shift)

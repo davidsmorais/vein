@@ -89,7 +89,7 @@ pub fn run_job(job: Job, lang: Lang = .English) -> Report needs { Nat, std.sys.P
             r.sum_up("Permanently deleted {}", "")
         }
         .Extract { archive, members, dest } => {
-            extract_archive(archive.clone(), members.view_of(), dest.clone(), mut r)
+            extract_archive(archive, members.view_of(), dest, mut r)
             let whole = r.done == 0 && r.failures.is_empty()
             r.summary = if whole { fill_in(lang, "Extracted to {}", [base_name(dest)]) } else { fill_in(lang, "Extracted {} to {}", [r.tally(), base_name(dest)]) }
             r.label = fill_in(lang, "extraction to {}", [base_name(dest)])

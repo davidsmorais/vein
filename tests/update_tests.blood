@@ -18,17 +18,17 @@ fn sample(n: u64) -> vein.App {
 /// The middle of row `ix`, over its name.
 fn row_y(a: vein.App, ix: u64) -> f32 { a.list_rect(0).y + ix.to_f32() * vein.ROW_H + 15.0 - a.tab(0).scroll }
 
-fn press(mut a: vein.App, x: f32, y: f32, ctrl: bool, shift: bool) needs { vein.Nat, std.sys.Env, std.sys.Fs } {
+fn press(mut a: vein.App, x: f32, y: f32, ctrl: bool, shift: bool) needs { vein.Nat, std.sys.Env, std.sys.Fs, std.sys.Clock } {
     let c = ui.Cmds.new<vein.Msg>()
     vein.update(mut a, .Down { x, y, press: .Left, clicks: 1, ctrl, shift }, mut c)
 }
 
-fn send(mut a: vein.App, move m: vein.Msg) needs { vein.Nat, std.sys.Env, std.sys.Fs } {
+fn send(mut a: vein.App, move m: vein.Msg) needs { vein.Nat, std.sys.Env, std.sys.Fs, std.sys.Clock } {
     let c = ui.Cmds.new<vein.Msg>()
     vein.update(mut a, move m, mut c)
 }
 
-fn click(mut a: vein.App, x: f32, y: f32, ctrl: bool, shift: bool) needs { vein.Nat, std.sys.Env, std.sys.Fs } {
+fn click(mut a: vein.App, x: f32, y: f32, ctrl: bool, shift: bool) needs { vein.Nat, std.sys.Env, std.sys.Fs, std.sys.Clock } {
     press(mut a, x, y, ctrl, shift)
     send(mut a, .Up { x, y, ctrl, shift })
 }
@@ -287,7 +287,7 @@ fn contrast(a: u32, b: u32) -> f64 {
 }
 
 test "the drop is dithered in one colour and a picture is cropped from its middle" {
-    let d = vein.dithered_drop(2, 0x38101a)
+    let d = vein.drop_frame(2, 0x38101a, .None)
     assert d.w == vein.DROP_COLS * 2 && d.h == vein.DROP_ROWS * 2
     let on: u64 = 0
     for i in 0..d.w * d.h {
@@ -440,7 +440,7 @@ test "the drop flows only when asked to, on show and in focus" {
 }
 
 test "a flowing frame differs from the still drop and from the next one" {
-    let still = vein.dithered_drop(1, 0x38101a)
+    let still = vein.drop_frame(1, 0x38101a, .None)
     let one = vein.drop_frame(1, 0x38101a, .Some(0))
     let two = vein.drop_frame(1, 0x38101a, .Some(9))
     assert one.rgba != still.rgba && one.rgba != two.rgba

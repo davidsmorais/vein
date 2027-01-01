@@ -18,7 +18,8 @@ priv fn react(a: App, move e: ui.InputEvent) -> ui.Reply<Msg> {
         .Up { .. } => .Send(.Up { x, y, ctrl, shift })
         .Cancel => .Send(.DragOff)
         .Leave => .Send(.Leave)
-        .Wheel { dy, .. } => if y > BAR_H { .Send(.Wheel { x, y, dy }) } else { .Pass }
+        // A touchpad already moves smoothly.
+        .Wheel { dy, precise, .. } => if y <= BAR_H { .Pass } else if precise { .Send(.Wheel { x, y, dy }) } else { .Send(.Notch { x, y, dy }) }
         .Text { text } => .Send(.Text { text: text.clone(), ns: e.time_ns })
         _ => .Pass
     }

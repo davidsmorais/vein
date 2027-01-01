@@ -13,6 +13,7 @@ pub enum Update {
     Failed { error: str }
 }
 
+@derive(Copy)
 pub enum LookState { Off, Waiting, Ready }
 
 pub struct Look {
@@ -72,6 +73,7 @@ pub struct App {
     pub side_w: f32 = SIDE_W
     pub side_hidden: bool = false
     pub side_scroll: f32 = 0.0
+    pub glide: Option<Glide> = .None
     /// Tabs in the sidebar instead of above the lists.
     pub tabs_aside: bool = false
     /// The sections of the sidebar that are folded away, by name.

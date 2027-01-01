@@ -60,7 +60,7 @@ priv fn verbose_member(line: str) -> Option<ArchiveMember> {
     while at < line.len() && line.byte(at) == ' ' { at += 1 }
     if at >= line.len() { return .None }
     let raw = line[at..line.len()].clone()
-    let name = sanitize_member(raw.clone())
+    let name = sanitize_member(raw)
     if name.is_empty() { return .None }
     .Some(ArchiveMember { name: move name, size: num_or(tokens[size_at].0.clone()), dir: tokens[0].0.starts_with("d") || raw.ends_with("/") })
 }
@@ -69,7 +69,7 @@ priv fn verbose_member(line: str) -> Option<ArchiveMember> {
 pub fn parse_verbose(text: str) -> Vec<ArchiveMember> {
     let out: Vec<ArchiveMember> = []
     for line in text.split("\n") {
-        let line = strip_cr(line.clone())
+        let line = strip_cr(line)
         if line.trim().is_empty() { continue }
         if verbose_member(line.clone()) is .Some(m) { out.push(move m) }
     }
@@ -80,7 +80,7 @@ pub fn parse_verbose(text: str) -> Vec<ArchiveMember> {
 pub fn parse_names(text: str) -> Vec<ArchiveMember> {
     let out: Vec<ArchiveMember> = []
     for line in text.split("\n") {
-        let line = strip_cr(line.clone())
+        let line = strip_cr(line)
         let name = sanitize_member(line.clone())
         if !name.is_empty() { out.push(ArchiveMember { name: move name, dir: line.ends_with("/") }) }
     }
@@ -98,7 +98,7 @@ pub fn parse_7z(text: str) -> Vec<ArchiveMember> {
     let folder = false
     let in_block = false
     for raw in text.split("\n") {
-        let line = strip_cr(raw.clone())
+        let line = strip_cr(raw)
         if line.trim().is_empty() {
             if in_block && !name.is_empty() { out.push(ArchiveMember { name: name.clone(), size, dir: folder }) }
             name = ""
