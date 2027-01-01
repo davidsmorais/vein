@@ -10,8 +10,35 @@ A blood-themed file explorer for Windows, Linux and macOS, written in [Blood](ht
 
 </div>
 
-![VeinExplorer showing a folder, with the dithered blood drop behind the list](docs/main.png)
+![A walk through VeinExplorer: details, icons, two panes, search, settings and the light theme](docs/tour.gif)
 [![Listed on blood.so](https://blood.so/badges/davidsmorais--vein.svg)](https://blood.so/project/davidsmorais--vein/?utm_source=github&utm_medium=badge)
+
+## ⚡ Fast with a lot of files
+
+The same work in VeinExplorer and in Windows File Explorer, on the same computer. Each time is the average of three runs:
+
+| Test | VeinExplorer | File Explorer | Difference |
+|---|---:|---:|---:|
+| Copy a folder of 20,011 files (153 MB) | **5.1 s** | 28.3 s | 5.6x faster |
+| Send that folder to the Recycle Bin | **0.11 s** | 13.7 s | 123x faster |
+| Delete that folder for good | **1.1 s** | 5.7 s | 5.1x faster |
+| Find a file by its name in all of `C:` | **1.2 s** | 57.9 s | 47x faster |
+| Open a folder of 1,000,000 files | **0.42 s** | 3.3 s | 7.7x faster |
+| Copy 2,050 small files to a shared folder | **4.8 s** | 22.5 s | 4.7x faster |
+| Extract a ZIP of 10,019 files | **16.8 s** | 49.8 s | 3.0x faster |
+| Move 20,000 loose files within a drive | **19.9 s** | 37.0 s | 1.9x faster |
+| Copy one file of 1 GB to a shared folder | **2.7 s** | 3.3 s | about the same |
+
+**Copying 20,011 files:**
+
+![Copying 20,011 files in both programs, side by side](docs/benchmark/copy.gif)
+
+**Finding a file by its name in all of `C:`:**
+
+![Searching the whole drive in both programs, side by side](docs/benchmark/find.gif)
+
+The shared folder is on the same computer, so a real network will give other times. [All the recordings, every run and how it was measured](docs/benchmarks.md).
+
 ## 📦 Install
 
 ### Linux (Omarchy / Arch)
@@ -97,6 +124,8 @@ open build/VeinExplorer.app
 ```
 
 It starts with the **System** theme, which looks like the rest of the Mac: its colours, light or dark as you have it, its accent colour and the real icons of folders and drives. **Settings > Appearance** has the blood-themed ones too.
+
+![VeinExplorer on a Mac with the System theme](docs/macos.png)
 
 The keys are the ones of Finder where it has them, such as ⌘↑ for up, ⌘⌫ for the Trash and ⌘I for Get Info. The menus at the top of the screen have them all, and open the settings (⌘,).
 
