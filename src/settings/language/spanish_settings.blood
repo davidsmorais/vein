@@ -35,6 +35,8 @@ pub fn spanish_settings(text: str) -> Option<str> {
         "Default color" => "Color predeterminado"
         "You can have a maximum of three favorite colors." => "Puedes tener un máximo de tres colores favoritos."
         // Tabs and windows
+        "Open the window maximized" => "Abrir la ventana maximizada"
+        "Off: the window opens with its last size and position." => "Desactivado: la ventana se abre con su último tamaño y posición."
         "Off: the tabs are above the lists." => "Desactivado: las pestañas están encima de las listas."
         "Open new tabs in the current folder" => "Abrir las pestañas nuevas en la carpeta actual"
         "Off: new tabs open the Home page." => "Desactivado: las pestañas nuevas abren la página de Inicio."

@@ -70,6 +70,9 @@ pub struct App {
     pub synced: Saved = Saved {}
     /// A different window opened first. The next start opens the tabs of that window.
     pub second: bool = false
+    pub frame: WindowFrame = WindowFrame {}
+    /// The window is in its position, and the toolkit can show it.
+    pub placed: bool = false
     pub hidden: bool = false
     pub theme: Theme = .Dark
     pub accent: Accent = .Blood

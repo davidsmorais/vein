@@ -82,6 +82,8 @@ pub fn russian_settings(text: str) -> Option<str> {
         "Remove it from the list" => "Убрать из списка"
         "Cannot find the picture. Make sure that the file exists" => "Не удаётся найти изображение. Проверьте, что файл есть на диске"
         // Tabs and windows
+        "Open the window maximized" => "Разворачивать окно при запуске"
+        "Off: the window opens with its last size and position." => "Выкл.: окно открывается с прежним размером и положением."
         "Off: the tabs are above the lists." => "Выкл.: вкладки находятся над списками."
         "Open new tabs in the current folder" => "Открывать новые вкладки в текущей папке"
         "Off: new tabs open the Home page." => "Выкл.: новые вкладки открывают главную страницу."

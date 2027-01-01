@@ -105,6 +105,7 @@ priv fn App.offers(a: App, s: Setting) -> bool {
     match s {
         .HomeQuick | .HomeDrives | .HomeNetwork | .HomeRecent => a.is_on(.Home)
         .FileDialogs => (a.defaults & DEFAULT_BUILT_IN) != 0
+        .StartMaximized => FRAME_IS_KNOWN
         _ => true
     }
 }

@@ -49,8 +49,6 @@ pub struct Pick {
     pub busy: str = ""
     /// The name box already got the keyboard one time.
     pub begun: bool = false
-    /// The window is in front of its owner, and the program can show it.
-    pub placed: bool = false
     pub end: Option<Picked> = .None
 }
 

@@ -584,6 +584,8 @@ void vein_drop_allow(uint32_t ok) { (void)ok; }
 uint64_t vein_jump(const uint8_t *favs, size_t fn, const uint8_t *recent, size_t rn, const uint8_t *words, size_t wn) { (void)words; (void)wn; (void)favs; (void)fn; (void)recent; (void)rn; return 0; }
 void vein_caption(uint32_t light, uint32_t back, uint32_t text, uint32_t see) { (void)light; (void)back; (void)text; (void)see; }
 uint64_t vein_monitor(void) { return 0; } // Wayland does not tell a window its position
+uint32_t vein_window_frame(int32_t *out, uint64_t n) { (void)out; (void)n; return 0; }
+void vein_window_show(const int32_t *frame, uint64_t n) { (void)frame; (void)n; }
 void vein_opacity(uint32_t percent) { (void)percent; }
 void vein_title_bar(uint32_t height, const int32_t *controls, uint64_t n) { (void)height; (void)controls; (void)n; }
 uint32_t vein_accent(void) { return 0xd4213d; }

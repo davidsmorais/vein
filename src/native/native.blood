@@ -84,6 +84,9 @@ pub shareable extern service Nat {
     fn title_bar(height: u32, controls: [i32]) = "vein_title_bar"
     /// The monitor of the window, in pixels: the width, and the height 32 bits up. It is 0 when it is not known.
     fn monitor() -> u64 = "vein_monitor"
+    /// The frame of the window: x, y, width, height and 1 if it is maximized. Returns 0 when the system does not tell it.
+    fn window_frame(mut out: [i32]) -> u32 = "vein_window_frame"
+    fn window_show(frame: [i32]) = "vein_window_show"
     fn opacity(percent: u32) = "vein_opacity"
     fn accent() -> u32 = "vein_accent"
     /// See `system_palette`. It is 0 when this system has no palette.

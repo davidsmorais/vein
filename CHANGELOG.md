@@ -11,9 +11,11 @@ The version numbers obey [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - The window can be in Russian. The first translation is from [Areat33](https://github.com/Areat33), in [#7](https://github.com/davidsmorais/vein/pull/7). The Windows setup program is also in Russian.
 - GitHub Actions tests and builds the Windows program for each push and each pull request. This is also from Areat33.
+- On Windows and macOS, the window can always open maximized. To set this, go to Settings > Tabs and windows.
 
 ### Changed
 
+- The window opens with the size and the position of the last session. If it was maximized, it opens maximized. On Linux, VeinExplorer keeps only the size.
 - In the settings, a selector shows the languages. Before, each language had a button.
 - The English texts use the writing rules of Simplified Technical English (ASD-STE100) as a guide. The Spanish texts use equivalent rules. This includes the window, the messages, the documents and the comments in the code.
 

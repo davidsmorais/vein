@@ -19,6 +19,7 @@ pub enum Setting {
     HoverPreviews
     FolderSizes
     Details
+    StartMaximized
     TabsAside
     NewTabHere
     OutsideTabs
@@ -94,6 +95,7 @@ pub fn Setting.saved_as(s: Setting) -> (str, str) {
         .HoverPreviews => ("hover-previews", ON)
         .FolderSizes => ("folder-sizes", ON)
         .Details => ("details", OFF)
+        .StartMaximized => ("start-maximized", OFF)
         .TabsAside => ("tabs-aside", OFF)
         .NewTabHere => ("new-tab-here", OFF)
         .OutsideTabs => ("outside-tabs", ON)

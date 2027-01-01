@@ -1,0 +1,37 @@
+/// The size and the position of the window. The program keeps them for the next start.
+namespace vein
+
+/// The size of the window on the first start, in points.
+const FIRST_W: f32 = 1180.0
+const FIRST_H: f32 = 740.0
+
+/// Linux does not tell a window its position, and the toolkit cannot maximize it there. Thus, Linux keeps only the size.
+pub const FRAME_IS_KNOWN: bool = !std.os.linux()
+
+/// The size that the window gets from the toolkit. On Windows and macOS, `show_window` sets the last frame after that.
+fn App.opening_size(a: App) -> ui.Size {
+    if FRAME_IS_KNOWN || a.frame.w <= 0 || a.frame.h <= 0 { return ui.Size { w: FIRST_W, h: FIRST_H } }
+    ui.Size { w: a.frame.w.to_f32(), h: a.frame.h.to_f32() }
+}
+
+/// Shows the window in its last frame. A second window uses the usual frame, so that it does not hide the first window.
+fn App.show_window(a: App) needs { Nat } {
+    let f = if a.second { WindowFrame {} } else { a.frame }
+    let maximized = f.maximized || a.is_on(.StartMaximized)
+    Nat.window_show([f.x, f.y, f.w, f.h, if maximized { 1i32 } else { 0i32 }])
+}
+
+/// Reads the frame in each turn, because it is too late after the window closes.
+fn App.note_frame(mut a: App, info: ui.WindowInfo) needs { Nat } {
+    if a.pick.is_some() { return }
+    if !FRAME_IS_KNOWN {
+        if info.w > 0.0 && info.h > 0.0 { a.frame = WindowFrame { w: info.w.to_i32(), h: info.h.to_i32() } }
+        return
+    }
+    let now: [i32; 5] = [0, 0, 0, 0, 0]
+    if Nat.window_frame(mut now) == 0 { return }
+    a.frame = WindowFrame { x: now[0], y: now[1], w: now[2], h: now[3], maximized: now[4] == 1 }
+}
+
+/// Saves a frame that changed after the last save. The program does this when it ends, because each step of a move is a change.
+fn App.save_frame(mut a: App) needs { std.sys.Env, std.sys.Fs } { if !a.second && a.frame != a.synced.frame { save(mut a) } }

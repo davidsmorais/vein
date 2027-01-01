@@ -17,10 +17,21 @@ pub struct SavedPane {
     pub active: u64 = 0
 }
 
+/// The size and the position of the window when it is not maximized, in the units of the system. A width of 0 means not known.
+@derive(Copy, Eq, std.Json)
+pub struct WindowFrame {
+    pub x: i32 = 0
+    pub y: i32 = 0
+    pub w: i32 = 0
+    pub h: i32 = 0
+    pub maximized: bool = false
+}
+
 @derive(std.Json)
 pub struct Saved {
     pub panes: Vec<SavedPane> = []
     pub focus: u64 = 0
+    pub frame: WindowFrame = WindowFrame {}
     pub favourites: Vec<str> = []
     /// See `Tags.marks`.
     pub tags: Vec<str> = []
@@ -82,7 +93,7 @@ pub fn shared(mine: [str], base: [str], disk: [str]) -> Vec<str> {
 /// The session to save: `mine`, without the loss of changes that a different window saved
 /// after the last load.
 /// Only the tabs of the first window open the next time, thus a second window keeps the tabs
-/// on disk.
+/// and the window frame on disk.
 pub fn blended(move mine: Saved, base: Saved, disk: Saved, second: bool) -> Saved {
     let s = move mine
     s.favourites = shared(s.favourites, base.favourites, disk.favourites)
@@ -95,6 +106,7 @@ pub fn blended(move mine: Saved, base: Saved, disk: Saved, second: bool) -> Save
     if second {
         s.panes = disk.panes.clone()
         s.focus = disk.focus
+        s.frame = disk.frame
     }
     s
 }

@@ -31,22 +31,22 @@ priv fn start(move pick: Option<Pick>) -> App needs { Nat, std.sys.Env, std.sys.
 /// The description of this window for the toolkit. On macOS it is `tabbed`, so that Cmd+W controls our own tabs.
 priv fn describe(a: App, mut s: ui.app.Shell<ui.app.Main, Msg>) {
     match a.pick {
-        .Some(k) => s.window_with(ui.app.MAIN, a.t(k.title), ui.app.WindowSpec { kind: .Standard { initial_size: ui.Size { w: 820.0, h: 560.0 }, min: .Some(ui.Size { w: 680.0, h: 420.0 }), visible: k.placed }, capacity: 2048 })
+        .Some(k) => s.window_with(ui.app.MAIN, a.t(k.title), ui.app.WindowSpec { kind: .Standard { initial_size: ui.Size { w: 820.0, h: 560.0 }, min: .Some(ui.Size { w: 680.0, h: 420.0 }), visible: a.placed }, capacity: 2048 })
         .None => {
-            s.window_with(ui.app.MAIN, app_name(), ui.app.WindowSpec { kind: .Standard { initial_size: ui.Size { w: 1180.0, h: 740.0 }, min: .Some(ui.Size { w: 760.0, h: 540.0 }), toolbar: if a.bar_is_title() && std.os.windows() { .Unified {} } else { .None }, tabbed: std.os.macos() }, theme: if a.palette().is_light() { .Light } else { .Dark }, capacity: 4096 })
+            s.window_with(ui.app.MAIN, app_name(), ui.app.WindowSpec { kind: .Standard { initial_size: a.opening_size(), min: .Some(ui.Size { w: 760.0, h: 540.0 }), toolbar: if a.bar_is_title() && std.os.windows() { .Unified {} } else { .None }, visible: a.placed, tabbed: std.os.macos() }, theme: if a.palette().is_light() { .Light } else { .Dark }, capacity: 4096 })
             if std.os.macos() { s.traffic_light_inset(LIGHTS) }
         }
     }
 }
 
-/// Work that must wait until the window exists: the native side, and the position of a picker above its owner.
-priv fn begin(mut a: App, handle: u64) -> bool needs { Nat } {
+/// Work that must wait until the window exists: the native side, and the position of the window. A picker goes above its owner.
+priv fn begin(mut a: App, handle: u64) needs { Nat } {
     let _ = Nat.start(handle)
-    let .Some(k) = std.mem.replace(mut a.pick, .None) else { return false }
-    Nat.pick_place(k.owner)
-    k.placed = true
-    a.pick = .Some(move k)
-    true
+    match a.pick {
+        .Some(k) => Nat.pick_place(k.owner)
+        .None => a.show_window()
+    }
+    a.placed = true
 }
 
 pub fn main() -> u8 {
@@ -127,7 +127,8 @@ pub fn main() -> u8 {
                 if !going { break }
                 if !ready {
                     ready = true
-                    if begin(mut a, r.window_handle(ui.app.MAIN)) { r.invalidate(ui.app.MAIN) }
+                    begin(mut a, r.window_handle(ui.app.MAIN))
+                    r.invalidate(ui.app.MAIN)
                     // An answer waits here if it came before the window existed.
                     Nat.wake()
                 }
@@ -136,6 +137,7 @@ pub fn main() -> u8 {
                 let want = a.cursor()
                 let info = r.window(ui.app.MAIN) ?? ui.WindowInfo {}
                 a.focused = info.focused
+                a.note_frame(info)
                 let _ = r.with_window(ui.app.MAIN) { mut sh =>
                     if housekeep(mut a, mut sh, info) { changed = true }
                     if want != told.cursor && sh.set_cursor(want) { told.cursor = want }
@@ -156,6 +158,7 @@ pub fn main() -> u8 {
                 a.ask_for_icons()
                 post(mut a, lanes)
             }
+            a.save_frame()
             Nat.stop()
             r.close()
             live0.store(std.u64.MAX, .Release)

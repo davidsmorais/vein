@@ -3,6 +3,7 @@ namespace vein
 
 priv fn tab_groups() -> Vec<SettingGroup> {
     [SettingGroup { rows: [
+        SettingRow { id: .StartMaximized, label: "Open the window maximized", note: "Off: the window opens with its last size and position.", glyph: .Large }
         SettingRow { id: .TabsAside, label: "Tabs in the sidebar", note: "Off: the tabs are above the lists.", glyph: .Sidebar }
         SettingRow { id: .NewTabHere, label: "Open new tabs in the current folder", note: "Off: new tabs open the Home page.", glyph: .Tab }
         SettingRow { id: .OutsideTabs, label: "Open folders from other programs in a new tab", note: "Off: the folders open in the current tab.", glyph: .Outside }

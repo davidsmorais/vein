@@ -264,7 +264,7 @@ Click the gear to open the settings. Select the Dark, Darker or Light theme. On 
 
 Press Ctrl+, to open the settings. Each page shows a mark adjacent to the settings that you changed, and has a button to reset the page. Use the box at the top to find a setting by its name.
 
-- **Folder view, Tabs and windows, Sidebar and Home:** set the hidden files, the folder sizes, the contents of a new tab and the parts of the Home page. A hidden sidebar can open when the pointer is at the edge of the window.
+- **Folder view, Tabs and windows, Sidebar and Home:** set the hidden files, the folder sizes, the contents of a new tab and the parts of the Home page. A hidden sidebar can open when the pointer is at the edge of the window. On Windows and macOS, the window can always open maximized.
 - **File operations:** jobs on the same drive wait for the previous job. Jobs on different drives operate at the same time. **Compare after a copy** reads each copy again and compares it with the initial file. VeinExplorer can also ask you before it moves files to the Recycle Bin or changes an extension. You can set the operation that a drag does.
 - **Search** and **Right-click menu:** set the depth of the search and the entries of the menu.
 - **Integration:** set the default file manager and the programs that do a task for VeinExplorer:
@@ -339,6 +339,7 @@ Click **Remove** to undo all these steps. A terminal that is open keeps its init
 - Undo moves, copies, name changes and new folders.
 - See changes in a folder immediately, because the folders refresh automatically.
 - Open the tabs, the bookmarks and the settings of the last session. If there is more than one window, VeinExplorer keeps the tabs of the first window.
+- Open the window with its last size and position. On Linux, VeinExplorer keeps only the size.
 
 Deleted files go to the Recycle Bin. If a drive has no Recycle Bin, such as a network drive, VeinExplorer asks you before it deletes the files permanently. Press Ctrl+Z to restore deleted files. Press Ctrl+Y to delete them again.
 
@@ -390,7 +391,7 @@ Deleted files go to the Recycle Bin. If a drive has no Recycle Bin, such as a ne
 | `src/native/` | The native calls, which small C functions answer |
 | `win/core/` | The code that the Windows files share, and the single instance |
 | `win/files/` | Lists, drives, copy, deletion and the Recycle Bin |
-| `win/desktop/` | Title bar, clipboard, drag and drop, jump list and other programs |
+| `win/desktop/` | Title bar, window size and position, clipboard, drag and drop, jump list and other programs |
 | `win/network/` | The connection of network drives and the password dialog |
 | `win/setup/` | The default file explorer and the updates |
 | `posix/` | The code that Linux and macOS share |
