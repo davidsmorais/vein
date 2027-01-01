@@ -1,0 +1,21 @@
+/// The Russian words that follow a number. Russian has three forms: 1 элемент, 2 элемента, 5 элементов.
+namespace vein
+
+/// The three forms of a word, found by its English singular: for 1, for 2 to 4, and for the other numbers.
+priv fn russian_forms(one: str) -> (str, str, str) {
+    match one {
+        "item" => ("элемент", "элемента", "элементов")
+        "problem" => ("ошибка", "ошибки", "ошибок")
+        _ => (one.clone(), one.clone(), one.clone())
+    }
+}
+
+/// The last digit selects the form. The numbers that end in 11, 12, 13 and 14 always use the third form.
+pub fn russian_count(n: u64, one: str) -> str {
+    let (single, few, many) = russian_forms(one)
+    let (last, last_two) = (n % 10, n % 100)
+    if last_two >= 11 && last_two <= 14 { return "$n $many" }
+    if last == 1 { return "$n $single" }
+    if last >= 2 && last <= 4 { return "$n $few" }
+    "$n $many"
+}

@@ -132,7 +132,8 @@ pub fn Setting.saved_as(s: Setting) -> (str, str) {
 
 pub fn Setting.control(s: Setting) -> Control {
     match s {
-        .Language | .Theme | .AccentColor | .GroundColor | .IconColor | .FileIcons | .PinMark | .WindowOpacity | .GroundOpacity | .DefaultManager => .Own
+        .Language => .Choice(language_choices())
+        .Theme | .AccentColor | .GroundColor | .IconColor | .FileIcons | .PinMark | .WindowOpacity | .GroundOpacity | .DefaultManager => .Own
         .SidePeek => .Choice([(OFF, "Off"), ("250", "Immediately"), ("700", "After a short time")])
         .DragRule => .Choice([(DRAG_BY_DRIVE, "Same drive: move. Other drive: copy"), (DRAG_MOVES, "Always move"), (DRAG_COPIES, "Always copy")])
         .PreviewProgram => .Text(preview_hint())

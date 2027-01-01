@@ -117,7 +117,6 @@ priv fn Setting.is_wide(s: Setting) -> bool { s is .AccentColor | .GroundColor |
 
 priv fn own_control(mut v: ui.View<Msg>, a: App, s: Setting) {
     match s {
-        .Language => language_choice(mut v, a)
         .DefaultManager => manager_button(mut v, a)
         _ => appearance_control(mut v, a, s)
     }

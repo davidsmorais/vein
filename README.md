@@ -271,9 +271,9 @@ Press Ctrl+, to open the settings. Each page shows a mark adjacent to the settin
   - **Preview program for Quick Look:** the space bar opens the selected file in this program. For example, `program.exe {file}`. If the program reads a pipe, type `pipe:\\.\pipe\name message {file} || program.exe`. If no program reads the pipe, VeinExplorer starts the program that is after the two bars.
   - **External copy program:** this program copies and moves the files. For example, `program.exe {op} {sources} {dest}`.
 
-### 🌐 English and Spanish
+### 🌐 English, Spanish and Russian
 
-To change the language of the window, go to **Settings > General**. The writing rules of ASD-STE100 (Simplified Technical English) are the guide for the English texts. Equivalent rules for technical Spanish are the guide for the Spanish texts. The texts do not have a certification.
+To change the language of the window, go to **Settings > General** and select it in **Language**. The writing rules of ASD-STE100 (Simplified Technical English) are the guide for the English texts. Equivalent rules for technical Spanish and technical Russian are the guide for the other texts. [Areat33](https://github.com/Areat33) wrote the first Russian translation. The texts do not have a certification.
 
 ### ⬆️ Updates
 
@@ -418,7 +418,7 @@ To measure the time of each step that opens folders and images, use `blood run v
 
 1. Add the entry of the version to `CHANGELOG.md`.
 2. Set `version` in `package.blood` and `VERSION` in `src/app/cli.blood`.
-3. Add the same entry to `src/settings/changelog/releases.blood`. Add its Spanish text to `spanish_news.blood` in the same folder.
+3. Add the same entry to `src/settings/changelog/releases.blood`. Add its Spanish text to `spanish_news.blood` and its Russian text to `russian_news.blood`, in the same folder.
 4. Commit the changes.
 5. Add a tag to the commit. The tag is `v` and the version. For example, `v1.2.0`, or `v1.2.0-alpha.1` for a pre-release.
 6. Push the commit and the tag.

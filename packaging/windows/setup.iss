@@ -30,10 +30,12 @@ OutputBaseFilename={#Name}-{#Version}-setup
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 
 [CustomMessages]
 en.Command=Add the "vein" command to the PATH (it opens folders from a terminal)
 es.Command=Añadir el comando "vein" al PATH (abre carpetas desde una terminal)
+ru.Command=Добавить команду "vein" в PATH (открывает папки из терминала)
 
 [Tasks]
 Name: "command"; Description: "{cm:Command}"

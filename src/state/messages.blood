@@ -55,7 +55,6 @@ pub enum Msg {
     Network(NetMsg)
     Answer { clash: Clash }
     Paint { theme: Theme }
-    Speak { lang: Lang }
     Tint { part: Part, color: Option<Accent> }
     Fade { window: bool, percent: u64 }
     EraseYes

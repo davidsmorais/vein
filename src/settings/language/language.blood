@@ -2,30 +2,50 @@
 namespace vein
 
 @derive(Copy, Eq)
-pub enum Lang { English, Spanish }
+pub enum Lang { English, Spanish, Russian }
 
-pub const LANGS: u64 = 2
+pub const LANGS: u64 = 3
 
-pub fn lang_at(i: u64) -> Lang { if i == 1 { .Spanish } else { .English } }
+pub fn lang_at(i: u64) -> Lang {
+    match i {
+        1 => .Spanish
+        2 => .Russian
+        _ => .English
+    }
+}
 
-pub fn Lang.index(l: Lang) -> u64 { if l is .Spanish { 1 } else { 0 } }
+pub fn Lang.index(l: Lang) -> u64 {
+    match l {
+        .English => 0
+        .Spanish => 1
+        .Russian => 2
+    }
+}
 
 /// The list shows each language with its own name, so that a user of any other language can find it.
 pub fn Lang.name(l: Lang) -> str {
     match l {
         .English => "English"
         .Spanish => "Español"
+        .Russian => "Русский"
     }
 }
 
 /// The language in a saved session. An unknown name means English.
-pub fn lang_named(name: str) -> Lang { if name == Lang.Spanish.name() { .Spanish } else { .English } }
+pub fn lang_named(name: str) -> Lang {
+    for i in 0..LANGS { if lang_at(i).name() == name { return lang_at(i) } }
+    .English
+}
+
+/// The choices of the language selector. The saved value is also the name that shows.
+pub fn language_choices() -> Vec<(str, str)> { [(lang_at(i).name(), lang_at(i).name()) for i in 0..LANGS] }
 
 /// `text` in language `l`. A text without a translation stays in English.
 pub fn say_in(l: Lang, text: str) -> str {
     match l {
         .English => text.clone()
         .Spanish => spanish(text) ?? text.clone()
+        .Russian => russian(text) ?? text.clone()
     }
 }
 
@@ -43,7 +63,7 @@ pub fn fill_in(l: Lang, text: str, parts: [str]) -> str {
 }
 
 /// `1 item` or `3 items`.
-pub fn count_in(l: Lang, n: u64, one: str, many: str) -> str { plural(n, say_in(l, one), say_in(l, many)) }
+pub fn count_in(l: Lang, n: u64, one: str, many: str) -> str { if l is .Russian { russian_count(n, one) } else { plural(n, say_in(l, one), say_in(l, many)) } }
 
 pub fn App.t(a: App, text: str) -> str { say_in(a.lang, text) }
 

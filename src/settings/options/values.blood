@@ -27,8 +27,7 @@ priv fn on_off(on: bool) -> str { if on { ON.clone() } else { OFF.clone() } }
 pub fn App.option(a: App, s: Setting) -> str {
     let (key, usual) = s.saved_as()
     match s {
-        // No language is more usual than the others.
-        .Language => ""
+        .Language => a.lang.name()
         .AutoUpdate => on_off(a.auto_update)
         .Theme => a.theme.name()
         .AccentColor => a.accent.name()
@@ -54,12 +53,13 @@ pub fn App.option(a: App, s: Setting) -> str {
 
 pub fn App.is_on(a: App, s: Setting) -> bool { a.option(s) == ON }
 
-pub fn App.is_changed(a: App, s: Setting) -> bool { a.option(s) != s.saved_as().1 }
+/// No language is more usual than the others. Thus, a reset of the page does not change the language.
+pub fn App.is_changed(a: App, s: Setting) -> bool { !(s is .Language) && a.option(s) != s.saved_as().1 }
 
 pub fn App.set_option(mut a: App, s: Setting, value: str, mut c: ui.Cmds<Msg>) needs { Nat } {
     if a.option(s) == value { return }
     match s {
-        .Language => {}
+        .Language => a.lang = lang_named(value)
         .Theme => a.theme = theme_named(value)
         .AccentColor => a.accent = accent_named(value)
         .GroundColor => a.ground = accent_choice(value)
@@ -95,6 +95,8 @@ priv fn App.option_took_effect(mut a: App, s: Setting) needs { Nat } {
         .FastCopy | .VerifyCopy | .FastBin => a.tell_work_rules()
         .FollowFolder => a.follow_folder()
         .SidePeek => a.side_out = false
+        // The program makes names here for the drives that have no label in Windows.
+        .Language => a.reqs.push(.Drives)
         _ => {}
     }
     a.fix_scroll()

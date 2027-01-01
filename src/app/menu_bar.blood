@@ -52,7 +52,7 @@ priv fn title_case(text: str) -> str {
     std.text.join(words, " ")
 }
 
-/// The name of a command in the language of the window. Spanish does not use these capital letters.
+/// The name of a command in the language of the window. Only English uses these capital letters.
 priv fn App.menu_name(a: App, text: str) -> str { if a.lang is .English { title_case(text) } else { a.t(text) } }
 
 priv fn add_words(mut out: Vec<str>, title: str, keys: str, what: str) {
